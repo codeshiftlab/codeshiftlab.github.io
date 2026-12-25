@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#003366" />
+  <title>Study Guide &amp; Practice Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=4" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <a class="brand-mark hub-link" href="../" id="brandBadge" title="Back to CodeShift Lab Hub">DDIA 2E</a>
+        <h1 class="brand-title" id="headerTitle">Study Guide &amp; Practice Quiz</h1>
+      </div>
+      <div class="topbar-right">
+        <div class="topbar-stats" id="practiceStats">
+          <div class="stat-item" title="Current streak of correct answers">
+            <span class="stat-label">Streak:</span>
+            <span class="stat-value" id="streakCount">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Score:</span>
+            <span class="stat-value" id="stageScore">0 / 0</span>
+          </div>
+        </div>
+        <button class="btn-theme-toggle" id="themeToggleBtn" title="Toggle bedtime dark mode" aria-label="Toggle dark mode">🌙</button>
+        <button class="btn-mock-launch" id="openMockBtn">
+          <span class="mock-label-desktop" id="mockDesktopLbl">Timed Mock Exam</span>
+          <span class="mock-label-mobile" id="mockMobileLbl">Mock</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="stepper-bar" id="stepperBar" aria-label="Main Menu">
+    <div class="stepper-inner stage-tabs" id="stepperTabs"></div>
+  </nav>
+
+  <main class="page-main">
+    <!-- STUDY GUIDE VIEW -->
+    <div class="content-container hidden" id="studyGuideView">
+      <div class="guide-header">
+        <h2 id="guideHeading">Study Guide</h2>
+        <p class="guide-intro" id="guideIntro"></p>
+      </div>
+
+      <section class="guide-toolbar">
+        <div class="guide-search-wrap">
+          <input type="search" id="guideSearchInput" placeholder="Search concepts..." aria-label="Search study guide" />
+        </div>
+        <div class="guide-level-filters" role="group" aria-label="Filter by difficulty">
+          <button class="pill-btn active" data-level="all">All Levels</button>
+          <button class="pill-btn" data-level="beginner">Beginner</button>
+          <button class="pill-btn" data-level="intermediate">Intermediate</button>
+          <button class="pill-btn" data-level="advanced">Advanced</button>
+        </div>
+      </section>
+
+      <div class="chapter-jump-bar" id="chapterJumpBar" aria-label="Jump to chapter"></div>
+      <div class="guide-grid" id="studyGuideContent"></div>
+
+      <div class="guide-empty hidden" id="guideEmptyMsg">
+        No study guide cards match your current search or level filter.
+        <button class="btn btn-outline" id="clearGuideFilterBtn">Clear Filters</button>
+      </div>
+
+      <div class="guide-cta">
+        <button class="btn btn-outline" id="guideMockBtn">Take Timed Mock Exam →</button>
+        <button class="btn btn-primary" id="startStage1Btn">Start Stage 1 →</button>
+      </div>
+    </div>
+
+    <!-- PRACTICE QUIZ VIEW -->
+    <div class="content-container" id="quizView">
+      <div class="mobile-controls-row">
+        <button class="btn btn-ghost btn-compact" id="toggleFiltersBtn" aria-expanded="false">Filters ▾</button>
+        <div class="mobile-controls-right">
+          <button class="btn btn-ghost btn-compact" id="toggleMapMobileBtn">Map</button>
+          <button class="btn btn-ghost btn-danger btn-compact" id="resetStageMobileBtn">Reset</button>
+        </div>
+      </div>
+
+      <section class="controls-bar" id="controlsBar">
+        <div class="filter-group">
+          <label for="topicFilter">Topic:</label>
+          <select id="topicFilter"></select>
+          <label class="toggle-label">
+            <input type="checkbox" id="missedOnlyToggle" />
+            <span>Missed Only</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="shakyOnlyToggle" />
+            <span>Shaky / Guess</span>
+          </label>
+        </div>
+        <div class="action-group">
+          <button class="btn btn-ghost" id="toggleMapBtn">Question Map</button>
+          <button class="btn btn-ghost btn-danger" id="resetStageBtn">Reset Stage</button>
+        </div>
+      </section>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+
+      <section class="question-map hidden" id="questionMapPanel">
+        <div class="map-header">
+          <h3>Stage Questions</h3>
+          <div class="map-legend">
+            <span class="legend-item"><i class="dot dot-correct"></i> Correct</span>
+            <span class="legend-item"><i class="dot dot-wrong"></i> Missed</span>
+            <span class="legend-item"><i class="dot dot-revealed"></i> Shown</span>
+            <span class="legend-item"><i class="dot dot-unseen"></i> Unanswered</span>
+          </div>
+        </div>
+        <div class="map-grid" id="mapGrid"></div>
+      </section>
+
+      <section class="quiz-form" id="quizCard">
+        <div class="card-meta">
+          <div class="meta-left">
+            <h2 class="q-number" id="qNumber">Question 1</h2>
+            <span class="tag tag-topic" id="qTopic">Topic</span>
+            <span class="tag tag-grade" id="qGrade">Stage</span>
+          </div>
+          <span class="q-status-badge" id="qStatusBadge"></span>
+        </div>
+
+        <div class="question-body" id="questionBody"></div>
+        <div class="question-diagram hidden" id="questionDiagram"></div>
+        <div class="options-list" id="optionsList" role="radiogroup" aria-label="Answer choices"></div>
+        <div class="feedback-banner hidden" id="feedbackBanner"></div>
+
+        <div class="confidence-bar hidden" id="confidenceBar" role="group" aria-label="Rate your confidence">
+          <span class="conf-label">How sure were you?</span>
+          <div class="conf-btns">
+            <button class="conf-btn" data-conf="guess">🎲 Guess</button>
+            <button class="conf-btn" data-conf="shaky">🤔 Shaky</button>
+            <button class="conf-btn" data-conf="solid">💪 Solid</button>
+          </div>
+        </div>
+
+        <div class="explanation-box hidden" id="explanationBox">
+          <div class="explanation-title" id="explanationTitle">Explanation &amp; Reasoning</div>
+          <div class="explanation-content" id="explanationContent"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TIMED MOCK EXAM VIEW -->
+    <div class="content-container hidden" id="mockView">
+      <section class="mock-intro-card" id="mockIntroPanel">
+        <div class="mock-badge" id="mockBadge">MOCK EXAM</div>
+        <h2 id="mockTitle">Timed Mock Exam</h2>
+        <p class="mock-intro-desc" id="mockDesc"></p>
+        <div class="mock-specs-grid">
+          <div class="mock-spec">
+            <span class="mock-spec-val" id="mockSpecCount">30</span>
+            <span class="mock-spec-lbl">Questions</span>
+          </div>
+          <div class="mock-spec">
+            <span class="mock-spec-val" id="mockSpecTime">45:00</span>
+            <span class="mock-spec-lbl">Time Limit</span>
+          </div>
+          <div class="mock-spec">
+            <span class="mock-spec-val" id="mockSpecPass">80%</span>
+            <span class="mock-spec-lbl" id="mockSpecPassSub">Passing Score</span>
+          </div>
+          <div class="mock-spec">
+            <span class="mock-spec-val" id="mockSpecTopics">All</span>
+            <span class="mock-spec-lbl">Topics Covered</span>
+          </div>
+        </div>
+        <ul class="mock-rules">
+          <li>Answers are <strong>not revealed</strong> until you submit.</li>
+          <li>Jump freely between questions and <strong>Flag</strong> tricky ones for review.</li>
+          <li>Auto-submits at <code>00:00</code> with a full topic breakdown and answer review.</li>
+        </ul>
+        <div class="mock-intro-actions">
+          <button class="btn btn-ghost" id="exitMockIntroBtn">← Back to Practice</button>
+          <button class="btn btn-primary" id="startMockNowBtn">Start Exam →</button>
+        </div>
+      </section>
+
+      <section class="hidden" id="mockActivePanel">
+        <div class="mock-status-bar">
+          <div class="mock-status-left">
+            <span class="mock-pill">Mock Exam</span>
+            <span class="mock-answered-txt" id="mockAnsweredCount">0 / 0 answered</span>
+          </div>
+          <div class="mock-timer" id="mockTimer" aria-live="polite">45:00</div>
+          <div class="mock-status-right">
+            <button class="btn btn-ghost btn-danger" id="quitMockBtn">Exit</button>
+            <button class="btn btn-primary" id="submitMockBtn">Submit Exam</button>
+          </div>
+        </div>
+
+        <div class="mock-nav-map" id="mockNavMap" aria-label="Exam question navigator"></div>
+
+        <section class="quiz-form">
+          <div class="card-meta">
+            <div class="meta-left">
+              <h2 class="q-number" id="mockQNumber">Exam Question 1</h2>
+              <span class="tag tag-topic" id="mockQTopic">Topic</span>
+              <span class="tag tag-grade" id="mockQGrade">Level</span>
+            </div>
+            <button class="btn btn-ghost btn-flag" id="mockFlagBtn">☆ Flag for Review</button>
+          </div>
+          <div class="question-body" id="mockQuestionBody"></div>
+          <div class="options-list" id="mockOptionsList" role="radiogroup" aria-label="Mock exam choices"></div>
+        </section>
+      </section>
+
+      <section class="hidden" id="mockResultPanel">
+        <div class="result-hero" id="mockResultHero">
+          <div class="result-badge" id="mockResultBadge">PASS</div>
+          <h2 id="mockResultHeadline">0 / 0 (0%)</h2>
+          <p id="mockResultSub"></p>
+        </div>
+        <div class="result-breakdown">
+          <h3>Performance by Topic</h3>
+          <div class="domain-bars" id="mockDomainBars"></div>
+        </div>
+        <div class="result-actions">
+          <button class="btn btn-primary" id="retakeMockBtn">Take Another Mock Exam</button>
+          <button class="btn btn-outline" id="resultBackPracticeBtn">Back to Practice</button>
+          <button class="btn btn-ghost" id="toggleWrongReviewBtn">Show Missed Only</button>
+        </div>
+        <div class="review-list" id="mockReviewList"></div>
+      </section>
+    </div>
+
+    <!-- Bottom Action Strip (Practice Quiz) -->
+    <div class="form-action-strip" id="quizActionStrip">
+      <div class="action-strip-inner">
+        <div class="help-actions">
+          <button class="btn btn-secondary hidden" id="retryBtn">↺ Retry</button>
+          <button class="btn btn-outline" id="showAnswerBtn"><span class="desk-only">Show </span>Answer</button>
+          <button class="btn btn-outline" id="showExplanationBtn"><span class="desk-only">Show Explanation</span><span class="mob-only">Explain</span></button>
+        </div>
+        <div class="nav-actions">
+          <button class="btn btn-ghost" id="prevBtn">←<span class="desk-only"> Previous</span></button>
+          <button class="btn btn-primary" id="nextBtn">Next<span class="desk-only"> Question</span> →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Action Strip (Mock Exam Active) -->
+    <div class="form-action-strip hidden" id="mockActionStrip">
+      <div class="action-strip-inner">
+        <div class="help-actions">
+          <button class="btn btn-outline" id="mockFlagStripBtn">☆ Flag</button>
+        </div>
+        <div class="nav-actions">
+          <button class="btn btn-ghost" id="mockPrevBtn">← Prev</button>
+          <button class="btn btn-primary" id="mockNextBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span id="footerText">Practice Quiz</span>
+      <span id="footerShortcuts">Shortcuts: <strong>A–D</strong> Answer &middot; <strong>N</strong> Next &middot; <strong>P</strong> Previous</span>
+    </div>
+  </footer>
+
+  <script>
+    window.QUIZ_STAGES = {};
+  </script>
+  <script src="data/site_config.js?v=5"></script>
+  <script src="data/study_guide.js?v=4"></script>
+  <script src="data/stage1.js?v=4"></script>
+  <script src="data/stage2.js?v=4"></script>
+  <script src="data/stage3.js?v=4"></script>
+  <script src="data/stage4.js?v=4"></script>
+  <script src="app.js?v=4"></script>
+</body>
+</html>
