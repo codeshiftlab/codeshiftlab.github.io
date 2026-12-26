@@ -279,5 +279,33 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>100,000 req/s × 1 KB is bound by concurrency, headers, and per-request overhead; 3 req/min × 2 GB is bound by streaming buffers and disk/network pipes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always describe load with concrete shape parameters, not just a single MB/s headline.</p>"
+  },
+  {
+    "id": "ddia_c2_m11",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Medium",
+    "question": "In our hospital alert feed lab, why did <strong>push mode</strong> (fan-out on write) collapse from 12,969 req/s to <strong>619 req/s</strong> during the broadcast storm?",
+    "options": [
+      "Every single broadcast alert inserted 500 rows into clinician_feed inside one transaction, causing heavy write amplification and index churn.",
+      "Postgres automatically drops all indexes when a table passes 1 million rows.",
+      "k6 disabled HTTP keep-alive connections specifically for push mode.",
+      "Fan-out on write always skips writing to the primary alerts table."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>In the broadcast storm (1 patient followed by all 500 clinicians), just 9,289 push alerts generated roughly <strong>4.64 million rows</strong> in <code>clinician_feed</code> and updated <code>idx_feed_clinician_created</code> 500 times per request.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Precomputing feeds accelerates reads, but celebrity/broadcast write amplification destroys write throughput.</p>"
+  },
+  {
+    "id": "ddia_c2_m12",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Medium",
+    "question": "When pgAdmin shows <code>2026-12-24 14:11:08.889707-07</code> for a Postgres <strong><code>TIMESTAMPTZ</code></strong> column, what is actually stored on disk?",
+    "options": [
+      "A plain text string including the '-07' timezone suffix.",
+      "Unsigned seconds since the 1970-01-01 Unix epoch.",
+      "Two separate columns: local wall time and the IANA region name.",
+      "A signed 8-byte integer of microseconds since 2000-01-01 00:00:00 UTC."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Postgres stores <code>TIMESTAMPTZ</code> (internal OID <code>1184</code>) as a signed 64-bit integer counting microseconds from <code>2000-01-01 00:00:00 UTC</code> (negative before 2000, up to 294,276 AD). The <code>-07</code> offset is applied only at display time from your session's <code>TimeZone</code> setting.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Postgres does not save the original timezone label inside <code>TIMESTAMPTZ</code>; store it separately if you ever need it.</p>"
   }
 ];

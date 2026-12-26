@@ -279,5 +279,33 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>Evolvability, high irreversibility drastically raises change stakes and slows future adaptation.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Designing reversible migrations is one of the highest-leverage architecture habits.</p>"
+  },
+  {
+    "id": "ddia_c2_h11",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Hard",
+    "question": "A mixed <strong>95% read / 5% write</strong> k6 test reports healthy writes (4.36 ms), yet total throughput collapsed to <strong>42.6 req/s</strong>. What testing practice catches this immediately?",
+    "options": [
+      "Lower the number of virtual users until the average looks green.",
+      "Tag metrics separately by operation (for example, <code>op:read</code> and <code>op:write</code>) with independent latency thresholds.",
+      "Replace k6 with a single curl command against the health endpoint.",
+      "Compute a single global mean across all HTTP status codes and endpoints."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Blended averages mask broken hot paths. In our naive hybrid run, tagging <code>op:read</code> vs <code>op:write</code> exposed that reads had exploded to <strong>245.84 ms</strong> while writes were only 4.36 ms.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never average reads and writes together in load tests; separate SLIs by operation type.</p>"
+  },
+  {
+    "id": "ddia_c2_h12",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Hard",
+    "question": "You record a 20-second <strong>Java Flight Recorder (JFR)</strong> capture during a slow endpoint test and see thousands of long <strong><code>jdk.SocketRead</code></strong> events on port <code>5432</code> with tiny GC pauses. What should you investigate first?",
+    "options": [
+      "Database queries, execution plans, indexes, and fan-out work inside Postgres.",
+      "Switching immediately from G1GC to ZGC and doubling the JVM heap.",
+      "Disabling JIT compilation to make startup faster.",
+      "Converting all Java records into plain classes."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Long <code>jdk.SocketRead</code> waits on port <code>5432</code> mean JVM threads are sitting idle waiting for Postgres to respond. Tiny GC pauses prove memory freezes are not the bottleneck.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Profile before tuning: fix the dominant wait time (SQL/I/O) instead of guessing at JVM flags.</p>"
   }
 ];

@@ -279,5 +279,33 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>When load is predictable, manual/scheduled scaling avoids unexpected oscillation, cold-start churn, thrashing bugs, and hard-to-debug automated edge cases.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pragmatism beats dogma: automate where variability justifies it, keep predictable systems calm and boring.</p>"
+  },
+  {
+    "id": "ddia_c2_v11",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Very Hard",
+    "question": "In naive hybrid mode, <code>EXPLAIN ANALYZE</code> showed Postgres estimating 4 rows when <strong>507,653</strong> existed, and a 3-table Merge Join scanned <strong>557,721 rows</strong> (277.8 ms) before applying <code>LIMIT 50</code>. Which change gave a <strong>570x speedup</strong> with zero new indexes?",
+    "options": [
+      "Removing the ORDER BY clause so Postgres returns arbitrary rows.",
+      "Adding a separate composite index on every single column of alerts.",
+      "Rewriting the broadcast subquery with <code>CROSS JOIN LATERAL (... ORDER BY a.created_at DESC LIMIT ?)</code> so the top-50 limit executes per joined key.",
+      "Replacing Postgres with a Redis pub/sub channel that drops old alerts."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Using <code>CROSS JOIN LATERAL</code> let Postgres push <code>ORDER BY a.created_at DESC LIMIT 50</code> directly into the subquery using the existing index, cutting scanned rows from <strong>557,721</strong> to <strong>50</strong> (<code>277.849 ms</code> down to <code>0.487 ms</code>) and jumping mixed k6 throughput from 42.6 to 8,384 req/s.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Read the actual execution plan before throwing more indexes or hardware at a slow query.</p>"
+  },
+  {
+    "id": "ddia_c2_v12",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Very Hard",
+    "question": "During a co-located benchmark, JFR's <strong><code>jdk.CPULoad</code></strong> event shows low <code>jvmUser</code> (12%) but very high <code>machineTotal</code> (96%). What is the most accurate diagnosis?",
+    "options": [
+      "The JVM garbage collector is permanently deadlocked.",
+      "Another process on the same host (such as Postgres, a sidecar, or a noisy neighbor) is saturating CPU.",
+      "Your Java code is spending 96% of CPU in a tight regex loop.",
+      "The network card driver is corrupting TLS packets."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>jvmUser</code> measures CPU consumed by your Java process, while <code>machineTotal</code> reflects the entire host. A wide gap means something outside the JVM (like Postgres executing heavy scans/sorts) is saturating the CPU cores.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always compare process-level metrics against host-level metrics so you don't optimize the wrong tier.</p>"
   }
 ];

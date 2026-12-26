@@ -279,5 +279,33 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 0,
     "explanation": "<p>Encourage honest sharing of details so the team uncovers and fixes systemic tooling, process, and priority issues instead of punishing individuals.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> 'Human error' is usually a symptom of a sociotechnical system design flaw.</p>"
+  },
+  {
+    "id": "ddia_c2_e11",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Easy",
+    "question": "Why is <strong><code>DATE</code></strong> safer than <strong><code>TIMESTAMPTZ</code></strong> for storing a patient's date of birth in Postgres?",
+    "options": [
+      "A midnight UTC timestamp can shift backward in western timezones and display as the previous day.",
+      "TIMESTAMPTZ cannot store any dates before the year 2000.",
+      "DATE supports microsecond precision across multiple continents.",
+      "Postgres refuses to index TIMESTAMPTZ columns."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>TIMESTAMPTZ</code> stores a universal UTC instant and shifts it to the session timezone on read. Storing <code>1990-05-10 00:00:00+00</code> and reading it in UTC-07 turns the birthday into <code>1990-05-09 17:00:00-07</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Instants (alerts, logins, payments) get <code>TIMESTAMPTZ</code>; calendar dates (DOBs, due dates) get <code>DATE</code>.</p>"
+  },
+  {
+    "id": "ddia_c2_e12",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Easy",
+    "question": "On a 5M-row <code>clinician_feed</code> table with index <code>(clinician_id, created_at DESC)</code>, which query can use that index order directly?",
+    "options": [
+      "SELECT * FROM clinician_feed ORDER BY created_at DESC LIMIT 2;",
+      "SELECT * FROM clinician_feed WHERE alert_type = 'CODE_BLUE';",
+      "SELECT * FROM clinician_feed OFFSET 10000 LIMIT 2;",
+      "SELECT * FROM clinician_feed WHERE clinician_id = 1 ORDER BY created_at DESC LIMIT 2;"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Composite indexes follow the <strong>leftmost prefix rule</strong>. Think of a phone book sorted by <em>(Last Name, First Name)</em>: filtering on <code>clinician_id</code> (column A) lets Postgres jump straight to that slice and read rows already sorted by <code>created_at DESC</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> An index on <code>(A, B)</code> helps queries filtering on <code>A</code> or <code>(A, B)</code>, not <code>B</code> alone.</p>"
   }
 ];

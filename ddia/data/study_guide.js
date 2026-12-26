@@ -732,6 +732,312 @@ window.QUIZ_STUDY_GUIDE = [
       { q: "How do good abstractions help simplicity?", a: "They hide complex internals behind clean, reusable interfaces so improvements benefit every consumer." },
       { q: "Why does irreversibility hurt evolvability?", a: "Changes without a rollback path carry huge stakes, slowing teams down and magnifying mistakes." }
     ]
-  }
+  },
 
+  // ═══════════════════════════════════════════════════════
+  // CHAPTER 2 HANDS-ON LAB NOTES (AQUASCOPE EDITION)
+  // ═══════════════════════════════════════════════════════
+  {
+    chapter: 2,
+    level: "intermediate",
+    title: "2.7 Hands-On Lab: Pull vs. Push vs. Hybrid (Aquascope Map)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Textbook diagrams say "hybrid wins," but real code shows <em>exact</em> row flows. Follow the <code>[R]</code> (read) and <code>[W]</code> (write) pills below to see where every millisecond goes in our Java 21 + Postgres 17 repo.</div>
+
+      <h4>Aquascope Diagram 1: Write Path (<code>POST /api/alerts?mode=...</code>)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 248" width="640" height="248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope-style write path diagram for Pull, Push, and Hybrid modes">
+          <defs>
+            <marker id="aqBlue" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="#003366"/>
+            </marker>
+            <marker id="aqRed" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="#a61b1b"/>
+            </marker>
+            <marker id="aqGreen" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="#1c5b2a"/>
+            </marker>
+          </defs>
+
+          <!-- Lane 1: PULL -->
+          <rect x="8" y="8" width="624" height="68" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="18" y="20" width="70" height="22" rx="4" fill="#475569"/>
+          <text x="53" y="35" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">PULL</text>
+          <text x="53" y="57" text-anchor="middle" font-size="8.5" fill="#475569">0.79 ms avg</text>
+
+          <rect x="106" y="22" width="118" height="40" rx="4" fill="#fff" stroke="#003366" stroke-width="1.3"/>
+          <text x="165" y="39" text-anchor="middle" font-size="9.5" font-weight="700" fill="#003366">createAlertPull()</text>
+          <text x="165" y="53" text-anchor="middle" font-size="8.2" fill="#475569">Patient #2001</text>
+
+          <line x1="224" y1="42" x2="270" y2="42" stroke="#003366" stroke-width="1.6" marker-end="url(#aqBlue)"/>
+          <rect x="234" y="25" width="24" height="13" rx="3" fill="#dbeafe" stroke="#003366" stroke-width="0.8"/>
+          <text x="246" y="34" text-anchor="middle" font-size="7.5" font-weight="700" fill="#003366">W 1x</text>
+
+          <rect x="274" y="22" width="128" height="40" rx="4" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="338" y="39" text-anchor="middle" font-size="9.5" font-weight="700" fill="#003366">alerts</text>
+          <text x="338" y="53" text-anchor="middle" font-size="8.2" fill="#334155">1 row inserted · DONE</text>
+
+          <rect x="424" y="24" width="196" height="36" rx="4" fill="#eaf4ec" stroke="#2e8540" stroke-width="1"/>
+          <text x="522" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="#1c5b2a">12,005 req/s broadcast</text>
+          <text x="522" y="52" text-anchor="middle" font-size="8" fill="#1c5b2a">No fan-out write amplification</text>
+
+          <!-- Lane 2: PUSH -->
+          <rect x="8" y="88" width="624" height="68" rx="6" fill="#fef2f2" stroke="#e6b8b8" stroke-width="1.2"/>
+          <rect x="18" y="100" width="70" height="22" rx="4" fill="#a61b1b"/>
+          <text x="53" y="115" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">PUSH</text>
+          <text x="53" y="137" text-anchor="middle" font-size="8.5" fill="#8b1e1e">16.06 ms avg</text>
+
+          <rect x="106" y="102" width="118" height="40" rx="4" fill="#fff" stroke="#a61b1b" stroke-width="1.3"/>
+          <text x="165" y="119" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8b1e1e">createAlertPush()</text>
+          <text x="165" y="133" text-anchor="middle" font-size="8.2" fill="#8b1e1e">@Transactional</text>
+
+          <line x1="224" y1="122" x2="262" y2="122" stroke="#003366" stroke-width="1.5" marker-end="url(#aqBlue)"/>
+          <rect x="266" y="102" width="84" height="40" rx="4" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="308" y="119" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">alerts</text>
+          <text x="308" y="133" text-anchor="middle" font-size="7.8" fill="#334155">W 1x row</text>
+
+          <line x1="350" y1="122" x2="388" y2="122" stroke="#a61b1b" stroke-width="1.6" marker-end="url(#aqRed)"/>
+          <rect x="353" y="103" width="33" height="14" rx="3" fill="#fee2e2" stroke="#a61b1b" stroke-width="0.8"/>
+          <text x="369.5" y="113" text-anchor="middle" font-size="7.2" font-weight="700" fill="#8b1e1e">R idx</text>
+
+          <rect x="392" y="102" width="106" height="40" rx="4" fill="#fff" stroke="#a61b1b" stroke-width="1.2"/>
+          <text x="445" y="118" text-anchor="middle" font-size="8.8" font-weight="700" fill="#8b1e1e">care_assignments</text>
+          <text x="445" y="132" text-anchor="middle" font-size="7.6" fill="#475569">finds 500 clinicians</text>
+
+          <line x1="498" y1="122" x2="528" y2="122" stroke="#a61b1b" stroke-width="2.2" marker-end="url(#aqRed)"/>
+          <rect x="498" y="102" width="30" height="14" rx="3" fill="#a61b1b"/>
+          <text x="513" y="112" text-anchor="middle" font-size="7.2" font-weight="700" fill="#fff">500x</text>
+
+          <rect x="532" y="100" width="90" height="44" rx="4" fill="#fee2e2" stroke="#a61b1b" stroke-width="1.4"/>
+          <text x="577" y="117" text-anchor="middle" font-size="8.6" font-weight="700" fill="#8b1e1e">clinician_feed</text>
+          <text x="577" y="130" text-anchor="middle" font-size="7.5" fill="#8b1e1e">~4.96M rows!</text>
+          <text x="577" y="140" text-anchor="middle" font-size="7.2" fill="#8b1e1e">619 req/s</text>
+
+          <!-- Lane 3: HYBRID -->
+          <rect x="8" y="168" width="624" height="72" rx="6" fill="#eaf4ec" stroke="#86c496" stroke-width="1.2"/>
+          <rect x="18" y="182" width="70" height="22" rx="4" fill="#1c5b2a"/>
+          <text x="53" y="197" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">HYBRID</text>
+          <text x="53" y="219" text-anchor="middle" font-size="8.5" fill="#1c5b2a">0.92 ms avg</text>
+
+          <rect x="106" y="184" width="118" height="40" rx="4" fill="#fff" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="165" y="201" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1c5b2a">createAlertHybrid()</text>
+          <text x="165" y="215" text-anchor="middle" font-size="8" fill="#1c5b2a">W 1x into alerts</text>
+
+          <line x1="224" y1="204" x2="262" y2="204" stroke="#1c5b2a" stroke-width="1.6" marker-end="url(#aqGreen)"/>
+          <rect x="266" y="184" width="128" height="40" rx="4" fill="#fff" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="330" y="200" text-anchor="middle" font-size="9" font-weight="700" fill="#1c5b2a">patients.is_broadcast</text>
+          <text x="330" y="214" text-anchor="middle" font-size="7.8" fill="#475569">1 PK lookup [R]</text>
+
+          <line x1="394" y1="194" x2="438" y2="188" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#aqGreen)"/>
+          <rect x="442" y="175" width="178" height="24" rx="4" fill="#dcfce7" stroke="#2e8540" stroke-width="1"/>
+          <text x="531" y="191" text-anchor="middle" font-size="8.3" font-weight="700" fill="#1c5b2a">TRUE -> skip fan-out (10,437/s)</text>
+
+          <line x1="394" y1="214" x2="438" y2="220" stroke="#003366" stroke-width="1.4" marker-end="url(#aqBlue)"/>
+          <rect x="442" y="207" width="178" height="24" rx="4" fill="#eef3f8" stroke="#003366" stroke-width="1"/>
+          <text x="531" y="223" text-anchor="middle" font-size="8.3" font-weight="700" fill="#003366">FALSE -> push (~25 rows)</text>
+        </svg>
+      </div>
+
+      <h4>Aquascope Diagram 2: Why <code>CROSS JOIN LATERAL</code> Gave a 570x Read Speedup</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 166" width="640" height="166" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope comparison of naive 3-table merge join versus CROSS JOIN LATERAL">
+          <!-- Left: BEFORE -->
+          <rect x="10" y="10" width="302" height="146" rx="6" fill="#fef2f2" stroke="#e6b8b8" stroke-width="1.3"/>
+          <text x="161" y="29" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8b1e1e">BEFORE: Plain 3-Table Join (277.8 ms)</text>
+
+          <rect x="26" y="42" width="270" height="26" rx="4" fill="#fff" stroke="#a61b1b" stroke-width="1.1"/>
+          <text x="161" y="59" text-anchor="middle" font-size="8.6" fill="#8b1e1e">1. Planner guessed 4 rows (actual: 507,653!)</text>
+
+          <text x="161" y="80" text-anchor="middle" font-size="10" font-weight="700" fill="#a61b1b">&darr;</text>
+
+          <rect x="26" y="84" width="270" height="28" rx="4" fill="#fee2e2" stroke="#a61b1b" stroke-width="1.2"/>
+          <text x="161" y="102" text-anchor="middle" font-size="8.7" font-weight="700" fill="#8b1e1e">2. Merge Join scanned 557,721 rows</text>
+
+          <text x="161" y="124" text-anchor="middle" font-size="10" font-weight="700" fill="#a61b1b">&darr;</text>
+
+          <rect x="26" y="127" width="270" height="21" rx="4" fill="#a61b1b"/>
+          <text x="161" y="141" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">3. LIMIT 50 runs TOO LATE (42.6 req/s)</text>
+
+          <!-- Right: AFTER -->
+          <rect x="328" y="10" width="302" height="146" rx="6" fill="#eaf4ec" stroke="#86c496" stroke-width="1.3"/>
+          <text x="479" y="29" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1c5b2a">AFTER: CROSS JOIN LATERAL (0.487 ms)</text>
+
+          <rect x="344" y="42" width="270" height="26" rx="4" fill="#fff" stroke="#2e8540" stroke-width="1.1"/>
+          <text x="479" y="59" text-anchor="middle" font-size="8.6" fill="#1c5b2a">1. Find clinician's broadcast patient (p.id)</text>
+
+          <text x="479" y="80" text-anchor="middle" font-size="10" font-weight="700" fill="#1c5b2a">&darr;</text>
+
+          <rect x="344" y="84" width="270" height="28" rx="4" fill="#dcfce7" stroke="#2e8540" stroke-width="1.2"/>
+          <text x="479" y="102" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1c5b2a">2. LATERAL uses idx_alerts_patient_created</text>
+
+          <text x="479" y="124" text-anchor="middle" font-size="10" font-weight="700" fill="#1c5b2a">&darr;</text>
+
+          <rect x="344" y="127" width="270" height="21" rx="4" fill="#1c5b2a"/>
+          <text x="479" y="141" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">3. Only 50 rows touched! (8,384 req/s)</text>
+        </svg>
+      </div>
+
+      <h4>Actual <code>k6</code> Benchmark Scoreboard</h4>
+      <table class="guide-table">
+        <tr><th>Mode</th><th>Mixed Feed (95% read / 5% write)</th><th>Broadcast Storm (100% writes)</th><th>Takeaway</th></tr>
+        <tr><td><strong>Pull</strong></td><td>2,404 req/s (4.09 ms avg)</td><td>12,005 req/s (0.79 ms avg)</td><td>Fast writes, slower reads</td></tr>
+        <tr><td><strong>Push</strong></td><td>12,969 req/s (0.73 ms avg)</td><td>619 req/s (16.06 ms avg, 510 ms max)</td><td>Fast reads, ~5M-row blast on broadcasts</td></tr>
+        <tr><td><strong>Hybrid (naive)</strong></td><td>42.6 req/s (245.84 ms reads!)</td><td>10,437 req/s (0.92 ms avg)</td><td>Masked until tagged <code>op:read</code> caught it</td></tr>
+        <tr><td><strong>Hybrid (<code>LATERAL</code>)</strong></td><td><strong>8,384 req/s (1.14 ms read / 1.37 ms write)</strong></td><td><strong>10,437 req/s (0.92 ms avg)</strong></td><td><strong>Best balance for mixed + broadcast</strong></td></tr>
+      </table>
+      <p><strong>Repo detail:</strong> <code>getFeedHybrid</code> uses <code>UNION</code> (not <code>UNION ALL</code>) to deduplicate any leftover push-era broadcast rows still sitting in <code>clinician_feed</code>.</p>
+    `,
+    tip: "Always tag reads and writes separately in load tests. A single blended average hides a broken hot path.",
+    selfCheck: [
+      { q: "Why did Push collapse to 619 req/s during the broadcast storm?", a: "Each alert fanned out 500 rows into clinician_feed inside one transaction, causing heavy index churn and ~4.64M extra rows." },
+      { q: "What did EXPLAIN ANALYZE reveal in naive Hybrid mode?", a: "Stale planner stats (guessed 4 rows, actual 507,653) and a 3-table Merge Join blocking LIMIT 50 pushdown, scanning 557,721 rows." },
+      { q: "Why does getFeedHybrid use UNION instead of UNION ALL?", a: "To deduplicate any pre-hybrid broadcast rows that might still sit in clinician_feed from earlier push experiments." }
+    ]
+  },
+
+  {
+    chapter: 2,
+    level: "advanced",
+    title: "2.8 Hands-On Lab: Composite Index Rule & JFR Triage",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> A composite index is a phone book sorted by <em>(Last Name, First Name)</em>. Filtering only by First Name still forces you to flip through every single page.</div>
+
+      <h4>Aquascope Diagram 3: Inside <code>idx_feed_clinician_created (clinician_id, created_at DESC)</code></h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope-style composite index leftmost prefix diagram">
+          <text x="16" y="20" font-size="10.2" font-weight="700" fill="#003366">Sorted index blocks on disk (grouped by clinician_id first, then newest created_at)</text>
+
+          <!-- Group 1 -->
+          <rect x="16" y="34" width="194" height="58" rx="5" fill="#dcfce7" stroke="#1c5b2a" stroke-width="1.6"/>
+          <text x="113" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1c5b2a">clinician_id = 1</text>
+          <rect x="26" y="58" width="52" height="24" rx="3" fill="#fff" stroke="#2e8540"/>
+          <text x="52" y="74" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">t=99</text>
+          <rect x="86" y="58" width="52" height="24" rx="3" fill="#fff" stroke="#2e8540"/>
+          <text x="112" y="74" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">t=95</text>
+          <rect x="146" y="58" width="52" height="24" rx="3" fill="#f1f5f9" stroke="#94a3b8"/>
+          <text x="172" y="74" text-anchor="middle" font-size="8.2" fill="#475569">t=81</text>
+
+          <!-- Group 2 -->
+          <rect x="223" y="34" width="194" height="58" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="320" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">clinician_id = 2</text>
+          <rect x="233" y="58" width="52" height="24" rx="3" fill="#fff" stroke="#94a3b8"/>
+          <text x="259" y="74" text-anchor="middle" font-size="8.2" fill="#334155">t=98</text>
+          <rect x="293" y="58" width="52" height="24" rx="3" fill="#fff" stroke="#94a3b8"/>
+          <text x="319" y="74" text-anchor="middle" font-size="8.2" fill="#334155">t=90</text>
+          <rect x="353" y="58" width="52" height="24" rx="3" fill="#fff" stroke="#94a3b8"/>
+          <text x="379" y="74" text-anchor="middle" font-size="8.2" fill="#334155">t=77</text>
+
+          <!-- Group 3 -->
+          <rect x="430" y="34" width="194" height="58" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="527" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">clinician_id = 500</text>
+          <rect x="440" y="58" width="52" height="24" rx="3" fill="#fff" stroke="#94a3b8"/>
+          <text x="466" y="74" text-anchor="middle" font-size="8.2" fill="#334155">t=97</text>
+          <rect x="500" y="58" width="52" height="24" rx="3" fill="#fff" stroke="#94a3b8"/>
+          <text x="526" y="74" text-anchor="middle" font-size="8.2" fill="#334155">t=88</text>
+          <rect x="560" y="58" width="52" height="24" rx="3" fill="#fff" stroke="#94a3b8"/>
+          <text x="586" y="74" text-anchor="middle" font-size="8.2" fill="#334155">t=70</text>
+
+          <!-- Fast arrow -->
+          <rect x="16" y="106" width="292" height="44" rx="5" fill="#eaf4ec" stroke="#2e8540" stroke-width="1.2"/>
+          <text x="28" y="124" font-size="8.6" font-weight="700" fill="#1c5b2a">FAST (&lt; 1 ms): WHERE clinician_id = 1 ORDER BY created_at DESC LIMIT 2</text>
+          <text x="28" y="139" font-size="8" fill="#1c5b2a">Jumps straight to group 1 and reads [t=99, t=95].</text>
+
+          <!-- Slow arrow -->
+          <rect x="322" y="106" width="302" height="44" rx="5" fill="#fef2f2" stroke="#a61b1b" stroke-width="1.2"/>
+          <text x="334" y="124" font-size="8.6" font-weight="700" fill="#8b1e1e">SLOW (250 ms): ORDER BY created_at DESC LIMIT 2</text>
+          <text x="334" y="139" font-size="8" fill="#8b1e1e">No clinician_id! Must Seq Scan + sort all ~4.96M rows.</text>
+        </svg>
+      </div>
+
+      <h4>JFR Event Decoder (Measure Before Guessing)</h4>
+      <table class="guide-table">
+        <tr><th>Event</th><th>Plain-English Question</th><th>If Hot, Check Next</th></tr>
+        <tr><td><code>jdk.SocketRead</code></td><td>Waiting on Postgres (port 5432) or an API?</td><td>SQL, indexes, fan-out, pool size</td></tr>
+        <tr><td><code>jdk.GCPhasePause</code></td><td>Is GC freezing the app (stop-the-world)?</td><td>Allocation rate first, then G1GC vs ZGC</td></tr>
+        <tr><td><code>jdk.ExecutionSample</code></td><td>Is my Java code burning CPU?</td><td>Hot loop, regex, JSON serialization</td></tr>
+        <tr><td><code>jdk.ThreadPark</code></td><td>Waiting on a pool or queue (e.g., HikariCP)?</td><td>Slow DB queries or undersized pool</td></tr>
+        <tr><td><code>jdk.CPULoad</code></td><td>JVM busy or whole box busy?</td><td>Low <code>jvmUser</code> + high <code>machineTotal</code> = noisy neighbor (e.g., Postgres)</td></tr>
+      </table>
+      <p><strong>4-step JFR habit:</strong> <code>jfr summary</code> (top 3 events) &rarr; check I/O waits &rarr; check GC pauses &rarr; check CPU and locks.</p>
+    `,
+    tip: "Do not waste time tuning GC when jdk.SocketRead dominates your JFR profile. Fix the slow database work first.",
+    selfCheck: [
+      { q: "Why didn't (clinician_id, created_at DESC) speed up ORDER BY created_at DESC LIMIT 2?", a: "Because clinician_id is the leading column. Without filtering on clinician_id, Postgres cannot use the index order and falls back to a Seq Scan + sort." },
+      { q: "In JFR, what does lots of jdk.SocketRead on port 5432 tell you?", a: "App threads are blocked waiting for Postgres responses, so look at SQL plans, indexes, fan-out, or connection pool latency first." },
+      { q: "What does low jvmUser with high machineTotal in jdk.CPULoad suggest?", a: "Another process on the same host (like Postgres or a sidecar) is consuming the CPU, not your Java app." }
+    ]
+  },
+
+  {
+    chapter: 2,
+    level: "beginner",
+    title: "2.9 Hands-On Lab: How Postgres TIMESTAMPTZ Really Works",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Despite its name, Postgres <code>TIMESTAMPTZ</code> does <em>not</em> store a timezone sticker. It stores one universal UTC stopwatch tick and converts it to your local clock only when displaying it.</div>
+
+      <h4>Aquascope Diagram 4: On-Disk Bytes vs. What pgAdmin Prints</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 164" width="640" height="164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope-style diagram showing Postgres TIMESTAMPTZ storage and session timezone conversion">
+          <defs>
+            <marker id="tzArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="#003366"/>
+            </marker>
+          </defs>
+
+          <!-- Write -->
+          <rect x="14" y="20" width="122" height="54" rx="5" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="75" y="40" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">SQL: now()</text>
+          <text x="75" y="55" text-anchor="middle" font-size="8" fill="#475569">TIMESTAMPTZ</text>
+          <text x="75" y="67" text-anchor="middle" font-size="7.5" fill="#475569">(alias -> OID 1184)</text>
+
+          <line x1="136" y1="47" x2="176" y2="47" stroke="#003366" stroke-width="1.5" marker-end="url(#tzArr)"/>
+
+          <!-- Disk -->
+          <rect x="180" y="16" width="224" height="62" rx="6" fill="#003366"/>
+          <text x="292" y="37" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fcba19">ON DISK (8-byte signed int64)</text>
+          <text x="292" y="54" text-anchor="middle" font-size="8.6" font-weight="700" fill="#fff">microseconds since 2000-01-01 UTC</text>
+          <text x="292" y="69" text-anchor="middle" font-size="7.8" fill="#cbd5e1">No "-07" label is stored here!</text>
+
+          <!-- Display forks -->
+          <line x1="404" y1="36" x2="452" y2="28" stroke="#003366" stroke-width="1.4" marker-end="url(#tzArr)"/>
+          <line x1="404" y1="58" x2="452" y2="66" stroke="#003366" stroke-width="1.4" marker-end="url(#tzArr)"/>
+
+          <rect x="456" y="12" width="170" height="30" rx="4" fill="#eaf4ec" stroke="#2e8540" stroke-width="1.1"/>
+          <text x="541" y="31" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1c5b2a">UTC-07: 14:11:08-07</text>
+
+          <rect x="456" y="52" width="170" height="30" rx="4" fill="#fef6df" stroke="#b45309" stroke-width="1.1"/>
+          <text x="541" y="71" text-anchor="middle" font-size="8.4" font-weight="700" fill="#8f5600">UTC+00: 21:11:08+00</text>
+
+          <!-- Number line -->
+          <line x1="56" y1="126" x2="584" y2="126" stroke="#003366" stroke-width="2"/>
+          <circle cx="56" cy="126" r="5" fill="#475569"/>
+          <circle cx="292" cy="126" r="5.5" fill="#fcba19" stroke="#003366" stroke-width="1.4"/>
+          <circle cx="584" cy="126" r="5" fill="#003366"/>
+
+          <text x="56" y="113" text-anchor="middle" font-size="8.8" font-weight="700" fill="#334155">4713 BC</text>
+          <text x="56" y="144" text-anchor="middle" font-size="7.6" fill="#475569">Julian Day 0 cap</text>
+
+          <text x="292" y="113" text-anchor="middle" font-size="9" font-weight="700" fill="#003366">0 (2000-01-01 UTC)</text>
+          <text x="292" y="144" text-anchor="middle" font-size="7.6" fill="#475569">Negative &larr; | &rarr; Positive</text>
+
+          <text x="584" y="113" text-anchor="middle" font-size="8.8" font-weight="700" fill="#003366">294,276 AD</text>
+          <text x="584" y="144" text-anchor="middle" font-size="7.6" fill="#475569">int64 max (2^63-1 &micro;s)</text>
+        </svg>
+      </div>
+
+      <h4>The Real Date-of-Birth Bug</h4>
+      <p>Being born before 2000 is completely safe (just a negative integer). The real bug is <strong>timezone shifting</strong>: if a server saves <code>1990-05-10 00:00:00+00</code> and Vancouver (<code>-07</code>) reads it, it displays as <code>1990-05-09 17:00:00-07</code> (one day earlier!).</p>
+      <table class="guide-table">
+        <tr><th>Data Kind</th><th>Use Type</th><th>Example</th></tr>
+        <tr><td>Exact moment in time</td><td><code>TIMESTAMPTZ</code></td><td>Alert fired, payment, login</td></tr>
+        <tr><td>Calendar date (no clock)</td><td><code>DATE</code></td><td>Date of birth, invoice due date, holiday</td></tr>
+      </table>
+    `,
+    tip: "Rule of thumb: instants get TIMESTAMPTZ, birthdays and calendar dates get DATE.",
+    selfCheck: [
+      { q: "Does Postgres store '-07' inside a TIMESTAMPTZ column on disk?", a: "No. It stores an 8-byte signed integer of microseconds since 2000-01-01 UTC and shifts to your session TimeZone only at read time." },
+      { q: "Why does TIMESTAMPTZ max out at 294,276 AD?", a: "Because a signed 64-bit integer holds ~292,276 years of microseconds forward from Postgres's 2000-01-01 epoch." },
+      { q: "Why should Date of Birth use DATE instead of TIMESTAMPTZ?", a: "TIMESTAMPTZ can shift midnight UTC backward across timezones, silently turning a birthday into the previous day." }
+    ]
+  }
 ];
