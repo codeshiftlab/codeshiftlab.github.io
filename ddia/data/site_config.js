@@ -12,7 +12,7 @@ window.QUIZ_CONFIG = {
     mobileLabel: "Guide",
     subLabel: "Ch. 1–2 of 14 · Live",
     heading: "DDIA 2nd Edition Study Guide",
-    intro: "100% original engineering notes, trade-off tables, custom SVG diagrams, and self-checks, built chapter by chapter. (Currently live: Chapters 1–2.)",
+    intro: "Chapters 1–2 live. Notes, trade-off tables, visual diagrams, and self-checks.",
     searchPlaceholder: "Search OLTP, fan-out, p99, metastable, SLO, S3, GDPR..."
   },
 
@@ -46,7 +46,7 @@ window.QUIZ_CONFIG = {
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · DDIA 2nd Edition Deep Mastery (Ch. 1–2 Live) · 100% Original Notes & Scenarios",
+  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–2",
   tipLabel: "Architect's Takeaway",
   explanationTitle: "Deep Reasoning & Trade-Off Analysis",
   defaultStage: 1

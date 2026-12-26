@@ -1,5 +1,5 @@
-// DDIA 2nd Edition - 100% Original Study Guide
-// Chapters 1 & 2: Ultra-clear explanations, plain-English anchors, 12 custom SVGs, 36 self-checks
+// DDIA 2nd Edition Study Guide
+// Chapters 1 & 2: visual diagrams, concise notes, and self-checks
 // Zero em dashes. High-contrast mobile-first diagrams.
 window.QUIZ_STUDY_GUIDE = [
 
@@ -13,9 +13,9 @@ window.QUIZ_STUDY_GUIDE = [
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Most backend headaches are about moving, storing, and trusting data (not doing hard math). Always know which database is the real <em>truth</em> and which ones are just rebuildable <em>copies</em>.</div>
 
-      <h4>Aquascope Diagram Key (How to Read Every Visual Here)</h4>
+      <h4>Diagram Key</h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 42" width="640" height="42" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Color and pill legend for Aquascope diagrams">
+        <svg viewBox="0 0 640 42" width="640" height="42" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Color and pill legend for diagrams">
           <rect x="6" y="6" width="628" height="30" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
           <rect x="18" y="13" width="32" height="16" rx="3" fill="#dbeafe" stroke="#003366" stroke-width="0.9"/>
           <text x="34" y="24" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">R</text>
@@ -39,9 +39,9 @@ window.QUIZ_STUDY_GUIDE = [
         </svg>
       </div>
 
-      <h4>Aquascope Lane: OLTP vs. OLAP Query Execution</h4>
+      <h4>OLTP vs. OLAP Query Execution</h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope lane comparing OLTP point lookup versus OLAP full scan">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparison of OLTP point lookup versus OLAP full scan">
           <defs>
             <marker id="aq1g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#1c5b2a"/></marker>
             <marker id="aq1o" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#b45309"/></marker>
@@ -283,9 +283,9 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Object storage (S3 / Blob / R2):</strong> Ideal for large immutable blocks (KB to GB), so cloud-native OLTP DBs (Aurora, Spanner) batch small updates in a separate log tier before flushing big blocks.</li>
       </ul>
 
-      <h4>Aquascope Lane: Where Do My 200 Bytes Go?</h4>
+      <h4>Where Do My 200 Bytes Go?</h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope lane comparing virtual block disk writes versus cloud-native batched object storage writes">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Virtual block disk writes versus cloud-native batched object storage writes">
           <defs>
             <marker id="wRed" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#a61b1b"/></marker>
             <marker id="wGrn" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#1c5b2a"/></marker>
@@ -365,7 +365,7 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Ambiguous timeouts:</strong> You cannot tell whether the request dropped before arriving, failed mid-way, or succeeded while the reply dropped.</li>
       </ul>
 
-      <h4>Aquascope Diagram: 4 Indistinguishable Ways One Request Times Out</h4>
+      <h4>4 Ways One Request Can Time Out</h4>
       <div class="svg-wrap">
         <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four indistinguishable causes of a network timeout">
           <!-- Case 1 -->
@@ -703,7 +703,7 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Tail latency amplification:</strong> When one user request runs <code>k</code> parallel backend calls, it waits for the <strong>slowest</strong> one: <code>P(slow) = 1 − 0.99<sup>k</sup></code>.</li>
       </ul>
 
-      <h4>Aquascope Timeline: 5 Parallel Calls, 1 Slow Tail Sets the Whole Wait</h4>
+      <h4>Parallel Fan-Out: 1 Slow Call Sets the Total Wait</h4>
       <div class="svg-wrap">
         <svg viewBox="0 0 640 128" width="640" height="128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five parallel backend RPC bars showing the single slow 410ms call dictating total response time">
           <rect x="10" y="8" width="620" height="112" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
@@ -876,7 +876,7 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Reversible change:</strong> One-way migrations raise fear and outage stakes. Reversible steps (feature flags, shadow writes, rollback plans) keep data systems agile.</li>
       </ul>
 
-      <h4>Aquascope Flow: One-Way vs. Expand-and-Contract Migration</h4>
+      <h4>One-Way vs. Expand-and-Contract Migration</h4>
       <div class="svg-wrap">
         <svg viewBox="0 0 640 106" width="640" height="106" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One-way irreversible migration versus safe reversible expand-and-contract migration">
           <defs>
@@ -914,18 +914,18 @@ window.QUIZ_STUDY_GUIDE = [
   },
 
   // ═══════════════════════════════════════════════════════
-  // CHAPTER 2 HANDS-ON LAB NOTES (AQUASCOPE EDITION)
+  // CHAPTER 2 HANDS-ON LAB NOTES
   // ═══════════════════════════════════════════════════════
   {
     chapter: 2,
     level: "intermediate",
-    title: "2.7 Hands-On Lab: Pull vs. Push vs. Hybrid (Aquascope Map)",
+    title: "2.7 Hands-On Lab: Pull vs. Push vs. Hybrid",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Textbook diagrams say "hybrid wins," but real code shows <em>exact</em> row flows. Follow the <code>[R]</code> (read) and <code>[W]</code> (write) pills below to see where every millisecond goes in our Java 21 + Postgres 17 repo.</div>
 
-      <h4>Aquascope Diagram 1: Write Path (<code>POST /api/alerts?mode=...</code>)</h4>
+      <h4>Write Path (<code>POST /api/alerts?mode=...</code>)</h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 248" width="640" height="248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope-style write path diagram for Pull, Push, and Hybrid modes">
+        <svg viewBox="0 0 640 248" width="640" height="248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Write path diagram for Pull, Push, and Hybrid modes">
           <defs>
             <marker id="aqBlue" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
               <path d="M0,0 L7,3.5 L0,7 Z" fill="#003366"/>
@@ -1017,9 +1017,9 @@ window.QUIZ_STUDY_GUIDE = [
         </svg>
       </div>
 
-      <h4>Aquascope Diagram 2: Why <code>CROSS JOIN LATERAL</code> Gave a 570x Read Speedup</h4>
+      <h4>Why <code>CROSS JOIN LATERAL</code> Gave a 570x Read Speedup</h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 166" width="640" height="166" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope comparison of naive 3-table merge join versus CROSS JOIN LATERAL">
+        <svg viewBox="0 0 640 166" width="640" height="166" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparison of naive 3-table merge join versus CROSS JOIN LATERAL">
           <!-- Left: BEFORE -->
           <rect x="10" y="10" width="302" height="146" rx="6" fill="#fef2f2" stroke="#e6b8b8" stroke-width="1.3"/>
           <text x="161" y="29" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8b1e1e">BEFORE: Plain 3-Table Join (277.8 ms)</text>
@@ -1081,9 +1081,9 @@ window.QUIZ_STUDY_GUIDE = [
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> A composite index is a phone book sorted by <em>(Last Name, First Name)</em>. Filtering only by First Name still forces you to flip through every single page.</div>
 
-      <h4>Aquascope Diagram 3: Inside <code>idx_feed_clinician_created (clinician_id, created_at DESC)</code></h4>
+      <h4>Inside <code>idx_feed_clinician_created (clinician_id, created_at DESC)</code></h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope-style composite index leftmost prefix diagram">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Composite index leftmost prefix diagram">
           <text x="16" y="20" font-size="10.2" font-weight="700" fill="#003366">Sorted index blocks on disk (grouped by clinician_id first, then newest created_at)</text>
 
           <!-- Group 1 -->
@@ -1154,9 +1154,9 @@ window.QUIZ_STUDY_GUIDE = [
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Despite its name, Postgres <code>TIMESTAMPTZ</code> does <em>not</em> store a timezone sticker. It stores one universal UTC stopwatch tick and converts it to your local clock only when displaying it.</div>
 
-      <h4>Aquascope Diagram 4: On-Disk Bytes vs. What pgAdmin Prints</h4>
+      <h4>On-Disk Bytes vs. What pgAdmin Prints</h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 164" width="640" height="164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope-style diagram showing Postgres TIMESTAMPTZ storage and session timezone conversion">
+        <svg viewBox="0 0 640 164" width="640" height="164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Postgres TIMESTAMPTZ storage and session timezone conversion">
           <defs>
             <marker id="tzArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
               <path d="M0,0 L7,3.5 L0,7 Z" fill="#003366"/>
