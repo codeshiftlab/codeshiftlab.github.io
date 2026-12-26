@@ -26,7 +26,8 @@ window.QUIZ_STAGES[3] = [
       "The outcome is ambiguous, the request may have dropped before arriving, failed mid-way, or succeeded while the response dropped, so blind retries risk double-charging."
     ],
     "answerIndex": 3,
-    "explanation": "<p>Network timeouts reveal <em>no</em> truth about whether the remote side executed the mutation. Safe retries require idempotency keys or explicit reconciliation (explored deeply in Chapters 8–9).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Timeout = 'unknown state', NOT 'failed'! Never blindly retry non-idempotent writes.</p>"
+    "explanation": "<p>Network timeouts reveal <em>no</em> truth about whether the remote side executed the mutation. Safe retries require idempotency keys or explicit reconciliation (explored deeply in Chapters 8–9).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Timeout = 'unknown state', NOT 'failed'! Never blindly retry non-idempotent writes.</p>",
+    "svg": "<svg viewBox=\"0 0 540 82\" width=\"540\" height=\"82\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"20\" width=\"110\" height=\"40\" rx=\"5\" fill=\"#003366\"/><text x=\"65\" y=\"44\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"#fff\">Checkout</text><line x1=\"120\" y1=\"34\" x2=\"365\" y2=\"34\" stroke=\"#003366\" stroke-width=\"2\"/><text x=\"242\" y=\"26\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#003366\">POST /charge ($50)</text><line x1=\"365\" y1=\"48\" x2=\"175\" y2=\"48\" stroke=\"#d8292f\" stroke-width=\"2\" stroke-dasharray=\"4,3\"/><text x=\"155\" y=\"52\" font-size=\"12\" font-weight=\"700\" fill=\"#d8292f\">✕</text><text x=\"270\" y=\"66\" text-anchor=\"middle\" font-size=\"8.8\" font-weight=\"700\" fill=\"#9e1c20\">5s timeout reached: no response received</text><rect x=\"370\" y=\"20\" width=\"156\" height=\"40\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\" stroke-width=\"1.5\"/><text x=\"448\" y=\"38\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#8f5600\">Payment Service</text><text x=\"448\" y=\"52\" text-anchor=\"middle\" font-size=\"8.2\" fill=\"#8f5600\">State: ???</text></svg>"
   },
   {
     "id": "ddia_c1_h3",
@@ -166,7 +167,8 @@ window.QUIZ_STAGES[3] = [
       "0.02% because parallel calls divide latency."
     ],
     "answerIndex": 0,
-    "explanation": "<p>~39.5% (1 − 0.99⁵⁰) due to tail latency amplification.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Parallel fan-out waits for the <em>slowest</em> call, amplifying tail latency dramatically!</p>"
+    "explanation": "<p>~39.5% (1 − 0.99⁵⁰) due to tail latency amplification.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Parallel fan-out waits for the <em>slowest</em> call, amplifying tail latency dramatically!</p>",
+    "svg": "<svg viewBox=\"0 0 540 82\" width=\"540\" height=\"82\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"12\" width=\"94\" height=\"58\" rx=\"5\" fill=\"#003366\"/><text x=\"57\" y=\"44\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#fff\">Gateway</text><line x1=\"104\" y1=\"24\" x2=\"178\" y2=\"24\" stroke=\"#1c5b2a\" stroke-width=\"1.6\"/><rect x=\"182\" y=\"17\" width=\"120\" height=\"14\" rx=\"2\" fill=\"#1c5b2a\"/><text x=\"310\" y=\"28\" font-size=\"8\" fill=\"#1c5b2a\">49 calls fast (~15 ms)</text><line x1=\"104\" y1=\"54\" x2=\"178\" y2=\"54\" stroke=\"#a61b1b\" stroke-width=\"1.6\"/><rect x=\"182\" y=\"47\" width=\"286\" height=\"14\" rx=\"2\" fill=\"#a61b1b\"/><text x=\"476\" y=\"58\" font-size=\"8\" font-weight=\"700\" fill=\"#8b1e1e\">1 tail call!</text></svg>"
   },
   {
     "id": "ddia_c2_h3",

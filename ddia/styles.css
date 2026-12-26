@@ -1447,7 +1447,8 @@ body.dark .plain-anchor {
 }
 
 /* Keep SVG diagrams crisp & high-contrast in dark mode (no dark-on-dark labels) */
-body.dark .svg-wrap svg {
+body.dark .svg-wrap svg,
+body.dark .question-diagram svg {
   background: #e8eef5;
   border-color: #475569;
 }

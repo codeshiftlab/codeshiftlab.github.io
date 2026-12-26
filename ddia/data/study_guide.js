@@ -13,6 +13,59 @@ window.QUIZ_STUDY_GUIDE = [
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Most backend headaches are about moving, storing, and trusting data (not doing hard math). Always know which database is the real <em>truth</em> and which ones are just rebuildable <em>copies</em>.</div>
 
+      <h4>Aquascope Diagram Key (How to Read Every Visual Here)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 42" width="640" height="42" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Color and pill legend for Aquascope diagrams">
+          <rect x="6" y="6" width="628" height="30" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+          <rect x="18" y="13" width="32" height="16" rx="3" fill="#dbeafe" stroke="#003366" stroke-width="0.9"/>
+          <text x="34" y="24" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">R</text>
+          <text x="56" y="25" font-size="8.4" fill="#334155">Read op</text>
+
+          <rect x="114" y="13" width="32" height="16" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="0.9"/>
+          <text x="130" y="24" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">W</text>
+          <text x="152" y="25" font-size="8.4" fill="#334155">Write op</text>
+
+          <rect x="216" y="14" width="14" height="14" rx="3" fill="#1c5b2a"/>
+          <text x="236" y="25" font-size="8.4" fill="#1c5b2a" font-weight="700">Fast / safe</text>
+
+          <rect x="312" y="14" width="14" height="14" rx="3" fill="#003366"/>
+          <text x="332" y="25" font-size="8.4" fill="#003366" font-weight="700">Normal / truth</text>
+
+          <rect x="424" y="14" width="14" height="14" rx="3" fill="#b45309"/>
+          <text x="444" y="25" font-size="8.4" fill="#8f5600" font-weight="700">Trade-off / caution</text>
+
+          <rect x="548" y="14" width="14" height="14" rx="3" fill="#a61b1b"/>
+          <text x="568" y="25" font-size="8.4" fill="#8b1e1e" font-weight="700">Bottleneck</text>
+        </svg>
+      </div>
+
+      <h4>Aquascope Lane: OLTP vs. OLAP Query Execution</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope lane comparing OLTP point lookup versus OLAP full scan">
+          <defs>
+            <marker id="aq1g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#1c5b2a"/></marker>
+            <marker id="aq1o" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#b45309"/></marker>
+          </defs>
+          <!-- OLTP lane -->
+          <rect x="8" y="8" width="624" height="50" rx="5" fill="#eaf4ec" stroke="#86c496" stroke-width="1.2"/>
+          <rect x="18" y="20" width="64" height="24" rx="4" fill="#1c5b2a"/><text x="50" y="36" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">OLTP</text>
+          <rect x="98" y="18" width="150" height="28" rx="4" fill="#fff" stroke="#1c5b2a"/><text x="173" y="36" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1c5b2a">SELECT * WHERE id = 42</text>
+          <line x1="248" y1="32" x2="294" y2="32" stroke="#1c5b2a" stroke-width="1.6" marker-end="url(#aq1g)"/>
+          <rect x="255" y="15" width="32" height="12" rx="2" fill="#dbeafe" stroke="#003366" stroke-width="0.7"/><text x="271" y="24" text-anchor="middle" font-size="7" font-weight="700" fill="#003366">R 1x</text>
+          <rect x="298" y="18" width="158" height="28" rx="4" fill="#dcfce7" stroke="#2e8540"/><text x="377" y="36" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1c5b2a">Touches 1 row via PK index</text>
+          <rect x="476" y="18" width="144" height="28" rx="4" fill="#1c5b2a"/><text x="548" y="36" text-anchor="middle" font-size="8.8" font-weight="700" fill="#fff">~0.4 ms · 10k+ req/s</text>
+
+          <!-- OLAP lane -->
+          <rect x="8" y="66" width="624" height="50" rx="5" fill="#fef6df" stroke="#d9a72e" stroke-width="1.2"/>
+          <rect x="18" y="78" width="64" height="24" rx="4" fill="#b45309"/><text x="50" y="94" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">OLAP</text>
+          <rect x="98" y="76" width="150" height="28" rx="4" fill="#fff" stroke="#b45309"/><text x="173" y="94" text-anchor="middle" font-size="8.4" font-weight="700" fill="#8f5600">SELECT SUM(rev) GROUP BY…</text>
+          <line x1="248" y1="90" x2="294" y2="90" stroke="#b45309" stroke-width="1.8" marker-end="url(#aq1o)"/>
+          <rect x="252" y="73" width="38" height="12" rx="2" fill="#fee2e2" stroke="#a61b1b" stroke-width="0.7"/><text x="271" y="82" text-anchor="middle" font-size="6.8" font-weight="700" fill="#8b1e1e">R 50M</text>
+          <rect x="298" y="76" width="158" height="28" rx="4" fill="#fef3c7" stroke="#b45309"/><text x="377" y="94" text-anchor="middle" font-size="8.4" font-weight="700" fill="#8f5600">Scans 3 columns · 50M rows</text>
+          <rect x="476" y="76" width="144" height="28" rx="4" fill="#b45309"/><text x="548" y="94" text-anchor="middle" font-size="8.8" font-weight="700" fill="#fff">~4.2 s · few heavy Qs</text>
+        </svg>
+      </div>
+
       <p>A <strong>data-intensive</strong> app fights volume, change speed, concurrency, and failures. A <strong>compute-intensive</strong> app fights raw CPU math. Backends usually snap together 5 standard building blocks:</p>
       <ul>
         <li><strong>Databases:</strong> Store data durably so you can find it later.</li>
@@ -228,6 +281,37 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Local VM disk = ephemeral cache:</strong> Lost if the VM dies or moves to new hardware.</li>
         <li><strong>Virtual block disk (EBS):</strong> Emulates 4 KiB blocks over the network, exposing every I/O to network latency and glitches.</li>
         <li><strong>Object storage (S3 / Blob / R2):</strong> Ideal for large immutable blocks (KB to GB), so cloud-native OLTP DBs (Aurora, Spanner) batch small updates in a separate log tier before flushing big blocks.</li>
+      </ul>
+
+      <h4>Aquascope Lane: Where Do My 200 Bytes Go?</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope lane comparing virtual block disk writes versus cloud-native batched object storage writes">
+          <defs>
+            <marker id="wRed" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#a61b1b"/></marker>
+            <marker id="wGrn" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#1c5b2a"/></marker>
+          </defs>
+          <!-- EBS lane -->
+          <rect x="8" y="8" width="624" height="50" rx="5" fill="#fef2f2" stroke="#e6b8b8" stroke-width="1.2"/>
+          <rect x="18" y="20" width="90" height="24" rx="4" fill="#a61b1b"/><text x="63" y="36" text-anchor="middle" font-size="8.6" font-weight="700" fill="#fff">Lift-and-Shift</text>
+          <rect x="122" y="18" width="102" height="28" rx="4" fill="#fff" stroke="#a61b1b"/><text x="173" y="36" text-anchor="middle" font-size="8.5" font-weight="700" fill="#8b1e1e">UPDATE 200 B</text>
+          <line x1="224" y1="32" x2="274" y2="32" stroke="#a61b1b" stroke-width="1.6" marker-end="url(#wRed)"/>
+          <rect x="228" y="14" width="42" height="13" rx="2" fill="#fee2e2" stroke="#a61b1b" stroke-width="0.7"/><text x="249" y="23" text-anchor="middle" font-size="6.8" font-weight="700" fill="#8b1e1e">W 4KiB</text>
+          <rect x="278" y="18" width="166" height="28" rx="4" fill="#fee2e2" stroke="#a61b1b"/><text x="361" y="36" text-anchor="middle" font-size="8.2" font-weight="700" fill="#8b1e1e">Network block hop (EBS)</text>
+          <rect x="462" y="18" width="158" height="28" rx="4" fill="#fff" stroke="#a61b1b"/><text x="541" y="36" text-anchor="middle" font-size="8.1" font-weight="700" fill="#8b1e1e">p99 spikes on net jitter</text>
+
+          <!-- Cloud-native lane -->
+          <rect x="8" y="66" width="624" height="50" rx="5" fill="#eaf4ec" stroke="#86c496" stroke-width="1.2"/>
+          <rect x="18" y="78" width="90" height="24" rx="4" fill="#1c5b2a"/><text x="63" y="94" text-anchor="middle" font-size="8.6" font-weight="700" fill="#fff">Cloud-Native</text>
+          <rect x="122" y="76" width="102" height="28" rx="4" fill="#fff" stroke="#1c5b2a"/><text x="173" y="94" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1c5b2a">UPDATE 200 B</text>
+          <line x1="224" y1="90" x2="262" y2="90" stroke="#1c5b2a" stroke-width="1.6" marker-end="url(#wGrn)"/>
+          <rect x="266" y="76" width="112" height="28" rx="4" fill="#dcfce7" stroke="#2e8540"/><text x="322" y="94" text-anchor="middle" font-size="8.1" font-weight="700" fill="#1c5b2a">Fast Log / Buffer Tier</text>
+          <line x1="378" y1="90" x2="430" y2="90" stroke="#1c5b2a" stroke-width="1.8" marker-end="url(#wGrn)"/>
+          <rect x="383" y="72" width="42" height="13" rx="2" fill="#fef3c7" stroke="#b45309" stroke-width="0.7"/><text x="404" y="81" text-anchor="middle" font-size="6.8" font-weight="700" fill="#8f5600">W 16MB</text>
+          <rect x="434" y="76" width="186" height="28" rx="4" fill="#1c5b2a"/><text x="527" y="94" text-anchor="middle" font-size="8.4" font-weight="700" fill="#fff">Immutable S3 Blob · Durable</text>
+        </svg>
+      </div>
+
+      <ul>
         <li><strong>Multitenant systems:</strong> Multiple customers share hardware for efficiency, requiring strict security isolation and noisy-neighbor limits.</li>
         <li><strong>Cloud ops shift (DevOps/SRE):</strong> Less racking disks, more automation, service integration, monitoring <strong>quotas</strong>, and <strong>FinOps</strong> (capacity planning becomes cost optimization).</li>
       </ul>
@@ -279,6 +363,48 @@ window.QUIZ_STUDY_GUIDE = [
 
       <ul>
         <li><strong>Ambiguous timeouts:</strong> You cannot tell whether the request dropped before arriving, failed mid-way, or succeeded while the reply dropped.</li>
+      </ul>
+
+      <h4>Aquascope Diagram: 4 Indistinguishable Ways One Request Times Out</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four indistinguishable causes of a network timeout">
+          <!-- Case 1 -->
+          <rect x="8" y="8" width="148" height="106" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
+          <text x="82" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="#003366">1. Request Lost</text>
+          <line x1="26" y1="44" x2="88" y2="62" stroke="#d8292f" stroke-width="2" stroke-dasharray="3,2"/>
+          <text x="94" y="67" font-size="11" font-weight="700" fill="#d8292f">✕</text>
+          <text x="82" y="88" text-anchor="middle" font-size="8" fill="#334155">Server never saw it</text>
+          <text x="82" y="102" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1c5b2a">DB state: unchanged</text>
+
+          <!-- Case 2 -->
+          <rect x="166" y="8" width="148" height="106" rx="5" fill="#fef6df" stroke="#d9a72e" stroke-width="1.2"/>
+          <text x="240" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="#8f5600">2. Crashed Mid-Work</text>
+          <line x1="184" y1="44" x2="290" y2="64" stroke="#003366" stroke-width="1.8"/>
+          <text x="292" y="69" font-size="11" font-weight="700" fill="#d8292f">✕</text>
+          <text x="240" y="88" text-anchor="middle" font-size="8" fill="#334155">Process died midway</text>
+          <text x="240" y="102" text-anchor="middle" font-size="7.8" font-weight="700" fill="#8f5600">DB state: unknown</text>
+
+          <!-- Case 3 -->
+          <rect x="324" y="8" width="148" height="106" rx="5" fill="#fbeaea" stroke="#d8292f" stroke-width="1.3"/>
+          <text x="398" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="#9e1c20">3. Reply Lost</text>
+          <line x1="342" y1="42" x2="452" y2="56" stroke="#1c5b2a" stroke-width="1.8"/>
+          <text x="454" y="60" font-size="9" font-weight="700" fill="#1c5b2a">✓</text>
+          <line x1="452" y1="68" x2="394" y2="76" stroke="#d8292f" stroke-width="1.8" stroke-dasharray="3,2"/>
+          <text x="382" y="80" font-size="10" font-weight="700" fill="#d8292f">✕</text>
+          <text x="398" y="92" text-anchor="middle" font-size="8" fill="#334155">Retry = DOUBLE charge!</text>
+          <text x="398" y="104" text-anchor="middle" font-size="7.8" font-weight="700" fill="#9e1c20">DB state: COMMITTED</text>
+
+          <!-- Case 4 -->
+          <rect x="482" y="8" width="148" height="106" rx="5" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="556" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="#003366">4. Just Slow (GC/Q)</text>
+          <line x1="500" y1="44" x2="606" y2="58" stroke="#003366" stroke-width="1.8"/>
+          <rect x="526" y="64" width="60" height="12" rx="2" fill="#fef3c7" stroke="#b45309"/><text x="556" y="73" text-anchor="middle" font-size="6.8" font-weight="700" fill="#8f5600">paused 6s</text>
+          <text x="556" y="89" text-anchor="middle" font-size="8" fill="#334155">Commits AFTER timeout</text>
+          <text x="556" y="103" text-anchor="middle" font-size="7.8" font-weight="700" fill="#003366">Need idempotency key</text>
+        </svg>
+      </div>
+
+      <ul>
         <li><strong>COST tax:</strong> Coordination and network shuffling can make a 100-core cluster slower than one well-tuned thread (modern single-node engines like <strong>DuckDB, SQLite, and KuzuDB</strong> handle huge datasets!).</li>
         <li><strong>Observability &amp; consistency:</strong> Debugging hops requires distributed tracing (<strong>OpenTelemetry, Jaeger, Zipkin</strong>). Separate DBs per service push consistency work up to your app.</li>
       </ul>
@@ -576,6 +702,30 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Why tail latency matters:</strong> The slowest requests often belong to your biggest, most valuable customers. Chasing <strong>p99.99</strong> rarely pays off versus cost.</li>
         <li><strong>Tail latency amplification:</strong> When one user request runs <code>k</code> parallel backend calls, it waits for the <strong>slowest</strong> one: <code>P(slow) = 1 − 0.99<sup>k</sup></code>.</li>
       </ul>
+
+      <h4>Aquascope Timeline: 5 Parallel Calls, 1 Slow Tail Sets the Whole Wait</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 128" width="640" height="128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five parallel backend RPC bars showing the single slow 410ms call dictating total response time">
+          <rect x="10" y="8" width="620" height="112" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="120" y="29" text-anchor="end" font-size="8.6" font-weight="700" fill="#334155">Users RPC</text>
+          <rect x="130" y="19" width="22" height="13" rx="2" fill="#1c5b2a"/><text x="158" y="29" font-size="7.8" fill="#1c5b2a">12 ms ✓</text>
+
+          <text x="120" y="47" text-anchor="end" font-size="8.6" font-weight="700" fill="#334155">Pricing RPC</text>
+          <rect x="130" y="37" width="32" height="13" rx="2" fill="#1c5b2a"/><text x="168" y="47" font-size="7.8" fill="#1c5b2a">18 ms ✓</text>
+
+          <text x="120" y="65" text-anchor="end" font-size="8.6" font-weight="700" fill="#334155">Inventory RPC</text>
+          <rect x="130" y="55" width="26" height="13" rx="2" fill="#1c5b2a"/><text x="162" y="65" font-size="7.8" fill="#1c5b2a">14 ms ✓</text>
+
+          <text x="120" y="83" text-anchor="end" font-size="8.6" font-weight="700" fill="#334155">Reviews RPC</text>
+          <rect x="130" y="73" width="35" height="13" rx="2" fill="#1c5b2a"/><text x="171" y="83" font-size="7.8" fill="#1c5b2a">19 ms ✓</text>
+
+          <text x="120" y="101" text-anchor="end" font-size="8.6" font-weight="700" fill="#8b1e1e">Recs RPC (p99!)</text>
+          <rect x="130" y="91" width="398" height="13" rx="2" fill="#a61b1b"/><text x="534" y="101" font-size="8" font-weight="700" fill="#8b1e1e">410 ms (tail)</text>
+
+          <line x1="528" y1="14" x2="528" y2="112" stroke="#a61b1b" stroke-width="1.6" stroke-dasharray="4,3"/>
+          <text x="415" y="29" text-anchor="middle" font-size="8.6" font-weight="700" fill="#8b1e1e">User still waits 410 ms (not 18 ms!)</text>
+        </svg>
+      </div>
       <table class="guide-table">
         <tr><th>Parallel calls (k)</th><th>Odds ≥ 1 call hits p99 tail</th></tr>
         <tr><td>1 call</td><td>1.0%</td></tr>
@@ -725,6 +875,35 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Essential vs. accidental complexity:</strong> Problem-domain complexity vs. tooling-induced complexity (the line shifts as tools improve). Clean <strong>abstractions</strong> (SQL, transactions, event logs) hide complexity cleanly.</li>
         <li><strong>Reversible change:</strong> One-way migrations raise fear and outage stakes. Reversible steps (feature flags, shadow writes, rollback plans) keep data systems agile.</li>
       </ul>
+
+      <h4>Aquascope Flow: One-Way vs. Expand-and-Contract Migration</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 106" width="640" height="106" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One-way irreversible migration versus safe reversible expand-and-contract migration">
+          <defs>
+            <marker id="mgGrn" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1c5b2a"/></marker>
+            <marker id="mgRed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#a61b1b"/></marker>
+          </defs>
+          <!-- Unsafe -->
+          <rect x="8" y="8" width="624" height="40" rx="5" fill="#fef2f2" stroke="#e6b8b8" stroke-width="1.2"/>
+          <text x="18" y="32" font-size="8.6" font-weight="700" fill="#8b1e1e">ONE-WAY</text>
+          <rect x="84" y="16" width="136" height="24" rx="4" fill="#fff" stroke="#a61b1b"/><text x="152" y="32" text-anchor="middle" font-size="8.2" fill="#8b1e1e">DROP old column</text>
+          <line x1="220" y1="28" x2="254" y2="28" stroke="#a61b1b" stroke-width="1.5" marker-end="url(#mgRed)"/>
+          <rect x="258" y="16" width="146" height="24" rx="4" fill="#fee2e2" stroke="#a61b1b"/><text x="331" y="32" text-anchor="middle" font-size="8.2" font-weight="700" fill="#8b1e1e">Old pods crash!</text>
+          <rect x="424" y="16" width="194" height="24" rx="4" fill="#a61b1b"/><text x="521" y="32" text-anchor="middle" font-size="8.2" font-weight="700" fill="#fff">No rollback path · High stakes</text>
+
+          <!-- Safe -->
+          <rect x="8" y="56" width="624" height="42" rx="5" fill="#eaf4ec" stroke="#86c496" stroke-width="1.2"/>
+          <text x="18" y="81" font-size="8.6" font-weight="700" fill="#1c5b2a">SAFE</text>
+          <rect x="84" y="65" width="96" height="24" rx="4" fill="#fff" stroke="#1c5b2a"/><text x="132" y="81" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">1. Add new col</text>
+          <line x1="180" y1="77" x2="199" y2="77" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#mgGrn)"/>
+          <rect x="202" y="65" width="102" height="24" rx="4" fill="#fff" stroke="#1c5b2a"/><text x="253" y="81" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">2. Dual-write</text>
+          <line x1="304" y1="77" x2="323" y2="77" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#mgGrn)"/>
+          <rect x="326" y="65" width="96" height="24" rx="4" fill="#dcfce7" stroke="#2e8540"/><text x="374" y="81" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">3. Verify &amp; cut</text>
+          <line x1="422" y1="77" x2="441" y2="77" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#mgGrn)"/>
+          <rect x="444" y="65" width="92" height="24" rx="4" fill="#1c5b2a"/><text x="490" y="81" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">4. Drop old</text>
+          <text x="580" y="81" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1c5b2a">Rollback ✓</text>
+        </svg>
+      </div>
     `,
     tip: "Good operations can rescue incomplete software; good software cannot survive bad operations. Always design a clean rollback path.",
     selfCheck: [
