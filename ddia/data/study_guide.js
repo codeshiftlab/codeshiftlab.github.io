@@ -677,9 +677,9 @@ window.QUIZ_STUDY_GUIDE = [
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> If you wait 8 minutes in line at a coffee shop for a 30-second latte, your <strong>service time</strong> is 30 seconds, but your <strong>response time</strong> is 8m 30s. A timer inside the server only sees the barista; only the <em>client</em> sees the whole wait.</div>
 
-      <h4>Aquascope Perspective A: End-to-End Request X-Ray (What JFR Sees vs. Misses)</h4>
+      <h4>Perspective A: End-to-End Request X-Ray (What JFR Sees vs. Misses)</h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 198" width="640" height="198" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope timeline X-ray comparing client response time, queueing delay, service time, and JFR visibility">
+        <svg viewBox="0 0 640 198" width="640" height="198" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline X-ray comparing client response time, queueing delay, service time, and JFR visibility">
           <!-- Client truth bracket -->
           <rect x="14" y="10" width="612" height="22" rx="4" fill="#003366"/>
           <text x="320" y="25" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fcba19">CLIENT RESPONSE TIME (k6 stopwatch: the ONLY full truth!)</text>
@@ -736,9 +736,9 @@ window.QUIZ_STUDY_GUIDE = [
         </svg>
       </div>
 
-      <h4>Aquascope Perspective B: Head-of-Line Blocking (Why Fast Reads Feel Slow)</h4>
+      <h4>Perspective B: Head-of-Line Blocking (Why Fast Reads Feel Slow)</h4>
       <div class="svg-wrap">
-        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope diagram of head-of-line blocking where one slow push write delays fast reads">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual diagram of head-of-line blocking where one slow push write delays fast reads">
           <text x="16" y="19" font-size="10" font-weight="700" fill="#003366">Single worker / busy DB slot: 1 slow CODE_BLUE push (510 ms) blocks 3 tiny 1 ms reads behind it</text>
 
           <!-- Time axis labels -->
