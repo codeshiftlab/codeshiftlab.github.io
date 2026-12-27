@@ -307,5 +307,19 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Postgres stores <code>TIMESTAMPTZ</code> (internal OID <code>1184</code>) as a signed 64-bit integer counting microseconds from <code>2000-01-01 00:00:00 UTC</code> (negative before 2000, up to 294,276 AD). The <code>-07</code> offset is applied only at display time from your session's <code>TimeZone</code> setting.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Postgres does not save the original timezone label inside <code>TIMESTAMPTZ</code>; store it separately if you ever need it.</p>"
+  },
+  {
+    "id": "ddia_c2_m13",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Medium",
+    "question": "According to DDIA Figure 2-4, why must you measure <strong>response time on the client side</strong> instead of trusting a timer inside your backend controller?",
+    "options": [
+      "Backend servers cannot access the system clock accurately enough for milliseconds.",
+      "A server-side timer misses network latency and queueing delay before the request reaches your code (head-of-line blocking).",
+      "Clients automatically ignore garbage collection pauses when timing requests.",
+      "Postgres refuses to execute SQL queries when a Java timer is active."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Queueing delay is <strong>not</strong> part of service time. If a request sits in an OS or Tomcat queue behind a slow request, a timer inside your controller only measures the fast service time and completely misses the real wait the user experienced.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Like a coffee shop line, only the customer's watch captures both waiting in line and making the latte.</p>"
   }
 ];

@@ -673,6 +673,120 @@ window.QUIZ_STUDY_GUIDE = [
   {
     chapter: 2,
     level: "intermediate",
+    title: "2.2b Response Time vs. Service Time & Queueing Delay (JFR X-Ray)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> If you wait 8 minutes in line at a coffee shop for a 30-second latte, your <strong>service time</strong> is 30 seconds, but your <strong>response time</strong> is 8m 30s. A timer inside the server only sees the barista; only the <em>client</em> sees the whole wait.</div>
+
+      <h4>Aquascope Perspective A: End-to-End Request X-Ray (What JFR Sees vs. Misses)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 198" width="640" height="198" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope timeline X-ray comparing client response time, queueing delay, service time, and JFR visibility">
+          <!-- Client truth bracket -->
+          <rect x="14" y="10" width="612" height="22" rx="4" fill="#003366"/>
+          <text x="320" y="25" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fcba19">CLIENT RESPONSE TIME (k6 stopwatch: the ONLY full truth!)</text>
+
+          <!-- Zone bands -->
+          <rect x="14" y="40" width="166" height="16" rx="3" fill="#fee2e2" stroke="#a61b1b" stroke-width="0.9"/>
+          <text x="97" y="51" text-anchor="middle" font-size="7.6" font-weight="700" fill="#8b1e1e">BLIND TO JFR (outside code)</text>
+
+          <rect x="186" y="40" width="356" height="16" rx="3" fill="#dcfce7" stroke="#1c5b2a" stroke-width="0.9"/>
+          <text x="364" y="51" text-anchor="middle" font-size="7.6" font-weight="700" fill="#1c5b2a">VISIBLE IN JFR / JMC (inside Spring Boot JVM)</text>
+
+          <rect x="548" y="40" width="78" height="16" rx="3" fill="#fee2e2" stroke="#a61b1b" stroke-width="0.9"/>
+          <text x="587" y="51" text-anchor="middle" font-size="7.2" font-weight="700" fill="#8b1e1e">BLIND</text>
+
+          <!-- Boxes -->
+          <rect x="14" y="66" width="78" height="62" rx="5" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+          <text x="53" y="88" text-anchor="middle" font-size="8.6" font-weight="700" fill="#334155">1. Network</text>
+          <text x="53" y="102" text-anchor="middle" font-size="7.4" fill="#475569">Request</text>
+          <text x="53" y="115" text-anchor="middle" font-size="7.2" fill="#8b1e1e">TCP / TLS</text>
+
+          <rect x="98" y="66" width="82" height="62" rx="5" fill="#fef2f2" stroke="#a61b1b" stroke-width="1.3"/>
+          <text x="139" y="86" text-anchor="middle" font-size="8.3" font-weight="700" fill="#8b1e1e">2. OS / Tomcat</text>
+          <text x="139" y="99" text-anchor="middle" font-size="8" font-weight="700" fill="#8b1e1e">Queue Delay</text>
+          <text x="139" y="115" text-anchor="middle" font-size="7" fill="#8b1e1e">Not in service time!</text>
+
+          <rect x="186" y="66" width="102" height="62" rx="5" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="237" y="86" text-anchor="middle" font-size="8.4" font-weight="700" fill="#8f5600">3. HikariCP Wait</text>
+          <text x="237" y="100" text-anchor="middle" font-size="7.4" fill="#8f5600">Queue for DB conn</text>
+          <text x="237" y="116" text-anchor="middle" font-size="7.1" font-weight="700" fill="#8f5600">jdk.ThreadPark</text>
+
+          <rect x="294" y="66" width="96" height="62" rx="5" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="342" y="86" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1c5b2a">4. Java CPU</text>
+          <text x="342" y="100" text-anchor="middle" font-size="7.3" fill="#1c5b2a">Controller / JSON</text>
+          <text x="342" y="116" text-anchor="middle" font-size="6.9" font-weight="700" fill="#1c5b2a">ExecutionSample</text>
+
+          <rect x="396" y="66" width="146" height="62" rx="5" fill="#eef3f8" stroke="#003366" stroke-width="1.4"/>
+          <text x="469" y="86" text-anchor="middle" font-size="8.5" font-weight="700" fill="#003366">5. Postgres Wait (:5432)</text>
+          <text x="469" y="100" text-anchor="middle" font-size="7.3" fill="#334155">SQL + index + GC pauses</text>
+          <text x="469" y="116" text-anchor="middle" font-size="7.1" font-weight="700" fill="#003366">jdk.SocketRead / GCPhase</text>
+
+          <rect x="548" y="66" width="78" height="62" rx="5" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+          <text x="587" y="88" text-anchor="middle" font-size="8.6" font-weight="700" fill="#334155">6. Network</text>
+          <text x="587" y="102" text-anchor="middle" font-size="7.4" fill="#475569">Response</text>
+          <text x="587" y="115" text-anchor="middle" font-size="7.2" fill="#8b1e1e">Back to k6</text>
+
+          <!-- Sub-brackets -->
+          <rect x="98" y="138" width="190" height="22" rx="4" fill="#fef6df" stroke="#b45309" stroke-width="1"/>
+          <text x="193" y="153" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">Queueing Delay (waiting in line)</text>
+
+          <rect x="294" y="138" width="248" height="22" rx="4" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1"/>
+          <text x="418" y="153" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">Service Time (actual work done)</text>
+
+          <text x="320" y="182" text-anchor="middle" font-size="8.2" fill="#475569">Pro tip: If k6 reports 120 ms but JFR only explains 12 ms, suspect queueing delay BEFORE your controller runs!</text>
+        </svg>
+      </div>
+
+      <h4>Aquascope Perspective B: Head-of-Line Blocking (Why Fast Reads Feel Slow)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aquascope diagram of head-of-line blocking where one slow push write delays fast reads">
+          <text x="16" y="19" font-size="10" font-weight="700" fill="#003366">Single worker / busy DB slot: 1 slow CODE_BLUE push (510 ms) blocks 3 tiny 1 ms reads behind it</text>
+
+          <!-- Time axis labels -->
+          <text x="132" y="37" font-size="7.8" fill="#64748b">0 ms</text>
+          <text x="492" y="37" font-size="7.8" fill="#64748b">510 ms</text>
+          <text x="585" y="37" font-size="7.8" fill="#64748b">513 ms</text>
+
+          <!-- Row 1: Slow push -->
+          <text x="16" y="61" font-size="8.8" font-weight="700" fill="#8b1e1e">Req A (Push)</text>
+          <rect x="132" y="46" width="380" height="22" rx="4" fill="#a61b1b"/>
+          <text x="322" y="61" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">Service time: 510 ms (500x fan-out)</text>
+
+          <!-- Row 2: Read 1 -->
+          <text x="16" y="92" font-size="8.8" font-weight="700" fill="#334155">Req B (Read)</text>
+          <rect x="132" y="77" width="380" height="22" rx="4" fill="#fef6df" stroke="#b45309" stroke-dasharray="4 3"/>
+          <text x="322" y="92" text-anchor="middle" font-size="8.1" font-weight="700" fill="#8f5600">Queueing delay: 510 ms</text>
+          <rect x="514" y="77" width="24" height="22" rx="3" fill="#2e8540"/>
+          <text x="546" y="92" font-size="7.7" font-weight="700" fill="#1c5b2a">1 ms &rarr; feels 511 ms!</text>
+
+          <!-- Row 3: Read 2 -->
+          <text x="16" y="123" font-size="8.8" font-weight="700" fill="#334155">Req C (Read)</text>
+          <rect x="132" y="108" width="406" height="22" rx="4" fill="#fef6df" stroke="#b45309" stroke-dasharray="4 3"/>
+          <text x="335" y="123" text-anchor="middle" font-size="8.1" font-weight="700" fill="#8f5600">Queueing delay: 511 ms</text>
+          <rect x="540" y="108" width="24" height="22" rx="3" fill="#2e8540"/>
+          <text x="572" y="123" font-size="7.7" font-weight="700" fill="#1c5b2a">1 ms &rarr; 512 ms!</text>
+
+          <text x="16" y="151" font-size="8.4" fill="#475569"><strong>DDIA takeaway:</strong> Fast service time (green) still looks terrible to users when stuck behind a slow request (red)!</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Term</th><th>Coffee Shop Equivalent</th><th>Measured Where?</th></tr>
+        <tr><td><strong>Service time</strong></td><td>Barista steaming milk (30s)</td><td>Server / JFR (<code>ExecutionSample</code>, <code>SocketRead</code>)</td></tr>
+        <tr><td><strong>Queueing delay</strong></td><td>Standing in line (8 min)</td><td><code>jdk.ThreadPark</code> (inside) or gap vs client (outside)</td></tr>
+        <tr><td><strong>Response time</strong></td><td>Total door-to-cup time (8m 30s+)</td><td><strong>Client side</strong> (<code>k6</code>, browser, mobile app)</td></tr>
+      </table>
+    `,
+    tip: "Never trust a server-only latency chart as your user experience metric. Always measure end-to-end response time on the client side.",
+    selfCheck: [
+      { q: "Why is queueing delay NOT part of service time?", a: "Service time only counts active work done on the request. Queueing delay happens while the request waits idle in a line before a thread or DB connection starts working on it." },
+      { q: "Which parts of a request are blind to Java Flight Recorder (JFR)?", a: "Network latency and OS/Tomcat accept-queue waits that happen outside your JVM code before the controller method runs." },
+      { q: "If a 1 ms read gets stuck behind a 510 ms push write, what does the client experience?", a: "Head-of-line blocking: the client sees ~511 ms response time even though the read's own service time was only 1 ms." }
+    ]
+  },
+
+  {
+    chapter: 2,
+    level: "intermediate",
     title: "2.3 Percentiles, Tail Latency Amplification & SLOs / SLAs",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Averages lie when a few requests are painfully slow. Use <strong>p50</strong> for the typical wait and <strong>p95/p99/p999</strong> for the worst tail. Never average percentiles together!</div>

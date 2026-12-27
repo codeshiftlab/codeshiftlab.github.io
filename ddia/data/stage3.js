@@ -309,5 +309,19 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 0,
     "explanation": "<p>Long <code>jdk.SocketRead</code> waits on port <code>5432</code> mean JVM threads are sitting idle waiting for Postgres to respond. Tiny GC pauses prove memory freezes are not the bottleneck.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Profile before tuning: fix the dominant wait time (SQL/I/O) instead of guessing at JVM flags.</p>"
+  },
+  {
+    "id": "ddia_c2_h13",
+    "topic": "Ch. 2: Nonfunctional Requirements",
+    "grade": "Ch. 2 • Hard",
+    "question": "During a <code>k6</code> test against Spring Boot, the client sees <strong>120 ms</strong> response times, yet your JFR profile shows only <strong>12 ms</strong> total across <code>jdk.ExecutionSample</code> and <code>jdk.SocketRead</code> with zero GC pauses. What is the most likely culprit?",
+    "options": [
+      "Your JVM needs ZGC enabled immediately.",
+      "Java string concatenation is allocating too many objects.",
+      "Queueing delay or network latency outside your controller (such as OS/Tomcat accept-queue waits before threads start work), or threads parked in HikariCP (check <code>jdk.ThreadPark</code>).",
+      "The client's k6 stopwatch is running 10x too fast."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>A large gap between <strong>client-side</strong> time (<code>120 ms</code>) and <strong>in-JVM service time</strong> (<code>12 ms</code>) is the classic signature of <strong>queueing delay</strong> outside the active work path: OS/Tomcat accept queues, network congestion, or DB connection pool starvation (visible as <code>jdk.ThreadPark</code>).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Compare client latency against server/JFR time to expose invisible queueing delays.</p>"
   }
 ];
