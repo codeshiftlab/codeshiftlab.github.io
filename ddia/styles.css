@@ -1934,3 +1934,446 @@ body.dark .map-cell.answered { color: #9dc5f0; border-color: #426b96; }
   .mock-status-bar { padding: 8px 10px; gap: 8px; }
   .mock-timer { font-size: 1.05rem; padding: 3px 9px; }
 }
+
+
+/* ── Editorial Graph-Paper Textbook Theme (Calculus-inspired) ── */
+:root {
+  --navy: #2c4980;
+  --navy-dark: #1f355e;
+  --navy-soft: #eef2fb;
+  --strip-bg: #e8ecf5;
+  --gold: #9a5514;
+  --gold-soft: #fbf4e9;
+  --bg: #faf8f4;
+  --surface: #ffffff;
+  --surface-alt: #f5f2eb;
+  --border: #e2ddd2;
+  --border-strong: #c8c1b2;
+  --text: #272522;
+  --text-strong: #151412;
+  --text-muted: #5d584f;
+  --radius: 8px;
+  --serif: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Warm graph-paper grid canvas */
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, rgba(168, 158, 140, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 158, 140, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Midnight blueprint dark mode */
+body.dark {
+  --bg: #111620;
+  --surface: #182030;
+  --surface-alt: #141b28;
+  --border: #2a3448;
+  --border-strong: #3c4a66;
+  --navy: #6f92ff;
+  --navy-dark: #5478eb;
+  --navy-soft: #1b253b;
+  --gold: #e09f5a;
+  --gold-soft: #2a2117;
+  --text: #e4e6ec;
+  --text-strong: #f6f7fa;
+  --text-muted: #a3aec2;
+  background-color: #111620;
+  background-image:
+    linear-gradient(to right, rgba(110, 140, 210, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(110, 140, 210, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Quiet editorial paper top header (Calculus-textbook calm) */
+.site-header {
+  background: #faf8f4;
+  color: var(--text-strong);
+  border-bottom: 1px solid var(--border);
+}
+
+.site-header .brand h1,
+.site-header .brand-title,
+.site-header .topbar-stats,
+.site-header .stat-pill {
+  color: var(--text-strong);
+}
+
+.site-header .brand-mark {
+  background: var(--navy-soft);
+  border: 1px solid #c9d4e8;
+  color: var(--navy);
+}
+
+.site-header .btn-theme-toggle {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-strong);
+}
+
+.site-header .btn-mock-launch {
+  background: var(--gold-soft);
+  border: 1px solid #d4b28a;
+  color: #7a410c;
+}
+
+.site-header .btn-mock-launch:hover {
+  background: #f5e6cf;
+}
+
+body.dark .site-header .brand h1,
+body.dark .site-header .brand-title,
+body.dark .site-header .topbar-stats {
+  color: var(--text-strong);
+}
+
+body.dark .site-header .brand-mark {
+  background: #1b253b;
+  border-color: #3a4f7a;
+  color: #b7caff;
+}
+
+body.dark .site-header .btn-theme-toggle {
+  background: #182030;
+  border-color: #3c4a66;
+  color: #e4e6ec;
+}
+
+body.dark .site-header .btn-mock-launch {
+  background: #2a2117;
+  border-color: #8f6333;
+  color: #f0be82;
+}
+
+/* Calm editorial chapter heading (no solid blue wall!) */
+.chapter-heading {
+  background: var(--surface);
+  color: var(--text-strong);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--navy);
+  border-radius: 10px 10px 0 0;
+  padding: 18px 22px;
+  box-shadow: 0 2px 8px rgba(39, 37, 34, 0.03);
+}
+
+.chapter-num {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--navy);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.chapter-name {
+  font-family: var(--serif);
+  font-size: 1.38rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+body.dark .chapter-heading {
+  background: var(--surface);
+  border-color: var(--border);
+  border-left-color: var(--navy);
+}
+
+body.dark .chapter-num {
+  color: #8eb0ff;
+}
+
+body.dark .chapter-name {
+  color: var(--text-strong);
+}
+
+body.dark .site-header {
+  background: #141c2e;
+  border-bottom: 2px solid #e09f5a;
+}
+
+/* Editorial serif typography for study reading */
+.guide-card h3,
+.guide-card h4,
+.guide-header h2,
+.chapter-header h2,
+.chapter-banner h2 {
+  font-family: var(--serif);
+  letter-spacing: -0.01em;
+}
+
+.guide-card h3 {
+  font-size: 1.32rem;
+  font-weight: 600;
+  color: var(--navy-dark);
+}
+
+body.dark .guide-card h3 {
+  color: #b7caff;
+}
+
+.guide-card h4 {
+  font-size: 1.04rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  border-bottom-color: var(--border);
+}
+
+.guide-card p,
+.guide-card li {
+  font-family: var(--serif);
+  font-size: 1.02rem;
+  line-height: 1.72;
+}
+
+.guide-card code {
+  font-family: var(--mono);
+  font-size: 0.84em;
+  background: #f2eee6;
+  border: 1px solid #e4ddd0;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+body.dark .guide-card code {
+  background: #101624;
+  border-color: #2c3852;
+  color: #ffd399;
+}
+
+/* Textbook cards with subtle paper depth */
+.guide-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(39, 37, 34, 0.04);
+  animation: cardFadeIn 0.35s ease both;
+}
+
+.plain-anchor {
+  background: var(--gold-soft);
+  border-left: 3px solid var(--gold);
+  border-radius: 0 6px 6px 0;
+  font-family: var(--serif);
+}
+
+/* Graph-paper framed SVG figures */
+.svg-wrap {
+  background-color: #fdfcfa;
+  background-image:
+    linear-gradient(to right, rgba(168, 158, 140, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 158, 140, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+body.dark .svg-wrap {
+  background-color: #f4f1ea;
+  border-color: #3a4660;
+}
+
+.fig-caption {
+  margin: 6px 2px 16px;
+  text-align: center;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* ── Live CSS SVG Animations (GPU-friendly, zero JS) ── */
+@keyframes flowDash {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes softPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.58;
+  }
+}
+
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.anim-flow {
+  stroke-dasharray: 6 4;
+  animation: flowDash 1.15s linear infinite;
+}
+
+.anim-flow-fast {
+  stroke-dasharray: 5 3;
+  animation: flowDash 0.55s linear infinite;
+}
+
+.anim-pulse {
+  animation: softPulse 2.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-flow,
+  .anim-flow-fast,
+  .anim-pulse,
+  .guide-card {
+    animation: none;
+  }
+}
+
+/* Unify all study card reading prose to Newsreader serif */
+.guide-tip,
+.worked-example,
+.sc-question,
+.sc-answer,
+.guide-table td,
+.guide-card blockquote {
+  font-family: var(--serif);
+}
+
+.guide-tip {
+  font-size: 0.99rem;
+  line-height: 1.65;
+  background: var(--gold-soft);
+  border-left-color: var(--gold);
+}
+
+.sc-question {
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.sc-answer {
+  font-size: 0.96rem;
+  line-height: 1.6;
+}
+
+.guide-table td {
+  font-size: 0.95rem;
+}
+
+.self-check-title {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Crisp header stat labels on cream paper (fixes washed-out #dbe6f2) */
+.site-header .stat-label {
+  color: var(--text-muted);
+}
+
+.site-header .stat-value {
+  color: var(--gold);
+  font-family: var(--mono);
+  font-size: 0.84rem;
+}
+
+body.dark .site-header .stat-label {
+  color: #a3aec2;
+}
+
+body.dark .site-header .stat-value {
+  color: #e09f5a;
+}
+
+/* Unify quiz screen prose to Newsreader serif to match the Study Guide */
+.q-number,
+.question-body,
+.option-btn,
+.feedback-banner,
+.explanation-content,
+.explanation-content p,
+.explanation-content li {
+  font-family: var(--serif);
+}
+
+.q-number {
+  font-size: 1.48rem;
+  font-weight: 600;
+}
+
+.question-body {
+  font-size: 1.12rem;
+  line-height: 1.6;
+}
+
+.question-body code,
+.explanation-content code {
+  font-family: var(--mono);
+  font-size: 0.84em;
+}
+
+.option-btn {
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+
+.option-letter {
+  font-family: "Noto Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.feedback-banner {
+  font-size: 0.98rem;
+}
+
+.explanation-content {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.explanation-title {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Match confidence prompt ("How sure were you?") to Newsreader serif */
+.conf-label {
+  font-family: var(--serif);
+  font-size: 0.98rem;
+}
+
+/* Stack chapter eyebrow above a bold, textbook-sized chapter title */
+.chapter-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 22px 24px;
+}
+
+.chapter-num {
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  margin-bottom: 0;
+}
+
+.chapter-name {
+  font-size: 1.78rem;
+  line-height: 1.18;
+  font-weight: 600;
+}

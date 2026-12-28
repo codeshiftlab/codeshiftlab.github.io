@@ -1,0 +1,187 @@
+(function () {
+  const ch = window.CHAPTER_NUM;
+  const meta = window.CHAPTER_META || {};
+  const guideCards = (window.QUIZ_STUDY_GUIDE || []).filter(c => c.chapter === ch);
+  const topicPrefix = `Ch. ${ch}:`;
+
+  // Dark mode sync with index.html & chapters.html
+  const THEME_KEY = "devquiz_dark_mode_v1";
+  const themeBtn = document.getElementById("themeBtn");
+  if (localStorage.getItem(THEME_KEY) === "1") document.body.classList.add("dark");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const dark = document.body.classList.toggle("dark");
+      localStorage.setItem(THEME_KEY, dark ? "1" : "0");
+    });
+  }
+
+  // Hero
+  document.getElementById("chEyebrow").textContent = `Chapter ${String(ch).padStart(2, "0")}`;
+  document.getElementById("chTitle").innerHTML = meta.titleHtml || meta.title || `Chapter ${ch}`;
+  document.getElementById("chIntro").textContent = meta.intro || "";
+
+  // Build section IDs & TOC
+  const secLinks = guideCards.map((c, idx) => {
+    const numMatch = c.title.match(/^(\d+\.\d+[a-z]?)/);
+    const label = numMatch ? `§${numMatch[1]}` : `${idx + 1}`;
+    const shortTitle = c.title.replace(/^\d+\.\d+[a-z]?\s*/, "");
+    return { id: `sec-${idx + 1}`, label, shortTitle };
+  });
+
+  const tocGrid = document.getElementById("tocGrid");
+  tocGrid.innerHTML = secLinks.map(s =>
+    `<a class="toc-item" href="#${s.id}"><span class="toc-sec">${s.label}</span><span>${s.shortTitle}</span></a>`
+  ).join("")
+  + (meta.appendixHtml ? `<a class="toc-item" href="#appendix"><span class="toc-sec amber">App.</span><span>Appendix &amp; Quick Reference</span></a>` : "")
+  + `<a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>Exercises, with worked solutions</span></a>`;
+
+  // Render guide sections
+  const sectionsEl = document.getElementById("sectionsContainer");
+  sectionsEl.innerHTML = guideCards.map((c, idx) => {
+    const scHtml = (c.selfCheck || []).length ? `
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (${c.selfCheck.length}, tap to reveal)</div>
+        ${c.selfCheck.map((s, si) => `
+          <div class="sc-item">
+            <button type="button" class="sc-q" data-sc="${idx}-${si}">
+              <span><strong>${si + 1}.</strong> ${s.q}</span>
+              <span>&#9662;</span>
+            </button>
+            <div class="sc-a" id="sc-${idx}-${si}">${s.a}</div>
+          </div>
+        `).join("")}
+      </div>` : "";
+
+    const tipHtml = c.tip ? `<div class="guide-tip"><strong>Architect's Takeaway:</strong> ${c.tip}</div>` : "";
+    return `
+      <article class="section-card" id="sec-${idx + 1}">
+        <div class="section-head">
+          <h2>${c.title}</h2>
+          <span class="level-pill ${c.level || "intermediate"}">${c.level || ""}</span>
+        </div>
+        ${c.body}
+        ${tipHtml}
+        ${scHtml}
+      </article>
+    `;
+  }).join("");
+
+  sectionsEl.querySelectorAll("[data-sc]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById("sc-" + btn.dataset.sc).classList.toggle("open");
+    });
+  });
+
+  // Appendix
+  if (meta.appendixHtml) {
+    document.getElementById("appendixContainer").innerHTML = `
+      <section class="major-section" id="appendix">
+        <div class="major-eyebrow">Appendix</div>
+        <h2>${meta.appendixTitle || "Quick Reference Appendix"}</h2>
+        <p class="major-lead">${meta.appendixLead || "Commands, checklists, and reference tables tied directly to this chapter."}</p>
+        <div class="section-card">${meta.appendixHtml}</div>
+      </section>
+    `;
+  }
+
+  // Exercises grouped by stage (Easy / Medium / Hard / Very Hard)
+  const stageSources = [
+    { num: 1, title: "Easy", sub: "Core Models" },
+    { num: 2, title: "Medium", sub: "Trade-Offs" },
+    { num: 3, title: "Hard", sub: "Scenarios" },
+    { num: 4, title: "Very Hard", sub: "Architect" }
+  ];
+  const letters = ["A", "B", "C", "D"];
+  let globalIdx = 0;
+  let groupsHtml = "";
+
+  stageSources.forEach(st => {
+    const raw = ((window.QUIZ_STAGES && window.QUIZ_STAGES[st.num]) || []);
+    const qs = raw.filter(q => (q.topic || "").startsWith(topicPrefix));
+    if (!qs.length) return;
+    const startNum = globalIdx + 1;
+    const endNum = globalIdx + qs.length;
+    groupsHtml += `
+      <div class="ex-group-head">
+        <h3>${st.title}</h3>
+        <div class="ex-group-sub">${st.sub} &middot; Exercises ${startNum}&ndash;${endNum}</div>
+      </div>
+    `;
+    groupsHtml += qs.map(q => {
+      globalIdx += 1;
+      const exId = globalIdx;
+      const opts = q.options.map((opt, oi) => `
+        <button type="button" class="ex-opt" data-ex="${exId}" data-oi="${oi}" data-ans="${q.answerIndex}">
+          <span class="ex-letter">${letters[oi]}</span>
+          <span>${opt}</span>
+        </button>
+      `).join("");
+      return `
+        <div class="ex-card">
+          <div class="ex-num">Exercise ${exId}</div>
+          <div class="ex-q">${q.question}</div>
+          <div class="ex-opts">${opts}</div>
+          <button type="button" class="ex-sol-btn" data-sol="${exId}">Show solution &rarr;</button>
+          <div class="ex-sol" id="sol-${exId}">
+            <p><strong>Correct answer: (${letters[q.answerIndex]})</strong></p>
+            ${q.explanation}
+          </div>
+        </div>
+      `;
+    }).join("");
+  });
+
+  document.getElementById("exercisesContainer").innerHTML = `
+    <section class="major-section" id="exercises">
+      <div class="major-eyebrow">Exercises</div>
+      <h2>Exercises</h2>
+      <p class="major-lead">${globalIdx} interactive problems grouped by difficulty. Try each one before opening its worked solution.</p>
+      <button type="button" class="btn-outline" id="toggleAllSols">Show every solution</button>
+      ${groupsHtml}
+    </section>
+  `;
+
+  // Interactive option clicks
+  document.querySelectorAll(".ex-opt").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const exId = btn.dataset.ex;
+      const chosen = Number(btn.dataset.oi);
+      const ans = Number(btn.dataset.ans);
+      const siblings = document.querySelectorAll(`.ex-opt[data-ex="${exId}"]`);
+      siblings.forEach(s => {
+        s.classList.remove("correct", "wrong");
+        if (Number(s.dataset.oi) === ans) s.classList.add("correct");
+      });
+      if (chosen !== ans) btn.classList.add("wrong");
+      document.getElementById("sol-" + exId).classList.add("open");
+    });
+  });
+
+  // Per-question solution toggle
+  document.querySelectorAll(".ex-sol-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const sol = document.getElementById("sol-" + btn.dataset.sol);
+      const open = sol.classList.toggle("open");
+      btn.innerHTML = open ? "Hide solution &uarr;" : "Show solution &rarr;";
+    });
+  });
+
+  // Show/hide every solution button
+  let allOpen = false;
+  document.getElementById("toggleAllSols").addEventListener("click", (e) => {
+    allOpen = !allOpen;
+    document.querySelectorAll(".ex-sol").forEach(s => s.classList.toggle("open", allOpen));
+    document.querySelectorAll(".ex-sol-btn").forEach(b => {
+      b.innerHTML = allOpen ? "Hide solution &uarr;" : "Show solution &rarr;";
+    });
+    e.target.textContent = allOpen ? "Hide every solution" : "Show every solution";
+  });
+
+  // Bottom nav
+  const navEl = document.getElementById("chNav");
+  navEl.innerHTML = `
+    ${meta.prevHref ? `<a href="${meta.prevHref}">&larr; ${meta.prevLabel}</a>` : `<a href="chapters.html">&larr; All Chapters</a>`}
+    <a href="index.html?quiz=${ch}">Sprint Quiz Mode &rarr;</a>
+    ${meta.nextHref ? `<a href="${meta.nextHref}">${meta.nextLabel} &rarr;</a>` : `<a href="chapters.html">All 14 Chapters &rarr;</a>`}
+  `;
+})();

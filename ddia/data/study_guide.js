@@ -700,7 +700,7 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="53" y="102" text-anchor="middle" font-size="7.4" fill="#475569">Request</text>
           <text x="53" y="115" text-anchor="middle" font-size="7.2" fill="#8b1e1e">TCP / TLS</text>
 
-          <rect x="98" y="66" width="82" height="62" rx="5" fill="#fef2f2" stroke="#a61b1b" stroke-width="1.3"/>
+          <rect class="anim-pulse" x="98" y="66" width="82" height="62" rx="5" fill="#fef2f2" stroke="#a61b1b" stroke-width="1.3"/>
           <text x="139" y="86" text-anchor="middle" font-size="8.3" font-weight="700" fill="#8b1e1e">2. OS / Tomcat</text>
           <text x="139" y="99" text-anchor="middle" font-size="8" font-weight="700" fill="#8b1e1e">Queue Delay</text>
           <text x="139" y="115" text-anchor="middle" font-size="7" fill="#8b1e1e">Not in service time!</text>
@@ -735,11 +735,12 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="320" y="182" text-anchor="middle" font-size="8.2" fill="#475569">Pro tip: If k6 reports 120 ms but JFR only explains 12 ms, suspect queueing delay BEFORE your controller runs!</text>
         </svg>
       </div>
+      <p class="fig-caption">Figure 2.2b-A. Client-side timing captures every phase; JFR illuminates work inside the JVM while leaving network and OS queues blind.</p>
 
       <h4>Perspective B: Head-of-Line Blocking (Why Fast Reads Feel Slow)</h4>
       <div class="svg-wrap">
         <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual diagram of head-of-line blocking where one slow push write delays fast reads">
-          <text x="16" y="19" font-size="10" font-weight="700" fill="#003366">Single worker / busy DB slot: 1 slow CODE_BLUE push (510 ms) blocks 3 tiny 1 ms reads behind it</text>
+          <text x="16" y="19" font-size="10" font-weight="700" fill="#003366">Single worker / busy DB slot: 1 slow CODE_BLUE push (510 ms) blocks 2 tiny 1 ms reads behind it</text>
 
           <!-- Time axis labels -->
           <text x="132" y="37" font-size="7.8" fill="#64748b">0 ms</text>
@@ -748,7 +749,7 @@ window.QUIZ_STUDY_GUIDE = [
 
           <!-- Row 1: Slow push -->
           <text x="16" y="61" font-size="8.8" font-weight="700" fill="#8b1e1e">Req A (Push)</text>
-          <rect x="132" y="46" width="380" height="22" rx="4" fill="#a61b1b"/>
+          <rect class="anim-pulse" x="132" y="46" width="380" height="22" rx="4" fill="#a61b1b"/>
           <text x="322" y="61" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">Service time: 510 ms (500x fan-out)</text>
 
           <!-- Row 2: Read 1 -->
@@ -765,9 +766,10 @@ window.QUIZ_STUDY_GUIDE = [
           <rect x="540" y="108" width="24" height="22" rx="3" fill="#2e8540"/>
           <text x="572" y="123" font-size="7.7" font-weight="700" fill="#1c5b2a">1 ms &rarr; 512 ms!</text>
 
-          <text x="16" y="151" font-size="8.4" fill="#475569"><strong>DDIA takeaway:</strong> Fast service time (green) still looks terrible to users when stuck behind a slow request (red)!</text>
+          <text x="16" y="151" font-size="8.4" fill="#475569"><tspan font-weight="700" fill="#003366">DDIA takeaway:</tspan> Fast service time (green) still looks terrible to users when stuck behind a slow request (red)!</text>
         </svg>
       </div>
+      <p class="fig-caption">Figure 2.2b-B. Head-of-line blocking: two 1 ms reads wait behind a single 510 ms push fan-out, turning fast work into half-second waits.</p>
 
       <table class="guide-table">
         <tr><th>Term</th><th>Coffee Shop Equivalent</th><th>Measured Where?</th></tr>
@@ -1062,7 +1064,7 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="165" y="39" text-anchor="middle" font-size="9.5" font-weight="700" fill="#003366">createAlertPull()</text>
           <text x="165" y="53" text-anchor="middle" font-size="8.2" fill="#475569">Patient #2001</text>
 
-          <line x1="224" y1="42" x2="270" y2="42" stroke="#003366" stroke-width="1.6" marker-end="url(#aqBlue)"/>
+          <line class="anim-flow" x1="224" y1="42" x2="270" y2="42" stroke="#2340a0" stroke-width="1.8" marker-end="url(#aqBlue)"/>
           <rect x="234" y="25" width="24" height="13" rx="3" fill="#dbeafe" stroke="#003366" stroke-width="0.8"/>
           <text x="246" y="34" text-anchor="middle" font-size="7.5" font-weight="700" fill="#003366">W 1x</text>
 
@@ -1097,11 +1099,11 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="445" y="118" text-anchor="middle" font-size="8.8" font-weight="700" fill="#8b1e1e">care_assignments</text>
           <text x="445" y="132" text-anchor="middle" font-size="7.6" fill="#475569">finds 500 clinicians</text>
 
-          <line x1="498" y1="122" x2="528" y2="122" stroke="#a61b1b" stroke-width="2.2" marker-end="url(#aqRed)"/>
+          <line class="anim-flow-fast" x1="498" y1="122" x2="528" y2="122" stroke="#a61b1b" stroke-width="2.4" marker-end="url(#aqRed)"/>
           <rect x="498" y="102" width="30" height="14" rx="3" fill="#a61b1b"/>
           <text x="513" y="112" text-anchor="middle" font-size="7.2" font-weight="700" fill="#fff">500x</text>
 
-          <rect x="532" y="100" width="90" height="44" rx="4" fill="#fee2e2" stroke="#a61b1b" stroke-width="1.4"/>
+          <rect class="anim-pulse" x="532" y="100" width="90" height="44" rx="4" fill="#fee2e2" stroke="#a61b1b" stroke-width="1.4"/>
           <text x="577" y="117" text-anchor="middle" font-size="8.6" font-weight="700" fill="#8b1e1e">clinician_feed</text>
           <text x="577" y="130" text-anchor="middle" font-size="7.5" fill="#8b1e1e">~4.96M rows!</text>
           <text x="577" y="140" text-anchor="middle" font-size="7.2" fill="#8b1e1e">619 req/s</text>
@@ -1116,12 +1118,12 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="165" y="201" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1c5b2a">createAlertHybrid()</text>
           <text x="165" y="215" text-anchor="middle" font-size="8" fill="#1c5b2a">W 1x into alerts</text>
 
-          <line x1="224" y1="204" x2="262" y2="204" stroke="#1c5b2a" stroke-width="1.6" marker-end="url(#aqGreen)"/>
+          <line class="anim-flow" x1="224" y1="204" x2="262" y2="204" stroke="#1c5b2a" stroke-width="1.8" marker-end="url(#aqGreen)"/>
           <rect x="266" y="184" width="128" height="40" rx="4" fill="#fff" stroke="#1c5b2a" stroke-width="1.3"/>
           <text x="330" y="200" text-anchor="middle" font-size="9" font-weight="700" fill="#1c5b2a">patients.is_broadcast</text>
           <text x="330" y="214" text-anchor="middle" font-size="7.8" fill="#475569">1 PK lookup [R]</text>
 
-          <line x1="394" y1="194" x2="438" y2="188" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#aqGreen)"/>
+          <line class="anim-flow" x1="394" y1="194" x2="438" y2="188" stroke="#1c5b2a" stroke-width="1.6" marker-end="url(#aqGreen)"/>
           <rect x="442" y="175" width="178" height="24" rx="4" fill="#dcfce7" stroke="#2e8540" stroke-width="1"/>
           <text x="531" y="191" text-anchor="middle" font-size="8.3" font-weight="700" fill="#1c5b2a">TRUE -> skip fan-out (10,437/s)</text>
 
@@ -1283,7 +1285,7 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="75" y="55" text-anchor="middle" font-size="8" fill="#475569">TIMESTAMPTZ</text>
           <text x="75" y="67" text-anchor="middle" font-size="7.5" fill="#475569">(alias -> OID 1184)</text>
 
-          <line x1="136" y1="47" x2="176" y2="47" stroke="#003366" stroke-width="1.5" marker-end="url(#tzArr)"/>
+          <line class="anim-flow" x1="136" y1="47" x2="176" y2="47" stroke="#2340a0" stroke-width="1.7" marker-end="url(#tzArr)"/>
 
           <!-- Disk -->
           <rect x="180" y="16" width="224" height="62" rx="6" fill="#003366"/>
@@ -1292,8 +1294,8 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="292" y="69" text-anchor="middle" font-size="7.8" fill="#cbd5e1">No "-07" label is stored here!</text>
 
           <!-- Display forks -->
-          <line x1="404" y1="36" x2="452" y2="28" stroke="#003366" stroke-width="1.4" marker-end="url(#tzArr)"/>
-          <line x1="404" y1="58" x2="452" y2="66" stroke="#003366" stroke-width="1.4" marker-end="url(#tzArr)"/>
+          <line class="anim-flow" x1="404" y1="36" x2="452" y2="28" stroke="#2340a0" stroke-width="1.6" marker-end="url(#tzArr)"/>
+          <line class="anim-flow" x1="404" y1="58" x2="452" y2="66" stroke="#9a5514" stroke-width="1.6" marker-end="url(#tzArr)"/>
 
           <rect x="456" y="12" width="170" height="30" rx="4" fill="#eaf4ec" stroke="#2e8540" stroke-width="1.1"/>
           <text x="541" y="31" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1c5b2a">UTC-07: 14:11:08-07</text>

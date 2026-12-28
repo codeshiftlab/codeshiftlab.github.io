@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 02: Defining Nonfunctional Requirements &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="chapters.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 02</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="index.html?quiz=2">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 2;
+    window.CHAPTER_META = {
+  titleHtml: 'Defining <span class="accent">Nonfunctional Requirements</span>',
+  intro: "Pull vs. Push vs. Hybrid fan-out, broadcast write storms, queueing delay vs. service time, JFR profiling, CROSS JOIN LATERAL, and Postgres TIMESTAMPTZ internals.",
+  prevHref: "ch01-trade-offs-in-data-systems-architecture.html",
+  prevLabel: "Chapter 01: Architecture Trade-Offs",
+  appendixTitle: "Chapter 2 Appendix: Hands-On Lab Command Reference",
+  appendixLead: "Every exact command we ran against our Java 21 + Spring Boot + Postgres 17 Clinical Alert Feed lab.",
+  appendixHtml: `
+    <h4>1. k6 Load Tests (Mixed &amp; Broadcast Storm)</h4>
+    <pre><code># Mixed 95% read / 5% write (tagged op:read &amp; op:write)
+k6 run -e MODE=pull   k6/feed-load.js
+k6 run -e MODE=push   k6/feed-load.js
+k6 run -e MODE=hybrid k6/feed-load.js
+
+# Broadcast / celebrity storm (100% writes to patient 2001)
+k6 run -e MODE=hybrid -e PATIENT_ID=2001 k6/broadcast-load.js</code></pre>
+
+    <h4>2. 4-Step JFR Capture &amp; Triage (macOS Homebrew OpenJDK)</h4>
+    <pre><code>jps -l
+jcmd &lt;PID&gt; JFR.start name=test duration=20s settings=profile filename=run.jfr
+/opt/homebrew/opt/openjdk/bin/jfr summary run.jfr
+/opt/homebrew/opt/openjdk/bin/jfr print --events jdk.SocketRead run.jfr | head -n 40</code></pre>
+
+    <h4>3. Postgres Checks (Index Leftmost Prefix &amp; TIMESTAMPTZ)</h4>
+    <pre><code>-- Slow: Seq Scan + sort across ~5M rows (ignores leading clinician_id)
+EXPLAIN ANALYZE SELECT * FROM clinician_feed ORDER BY created_at DESC LIMIT 2;
+
+-- Fast: Index Scan (&lt; 1 ms)
+EXPLAIN ANALYZE SELECT * FROM clinician_feed WHERE clinician_id = 1 ORDER BY created_at DESC LIMIT 2;
+
+-- Inspect TIMESTAMPTZ alias OID (1184) &amp; session timezone
+SELECT 'TIMESTAMPTZ'::regtype, 'TIMESTAMPTZ'::regtype::oid;
+SHOW TimeZone;</code></pre>
+
+    <div class="guide-tip"><strong>Beyond DDIA Roadmap:</strong> Next performance topics tracked in <code>ddia2/notes/beyond-ddia-perf-roadmap.md</code> include G1GC vs. ZGC, HikariCP pool sizing (<code>jdk.ThreadPark</code>), virtual threads, allocation rate, JIT warmup, OpenTelemetry tracing, and container CPU/memory limits.</div>
+  `
+};
+  </script>
+  <script src="data/study_guide.js?v=8"></script>
+  <script src="data/stage1.js?v=5"></script>
+  <script src="data/stage2.js?v=6"></script>
+  <script src="data/stage3.js?v=6"></script>
+  <script src="data/stage4.js?v=5"></script>
+  <script src="chapter.js?v=1"></script>
+</body>
+</html>
