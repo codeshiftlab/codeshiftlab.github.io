@@ -321,5 +321,146 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>Queueing delay is <strong>not</strong> part of service time. If a request sits in an OS or Tomcat queue behind a slow request, a timer inside your controller only measures the fast service time and completely misses the real wait the user experienced.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Like a coffee shop line, only the customer's watch captures both waiting in line and making the latte.</p>"
+  },
+  {
+    "id": "ddia_c3_m1",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "A high-traffic social feed caches only <code>{post_id, author_id}</code> in each follower's timeline rather than copying the author's display name, avatar URL, and like count. Why?",
+    "options": [
+      "Mutable fields change fast; hydrating IDs in parallel avoids massive rewrites.",
+      "Redis lists cannot store nested JSON strings containing URLs or Unicode names.",
+      "Application-side joins eliminate all network round trips on cache reads.",
+      "Fan-out writers always run faster when duplicating full profile blobs inline."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Copying mutable profile fields into millions of timeline caches creates massive write amplification and stale UI. Storing only IDs and hydrating them via parallel batch fetches (<code>MGET</code>) keeps data fresh and scales cleanly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Cache stable IDs in fan-out structures; hydrate fast-changing fields in parallel at read time.</p>"
+  },
+  {
+    "id": "ddia_c3_m2",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "You want PostgreSQL to handle both strict billing columns and flexible per-tenant custom attributes. Which modern pattern fits best?",
+    "options": [
+      "Store every billing and tenant field together inside one untyped JSONB column.",
+      "Keep typed SQL columns for billing plus an indexed <code>JSONB</code> attribute column.",
+      "Run a separate MongoDB cluster solely to hold optional string attributes.",
+      "Create one dedicated database schema table per tenant whenever a key is added."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Relational and document databases have converged: Postgres <code>JSONB</code> with GIN indexes gives you document flexibility for variable attributes without giving up ACID transactions or strong relational joins for billing.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Hybrid relational + <code>JSONB</code> often beats running two separate databases early on.</p>"
+  },
+  {
+    "id": "ddia_c3_m3",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "In a data warehouse, why do analytics teams commonly keep a dedicated <code>dim_date</code> dimension table instead of calling <code>EXTRACT(MONTH FROM ts)</code> everywhere?",
+    "options": [
+      "Columnar engines cannot filter or group directly on UTC timestamp columns.",
+      "Star schemas require every fact column to use integer surrogate keys only.",
+      "It centralizes fiscal quarters, weekends, and holidays so reports stay consistent.",
+      "It allows fact tables to skip storing event timestamps to save disk space."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>A calendar dimension pre-computes business-specific date attributes (fiscal year start, statutory holidays, promo windows). Joining on <code>date_key</code> guarantees consistent numbers across dozens of dashboards.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Put tricky business calendar rules in <code>dim_date</code> once instead of copy-pasting CASE logic across SQL queries.</p>"
+  },
+  {
+    "id": "ddia_c3_m4",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "A 400M-row table needs a new column <code>first_name</code> computed from existing <code>full_name</code> strings. Which rollout avoids a risky full-table rewrite during peak traffic?",
+    "options": [
+      "Run one transactional <code>UPDATE</code> across all 400M rows inside the migration.",
+      "Change <code>full_name</code>'s column type to an array in place using <code>ALTER TABLE</code>.",
+      "Store <code>first_name</code> in a separate table and lock both tables on every write.",
+      "Add nullable <code>first_name</code>, derive on read if NULL, and backfill in small batches."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Adding a nullable column (or a constant default in modern engines) is fast metadata work, whereas a computed table-wide <code>UPDATE</code> rewrites every row, floods WAL, and risks lock contention. Derive missing values at read time and backfill gently.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Treat schema changes like online deployments: expand first, handle defaults in code, backfill gently in batches.</p>"
+  },
+  {
+    "id": "ddia_c3_m5",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "When does contiguous JSON document data locality become a performance <em>disadvantage</em>?",
+    "options": [
+      "When services read one tiny field from large docs or make frequent small edits.",
+      "When an API endpoint fetches and renders an entire 2 KB user profile at once.",
+      "When a read-heavy archive stores immutable event snapshots for sequential scans.",
+      "When child records are strictly one-to-few and never queried independently."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Data locality shines when reading the whole document together. It backfires when you pull a 100 KB blob just to inspect a boolean flag or rewrite the whole blob to flip one counter.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Contiguous locality helps whole-record reads, but hurts narrow-field reads and tiny in-place updates.</p>"
+  },
+  {
+    "id": "ddia_c3_m6",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "A Kanban board stores cards in user-chosen order. Moving card #99 to position #2 currently shifts 97 integer ranks. What cleaner approach avoids renumbering every row?",
+    "options": [
+      "Store each column's ordering inside a separate full-text search index.",
+      "Use fractional indexing (midpoint keys like 1.5) or linked-list pointers.",
+      "Use an auto-increment primary key and swap row IDs on every drag action.",
+      "Keep a materialized view sorted by <code>updated_at DESC</code> instead of rank."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>With fractional indexing (or lexicographic midpoint strings), dragging one card only updates that single row instead of shifting every sibling rank. Rare rebalancing only runs if keys get unusually long.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> For frequently reordered lists, assign gap/midpoint keys so drags remain O(1) writes.</p>"
+  },
+  {
+    "id": "ddia_c3_m7",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "Compare the three warehouse layouts below. Which trade-off correctly describes moving from <strong>Star</strong> to <strong>One Big Table (OBT)</strong>?",
+    "options": [
+      "OBT reduces disk footprint by splitting dimensions into normalized sub-tables.",
+      "OBT forces BI analysts to write recursive CTE joins for basic rollups.",
+      "OBT cuts query-time JOINs for fast scans but costs more storage and backfill work.",
+      "OBT requires switching from SQL warehouses to a property graph database."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>One Big Table folds dimension attributes directly into the fact rows. Columnar engines compress repeated strings well and scan fast without joins, at the cost of updating many historical rows if a dimension attribute is corrected.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Star balances readability and maintenance; Snowflake normalizes dims; OBT optimizes raw columnar scan speed.</p>",
+    "svg": "<svg viewBox=\"0 0 560 96\" width=\"560\" height=\"96\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"12\" width=\"168\" height=\"72\" rx=\"5\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"94\" y=\"34\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#003366\">Star Schema</text><text x=\"94\" y=\"52\" text-anchor=\"middle\" font-size=\"7.8\" fill=\"#334155\">FACT + flat dim tables</text><text x=\"94\" y=\"67\" text-anchor=\"middle\" font-size=\"7.5\" fill=\"#1c5b2a\">1-hop joins · clean BI</text><rect x=\"196\" y=\"12\" width=\"168\" height=\"72\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/><text x=\"280\" y=\"34\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#8f5600\">Snowflake Schema</text><text x=\"280\" y=\"52\" text-anchor=\"middle\" font-size=\"7.8\" fill=\"#334155\">FACT + nested sub-dims</text><text x=\"280\" y=\"67\" text-anchor=\"middle\" font-size=\"7.5\" fill=\"#8f5600\">more joins · normalized</text><rect x=\"382\" y=\"12\" width=\"168\" height=\"72\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"466\" y=\"34\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#1c5b2a\">One Big Table</text><text x=\"466\" y=\"52\" text-anchor=\"middle\" font-size=\"7.8\" fill=\"#334155\">dims baked into rows</text><text x=\"466\" y=\"67\" text-anchor=\"middle\" font-size=\"7.5\" fill=\"#1c5b2a\">0 joins · harder backfill</text></svg>"
+  },
+  {
+    "id": "ddia_c3_m8",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "You emulate a property graph in PostgreSQL with <code>vertices(id, label, properties)</code> and <code>edges(id, tail_id, head_id, label, properties)</code>. Which indexes keep BOTH forward and backward traversals fast?",
+    "options": [
+      "A single composite index on <code>(label, properties)</code> across vertices.",
+      "A GIN index on <code>edges.properties</code> paired with a PK on vertices.",
+      "A single B-tree index on <code>edges(tail_id)</code> for all edge directions.",
+      "Separate indexes on both <code>edges(tail_id)</code> and <code>edges(head_id)</code>."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Finding outgoing edges filters on <code>tail_id</code>; walking backward (for example finding every clinic inside Canada) filters on <code>head_id</code>. Without both indexes, recursive steps degenerate into repeated full-table scans.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> In a SQL edge table, always index both ends of the arrow.</p>"
+  },
+  {
+    "id": "ddia_c3_m9",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "How do you cleanly model a 3-way relationship (<em>Dr. Patel prescribed Drug X for Condition Y</em>) in a binary property graph like Neo4j?",
+    "options": [
+      "Promote it into a <code>:Prescription</code> vertex linked to all three entities.",
+      "Create one hyperedge directly attaching three vertices on a single binary arrow.",
+      "Pack Condition Y inside Drug X's node label so only two vertices remain.",
+      "Duplicate Drug X once per patient-condition pair to keep edges 1-to-1."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Binary edges connect exactly two vertices. Promoting an n-ary event or association into its own node (<code>:Prescription</code>) lets it carry properties like dosage/date and connect cleanly to any number of related vertices.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Whenever a relationship involves 3+ entities or needs its own edges, turn it into a vertex.</p>"
+  },
+  {
+    "id": "ddia_c3_m10",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Medium",
+    "question": "Which statement accurately describes <strong>GraphQL</strong> in relation to graph databases?",
+    "options": [
+      "GraphQL replaces Cypher and GQL for deep recursive shortest-path queries in Neo4j.",
+      "GraphQL stores data natively as RDF triples with URI namespaces on disk.",
+      "GraphQL rejects duplicated fields in responses to keep payloads strictly normalized.",
+      "GraphQL is a restricted OLTP API layer over any DB that blocks arbitrary recursion."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Despite the name, GraphQL is a client-driven API layer, not a graph DB engine. Its intentional restrictions protect backend OLTP services from expensive client-supplied queries, and duplicating nested fields in a JSON response is fine for UI convenience.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> GraphQL shapes API payloads safely; use Cypher, GQL, or recursive SQL for graph traversals.</p>"
   }
 ];

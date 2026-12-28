@@ -1334,5 +1334,679 @@ window.QUIZ_STUDY_GUIDE = [
       { q: "Why does TIMESTAMPTZ max out at 294,276 AD?", a: "Because a signed 64-bit integer holds ~292,276 years of microseconds forward from Postgres's 2000-01-01 epoch." },
       { q: "Why should Date of Birth use DATE instead of TIMESTAMPTZ?", a: "TIMESTAMPTZ can shift midnight UTC backward across timezones, silently turning a birthday into the previous day." }
     ]
+  },
+  {
+    chapter: 3,
+    level: "beginner",
+    title: "3.1 Layered Data Models, Declarative Queries & Relational vs. Document",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Every data system stacks translation layers so your code can think in people, orders, or clinics instead of raw bytes on disk, and the model you pick shapes which questions feel effortless versus painful.</div>
+
+      <h4>Abstraction Layers: From App Objects to Physics</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 176" width="640" height="176" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four stacked layers of data model abstraction">
+          <defs>
+            <marker id="c3layArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="28" y="12" width="410" height="32" rx="5" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="44" y="32" font-size="9.5" font-weight="700" fill="#1c5b2a">1. Application Objects</text>
+          <text x="424" y="32" text-anchor="end" font-size="8.2" fill="#334155">Patient, Alert, Invoice (Java / Python / TS)</text>
+
+          <line class="anim-flow" x1="233" y1="44" x2="233" y2="54" stroke="#003366" stroke-width="1.5" marker-end="url(#c3layArr)"/>
+
+          <rect x="28" y="54" width="410" height="32" rx="5" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="44" y="74" font-size="9.5" font-weight="700" fill="#003366">2. General-Purpose Model</text>
+          <text x="424" y="74" text-anchor="end" font-size="8.2" fill="#334155">SQL Tables, JSON Docs, Graphs, DataFrames</text>
+
+          <line class="anim-flow" x1="233" y1="86" x2="233" y2="96" stroke="#003366" stroke-width="1.5" marker-end="url(#c3layArr)"/>
+
+          <rect x="28" y="96" width="410" height="32" rx="5" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="44" y="116" font-size="9.5" font-weight="700" fill="#8f5600">3. Storage Representation</text>
+          <text x="424" y="116" text-anchor="end" font-size="8.2" fill="#334155">B-tree pages, LSM segments, Parquet bytes</text>
+
+          <line class="anim-flow" x1="233" y1="128" x2="233" y2="138" stroke="#003366" stroke-width="1.5" marker-end="url(#c3layArr)"/>
+
+          <rect x="28" y="138" width="410" height="30" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+          <text x="44" y="157" font-size="9.5" font-weight="700" fill="#334155">4. Hardware Signals</text>
+          <text x="424" y="157" text-anchor="end" font-size="8.2" fill="#475569">NAND flash voltages, RAM, fiber light pulses</text>
+
+          <rect x="462" y="18" width="154" height="144" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="539" y="39" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">Why Layers Matter</text>
+          <text x="476" y="61" font-size="8.2" fill="#334155">Each layer hides the</text>
+          <text x="476" y="74" font-size="8.2" fill="#334155">mess below it so teams</text>
+          <text x="476" y="87" font-size="8.2" fill="#334155">can reason cleanly.</text>
+          <line x1="476" y1="100" x2="602" y2="100" stroke="#e2ddd2"/>
+          <text x="476" y="117" font-size="8.2" font-weight="700" fill="#8f5600">Layer 2 is the choice</text>
+          <text x="476" y="130" font-size="8.2" fill="#334155">that drives schema design,</text>
+          <text x="476" y="143" font-size="8.2" fill="#334155">joins, and query speed.</text>
+        </svg>
+      </div>
+
+      <h4>Declarative vs. Imperative Queries</h4>
+      <ul>
+        <li><strong>Imperative code:</strong> You spell out step-by-step <em>how</em> to loop, filter, sort, and join records. Manual loops lock in one execution plan and make parallel execution across CPU cores or machines your problem.</li>
+        <li><strong>Declarative languages (SQL, Cypher, SPARQL, Datalog):</strong> You state <em>what</em> pattern and constraints you want. The <strong>query optimizer</strong> picks indexes, join algorithms, and implicit parallelism, and improves automatically when the engine upgrades.</li>
+      </ul>
+
+      <h4>Why Relational and Document Models Converged</h4>
+      <ul>
+        <li><strong>Short history:</strong> 1970s hierarchical and network models forced rigid manual access paths. Codd's relational model (1970) organized data into unordered collections of tuples (rows) inside relations (tables). Late-1980s <em>object databases</em> (not to be confused with cloud <em>object storage</em> like S3) and 2000s XML databases stayed niche. 2010s <em>NoSQL</em> championed flexible schemas and scale, while <em>NewSQL</em> blended horizontal scale with relational transactions.</li>
+        <li><strong>Modern convergence:</strong> Postgres, MySQL, and Oracle support indexed <code>JSON</code>/<code>JSONB</code> columns; document engines like MongoDB and Couchbase added joins (<code>$lookup</code>) and secondary indexes. Codd's original 1970 paper actually anticipated nested structures under the name <strong>nonsimple domains</strong> (a nested relation inside a column).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Workload Trait</th><th>Relational (SQL)</th><th>Document (JSON / JSONB)</th></tr>
+        <tr><td><strong>Data shape</strong></td><td>Many interconnected tables, normalized rows</td><td>Self-contained nested trees (order + line items)</td></tr>
+        <tr><td><strong>Relationships</strong></td><td>Strong many-to-one &amp; many-to-many joins</td><td>Mostly one-to-many fetched as one unit</td></tr>
+        <tr><td><strong>Schema change</strong></td><td>Explicit migrations enforced on write</td><td>Flexible fields, validated by app on read</td></tr>
+        <tr><td><strong>Ecosystem fit</strong></td><td>Finance, ERP, reporting, multi-entity OLTP</td><td>Catalogs, user profiles, CMS, event payloads</td></tr>
+      </table>
+    `,
+    tip: "Choose the data model around your dominant read and update patterns first, and remember that Postgres JSONB lets you mix strict columns with flexible sub-documents inside one system.",
+    selfCheck: [
+      { q: "Why do declarative query languages like SQL age better than hand-written loops?", a: "They separate what you want from how to fetch it, letting the optimizer adopt new indexes, better join algorithms, and parallel execution without rewriting app code." },
+      { q: "Why are 1980s 'object databases' unrelated to modern cloud 'object storage'?", a: "Object databases tried to persist OOP language objects directly as a database model; cloud object storage (like S3) simply stores large binary files/blobs by key." },
+      { q: "What did Codd call nested tables inside relational columns in 1970?", a: "Nonsimple domains, an early theoretical precursor to the JSON and XML columns added to SQL databases decades later." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "beginner",
+    title: "3.2 Impedance Mismatch, ORMs, N+1 & Normalization Trade-Offs",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Converting nested in-memory objects into flat SQL tables creates friction ("impedance mismatch"), and hiding it behind an ORM can accidentally trigger dozens of tiny round-trip queries for a single screen.</div>
+
+      <h4>ORMs: Help vs. Hidden Cost</h4>
+      <ul>
+        <li><strong>Why teams use ORMs (Hibernate, JPA, ActiveRecord):</strong> Less repetitive CRUD boilerplate, built-in query result caching, and help managing schema migrations.</li>
+        <li><strong>Where ORMs leak:</strong> They cannot fully hide the relational model, focus on OLTP apps (data engineers still query the underlying SQL schema for analytics), rarely cover search/graph/NoSQL engines well, can generate awkward schemas, and make the <strong>N+1 query storm</strong> easy to trigger accidentally.</li>
+      </ul>
+
+      <h4>N+1 Lazy Loading vs. Single JOIN</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="N plus 1 ORM lazy query storm compared with a single SQL join">
+          <defs>
+            <marker id="c3n1ArrR" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#a61b1b"/>
+            </marker>
+            <marker id="c3n1ArrG" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#1c5b2a"/>
+            </marker>
+          </defs>
+          <rect x="12" y="10" width="616" height="72" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="24" y="28" font-size="9" font-weight="700" fill="#a61b1b">BEFORE: ORM Lazy Loading (N+1 = 1 + 20 round trips)</text>
+          <rect x="24" y="38" width="90" height="32" rx="4" fill="#fff" stroke="#a61b1b" stroke-width="1.1"/>
+          <text x="69" y="57" text-anchor="middle" font-size="8.6" font-weight="700" fill="#a61b1b">App Server</text>
+
+          <line class="anim-flow-fast" x1="114" y1="45" x2="210" y2="45" stroke="#a61b1b" stroke-width="1.4" marker-end="url(#c3n1ArrR)"/>
+          <line class="anim-flow-fast" x1="114" y1="53" x2="210" y2="53" stroke="#a61b1b" stroke-width="1.2" marker-end="url(#c3n1ArrR)"/>
+          <line class="anim-flow-fast" x1="114" y1="61" x2="210" y2="61" stroke="#a61b1b" stroke-width="1.2" marker-end="url(#c3n1ArrR)"/>
+
+          <rect x="214" y="38" width="128" height="32" rx="4" fill="#fff" stroke="#a61b1b" stroke-width="1.1"/>
+          <text x="278" y="52" text-anchor="middle" font-size="8.2" font-weight="700" fill="#a61b1b">1 SELECT alerts</text>
+          <text x="278" y="64" text-anchor="middle" font-size="7.6" fill="#475569">+ 20 SELECT patient</text>
+
+          <rect x="358" y="38" width="256" height="32" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1"/>
+          <text x="486" y="52" text-anchor="middle" font-size="8.3" font-weight="700" fill="#991b1b">21 network trips &times; 1 ms = 21 ms minimum</text>
+          <text x="486" y="64" text-anchor="middle" font-size="7.6" fill="#7f1d1d">Worse at 100 rows: 101 ms just in RTT wait!</text>
+
+          <rect x="12" y="92" width="616" height="60" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="24" y="109" font-size="9" font-weight="700" fill="#1c5b2a">AFTER: Eager Fetch / Single JOIN (1 round trip)</text>
+          <rect x="24" y="116" width="90" height="28" rx="4" fill="#fff" stroke="#1c5b2a" stroke-width="1.1"/>
+          <text x="69" y="133" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1c5b2a">App Server</text>
+
+          <line class="anim-flow" x1="114" y1="130" x2="210" y2="130" stroke="#1c5b2a" stroke-width="1.7" marker-end="url(#c3n1ArrG)"/>
+
+          <rect x="214" y="116" width="164" height="28" rx="4" fill="#fff" stroke="#1c5b2a" stroke-width="1.1"/>
+          <text x="296" y="133" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">1 SELECT ... JOIN patients</text>
+
+          <rect x="394" y="116" width="220" height="28" rx="4" fill="#dcfce7" stroke="#1c5b2a" stroke-width="1"/>
+          <text x="504" y="133" text-anchor="middle" font-size="8.3" font-weight="700" fill="#1c5b2a">1 network trip &rarr; ~1.5 ms total</text>
+        </svg>
+      </div>
+
+      <h4>One-to-Few Trees vs. Unbounded Arrays</h4>
+      <ul>
+        <li><strong>Good nesting (one-to-few):</strong> A clinician profile with 3 degrees and 2 licenses, or an invoice with 5 line items. Storing it as one JSON tree improves locality and avoids multi-table joins.</li>
+        <li><strong>Bad nesting (unbounded growth):</strong> Embedding all comments on a viral post or every alert on a hospital-wide broadcast unit inside one document. Documents bloat, hit size limits, and force full rewrites on every append.</li>
+        <li><strong>Free text vs. standardized lists:</strong> Plain-text strings are completely fine for open free-text UI inputs. Standardized IDs win whenever users pick from a drop-down or autocomplete (consistent spelling, disambiguating duplicate city names, single-row renames, localization, and hierarchy-aware search).</li>
+      </ul>
+
+      <h4>Normalization (Store IDs) vs. Denormalization (Copy Text)</h4>
+      <p>Think of denormalization as a form of <strong>derived data</strong>: you are choosing faster reads in exchange for keeping duplicate copies in sync (via atomic multi-row/doc transactions or stream processors). As a rule of thumb, <strong>normalized = faster writes / slower reads</strong>; <strong>denormalized = faster reads / costlier writes</strong>.</p>
+      <table class="guide-table">
+        <tr><th>Dimension</th><th>Normalized (IDs + JOIN)</th><th>Denormalized (Embedded Copy)</th></tr>
+        <tr><td><strong>Single source of update</strong></td><td>Rename once in one row</td><td>Must update every copy or tolerate drift</td></tr>
+        <tr><td><strong>Localization &amp; consistency</strong></td><td>IDs have no language or spelling bugs</td><td>Free-text copies split ("BC" vs. "B.C.")</td></tr>
+        <tr><td><strong>Read speed</strong></td><td>Needs a JOIN or second batch fetch</td><td>One read returns ready-to-render text</td></tr>
+        <tr><td><strong>Write amplification</strong></td><td>Tiny single-row update</td><td>Potentially thousands of stale copies to fan out</td></tr>
+        <tr><td><strong>System sweet spot</strong></td><td>OLTP &amp; small-to-moderate scale</td><td>Analytics &amp; read-heavy derived views</td></tr>
+      </table>
+    `,
+    tip: "Store human-meaningless IDs for any entity that changes or repeats across records. Only duplicate display text when read latency truly justifies keeping copies in sync.",
+    selfCheck: [
+      { q: "What causes the N+1 query problem in an ORM?", a: "Fetching N parent rows in 1 query, then lazily triggering 1 extra query per row inside a loop to load a related entity, turning 1 logical lookup into N+1 network round trips." },
+      { q: "Why are human-meaningless IDs better than plain strings like 'Victoria' as references?", a: "IDs never change when names are renamed, avoid spelling variants or ambiguous duplicates, support multi-language localization, and keep updates in one row." },
+      { q: "Why is denormalization described as a form of derived data?", a: "Because copied fields are redundant representations of a source of truth; you must maintain a process (transactions or async streams) to keep them consistent when the original changes." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.3 Relationships, ID Hydration & Star / Snowflake / OBT Schemas",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When facts share lots of moving parts, you can join IDs at read time ("hydration") for OLTP feeds, or arrange wide event logs into Star, Snowflake, or One Big Table schemas for analytics.</div>
+
+      <h4>Many-to-One, Many-to-Many &amp; Direct Referencing</h4>
+      <ul>
+        <li><strong>Associative (join) table:</strong> In SQL, many-to-many links (e.g., <code>care_assignments(clinician_id, patient_id)</code>) live in a join table with secondary indexes on <strong>both</strong> foreign keys so lookups work fast in either direction without storing the link twice.</li>
+        <li><strong>Document alternative:</strong> Store referenced IDs inside documents (indexing fields inside nested arrays like <code>positions[].org_id</code>). Storing ID references on <em>both</em> sides makes bidirectional lookups easy but creates a denormalized link that can drift out of sync.</li>
+        <li><strong>Nested-item addressing limitation:</strong> In a nested JSON document, you cannot easily reference an inner item directly by primary key (you must say "item #2 inside user 251's list"). Relational rows let any table point straight to any child row by ID.</li>
+      </ul>
+
+      <h4>ID Hydration in Read-Heavy Feeds</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 132" width="640" height="132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ID hydration pattern joining timeline IDs with live entity tables in parallel">
+          <defs>
+            <marker id="c3hydArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="14" y="34" width="144" height="66" rx="5" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="86" y="54" text-anchor="middle" font-size="9" font-weight="700" fill="#003366">1. Lean Feed Cache</text>
+          <text x="86" y="70" text-anchor="middle" font-size="8" fill="#334155">post_id: 9012</text>
+          <text x="86" y="83" text-anchor="middle" font-size="8" fill="#334155">author_id: 44</text>
+          <text x="86" y="95" text-anchor="middle" font-size="7.3" fill="#475569">(tiny, rarely stale!)</text>
+
+          <line class="anim-flow" x1="158" y1="67" x2="206" y2="67" stroke="#003366" stroke-width="1.6" marker-end="url(#c3hydArr)"/>
+
+          <rect x="210" y="42" width="102" height="50" rx="5" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="261" y="63" text-anchor="middle" font-size="8.9" font-weight="700" fill="#8f5600">2. Hydrator</text>
+          <text x="261" y="77" text-anchor="middle" font-size="7.7" fill="#334155">App-side join</text>
+
+          <line class="anim-flow" x1="312" y1="53" x2="362" y2="28" stroke="#003366" stroke-width="1.4" marker-end="url(#c3hydArr)"/>
+          <line class="anim-flow" x1="312" y1="67" x2="362" y2="67" stroke="#003366" stroke-width="1.4" marker-end="url(#c3hydArr)"/>
+          <line class="anim-flow" x1="312" y1="81" x2="362" y2="106" stroke="#003366" stroke-width="1.4" marker-end="url(#c3hydArr)"/>
+
+          <rect x="366" y="10" width="142" height="32" rx="4" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.1"/>
+          <text x="437" y="25" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">Profiles Batch MGET</text>
+          <text x="437" y="36" text-anchor="middle" font-size="7.3" fill="#475569">name, avatar URL</text>
+
+          <rect x="366" y="51" width="142" height="32" rx="4" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.1"/>
+          <text x="437" y="66" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">Posts Batch MGET</text>
+          <text x="437" y="77" text-anchor="middle" font-size="7.3" fill="#475569">body text, edited flag</text>
+
+          <rect x="366" y="92" width="142" height="32" rx="4" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.1"/>
+          <text x="437" y="107" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">Counts Batch MGET</text>
+          <text x="437" y="118" text-anchor="middle" font-size="7.3" fill="#475569">likes, acks, replies</text>
+
+          <line class="anim-flow" x1="508" y1="28" x2="544" y2="56" stroke="#1c5b2a" stroke-width="1.3" marker-end="url(#c3hydArr)"/>
+          <line class="anim-flow" x1="508" y1="67" x2="544" y2="67" stroke="#1c5b2a" stroke-width="1.3" marker-end="url(#c3hydArr)"/>
+          <line class="anim-flow" x1="508" y1="106" x2="544" y2="78" stroke="#1c5b2a" stroke-width="1.3" marker-end="url(#c3hydArr)"/>
+
+          <rect x="546" y="42" width="80" height="50" rx="5" fill="#003366"/>
+          <text x="586" y="63" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fcba19">API JSON</text>
+          <text x="586" y="77" text-anchor="middle" font-size="7.5" fill="#fff">fresh + fast</text>
+        </svg>
+      </div>
+      <p>Storing only IDs in the materialized feed cache keeps it tiny and avoids mass rewrites when a user changes their avatar, username, or like count. Hydration is simply an <strong>application-side join</strong> that parallelizes well, and its cost stays independent of how many accounts you follow.</p>
+
+      <h4>Analytics Schemas: Star vs. Snowflake vs. One Big Table</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 166" width="640" height="166" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Star schema, Snowflake schema, and One Big Table side by side">
+          <rect x="10" y="10" width="202" height="146" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="111" y="28" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">Star Schema</text>
+          <line x1="111" y1="62" x2="111" y2="76" stroke="#475569" stroke-width="1.2"/>
+          <line x1="111" y1="108" x2="111" y2="122" stroke="#475569" stroke-width="1.2"/>
+          <line x1="60" y1="92" x2="77" y2="92" stroke="#475569" stroke-width="1.2"/>
+          <line x1="145" y1="92" x2="162" y2="92" stroke="#475569" stroke-width="1.2"/>
+          <rect x="81" y="38" width="60" height="24" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="111" y="53" text-anchor="middle" font-size="7.4" font-weight="700" fill="#1c5b2a">dim_date</text>
+          <rect x="81" y="122" width="60" height="24" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="111" y="137" text-anchor="middle" font-size="7.4" font-weight="700" fill="#1c5b2a">dim_unit</text>
+          <rect x="18" y="80" width="44" height="24" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="40" y="95" text-anchor="middle" font-size="7.2" font-weight="700" fill="#1c5b2a">dim_user</text>
+          <rect x="160" y="80" width="44" height="24" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="182" y="95" text-anchor="middle" font-size="7.2" font-weight="700" fill="#1c5b2a">dim_item</text>
+          <rect x="75" y="74" width="72" height="36" rx="4" fill="#003366"/>
+          <text x="111" y="90" text-anchor="middle" font-size="8" font-weight="700" fill="#fcba19">FACT</text>
+          <text x="111" y="102" text-anchor="middle" font-size="6.8" fill="#fff">events (billions)</text>
+
+          <rect x="220" y="10" width="202" height="146" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="321" y="28" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">Snowflake Schema</text>
+          <line x1="321" y1="62" x2="321" y2="76" stroke="#475569" stroke-width="1.2"/>
+          <line x1="321" y1="108" x2="321" y2="122" stroke="#475569" stroke-width="1.2"/>
+          <line x1="274" y1="134" x2="291" y2="134" stroke="#475569" stroke-width="1.2"/>
+          <line x1="351" y1="134" x2="368" y2="134" stroke="#475569" stroke-width="1.2"/>
+          <rect x="291" y="38" width="60" height="24" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="321" y="53" text-anchor="middle" font-size="7.4" font-weight="700" fill="#1c5b2a">dim_date</text>
+          <rect x="291" y="122" width="60" height="24" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="321" y="137" text-anchor="middle" font-size="7.4" font-weight="700" fill="#1c5b2a">dim_unit</text>
+          <rect x="228" y="122" width="46" height="24" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="251" y="137" text-anchor="middle" font-size="6.9" font-weight="700" fill="#8f5600">dim_site</text>
+          <rect x="368" y="122" width="46" height="24" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="391" y="137" text-anchor="middle" font-size="6.9" font-weight="700" fill="#8f5600">dim_city</text>
+          <rect x="285" y="74" width="72" height="36" rx="4" fill="#003366"/>
+          <text x="321" y="90" text-anchor="middle" font-size="8" font-weight="700" fill="#fcba19">FACT</text>
+          <text x="321" y="102" text-anchor="middle" font-size="6.8" fill="#fff">events (FKs)</text>
+
+          <rect x="430" y="10" width="200" height="146" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text x="530" y="28" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">One Big Table (OBT)</text>
+          <rect x="448" y="44" width="164" height="84" rx="4" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="530" y="64" text-anchor="middle" font-size="8.2" font-weight="700" fill="#003366">Denormalized Wide Table</text>
+          <text x="530" y="80" text-anchor="middle" font-size="7.4" fill="#334155">event_ts | user_name | unit</text>
+          <text x="530" y="93" text-anchor="middle" font-size="7.4" fill="#334155">site_city | is_holiday | qty</text>
+          <text x="530" y="106" text-anchor="middle" font-size="7.4" fill="#334155">100+ columns, zero JOINs</text>
+          <text x="530" y="121" text-anchor="middle" font-size="7.1" font-weight="700" fill="#1c5b2a">Fast scans in columnar DBs</text>
+          <text x="530" y="144" text-anchor="middle" font-size="7.4" fill="#8f5600">Higher storage &amp; backfill cost</text>
+        </svg>
+      </div>
+      <p>Fact tables record individual events (e.g., one row per item purchased in a retail basket, sharing customer, store, and timestamp IDs) and can grow to 100+ columns and petabytes. Dimension tables encode the <em>who, what, where, when, how, and why</em>.</p>
+
+      <table class="guide-table">
+        <tr><th>Schema</th><th>Shape</th><th>Best For</th><th>Trade-Off</th></tr>
+        <tr><td><strong>Star</strong></td><td>Central fact + flat dimension tables</td><td>BI tools &amp; readable SQL</td><td>Small repetition inside dimensions</td></tr>
+        <tr><td><strong>Snowflake</strong></td><td>Dimensions split into sub-dimensions</td><td>Strict governance &amp; less dim bloat</td><td>More JOINs per query</td></tr>
+        <tr><td><strong>One Big Table</strong></td><td>Dims pre-joined into the fact table</td><td>Columnar scan speed (zero JOINs)</td><td>Rewriting history if a dim changes</td></tr>
+      </table>
+    `,
+    tip: "In analytics, even a date dimension table earns its keep: pre-computing fiscal quarters, weekends, and regional holidays prevents subtle SQL bugs across dashboards.",
+    selfCheck: [
+      { q: "Why do high-traffic social feeds cache only post_id and author_id instead of full user names and avatars?", a: "Display names, avatars, and like counts change constantly. Storing only IDs avoids mass fan-out rewrites and lets parallel batch reads hydrate fresh values." },
+      { q: "What distinguishes a Snowflake schema from a Star schema?", a: "Snowflake normalizes dimension tables into smaller sub-dimensions (for example unit -> site -> city), reducing duplication at the cost of extra joins." },
+      { q: "What addressing limitation do nested JSON arrays have compared to relational tables?", a: "You cannot easily point directly to a nested item by primary key from outside the document; you have to reference it by position inside its parent document." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.4 Schema-on-Read vs. Schema-on-Write, Migrations & Data Locality",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> "Schemaless" really means your database does not check the shape on write, so your application code has to handle missing or renamed fields when reading it later.</div>
+
+      <h4>Schema-on-Write vs. Schema-on-Read</h4>
+      <table class="guide-table">
+        <tr><th>Property</th><th>Schema-on-Write (Relational)</th><th>Schema-on-Read (Document / Lake)</th></tr>
+        <tr><td><strong>Analogy</strong></td><td>Static typing (compile-time)</td><td>Dynamic typing (runtime)</td></tr>
+        <tr><td><strong>Who checks shape?</strong></td><td>Database rejects bad inserts</td><td>Application code handles variants</td></tr>
+        <tr><td><strong>Best when</strong></td><td>Uniform shape shared by many writers</td><td>Heterogeneous payloads or external feeds</td></tr>
+        <tr><td><strong>Migration style</strong></td><td><code>ALTER TABLE</code> + staged backfill</td><td>Write new shape; handle old shape in reader</td></tr>
+      </table>
+
+      <h4>Safe Online Migration: Avoiding Table-Wide Rewrites</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 132" width="640" height="132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Slow full-table UPDATE rewrite versus instant metadata ADD COLUMN with read-time default">
+          <defs>
+            <marker id="c3migArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#1c5b2a"/>
+            </marker>
+          </defs>
+          <rect x="12" y="12" width="616" height="50" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="24" y="29" font-size="8.8" font-weight="700" fill="#a61b1b">RISKY: Rewrite every existing row at once</text>
+          <rect x="24" y="36" width="248" height="20" rx="3" fill="#fee2e2" stroke="#dc2626"/>
+          <text x="148" y="49" text-anchor="middle" font-size="7.6" font-weight="700" fill="#991b1b">UPDATE orders SET status = 'open' (500M rows)</text>
+          <text x="292" y="49" font-size="7.8" fill="#7f1d1d">Heavy WAL + bloat + lock contention + minutes/hours of risk</text>
+
+          <rect x="12" y="72" width="616" height="48" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="24" y="89" font-size="8.8" font-weight="700" fill="#1c5b2a">SAFE: Metadata-only column + lazy read default</text>
+          <rect x="24" y="95" width="194" height="19" rx="3" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="121" y="108" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">ADD COLUMN status DEFAULT NULL</text>
+          <line class="anim-flow" x1="218" y1="104" x2="250" y2="104" stroke="#1c5b2a" stroke-width="1.5" marker-end="url(#c3migArr)"/>
+          <rect x="254" y="95" width="154" height="19" rx="3" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="331" y="108" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">App: null ?? 'open'</text>
+          <text x="424" y="108" font-size="7.7" fill="#1c5b2a">Instant (ms), zero rewrite</text>
+        </svg>
+      </div>
+      <p>In modern relational engines, adding a column with a <code>NULL</code> (or constant) default is fast metadata work, whereas running a computed <code>UPDATE</code> across all rows or changing a column's datatype typically rewrites the entire table. Keeping documents small also reduces rewrite cost in document databases.</p>
+
+      <h4>Data Locality, Shredding &amp; Reorderable Lists</h4>
+      <ul>
+        <li><strong>Locality trade-off:</strong> Storing a JSON/BSON document as one contiguous byte string helps when you read the <em>entire</em> document, but wastes I/O when you read 1 tiny field or overwrite 10 bytes inside a 100 KB payload.</li>
+        <li><strong>Locality outside document DBs:</strong> Google Spanner <em>interleaved tables</em>, Oracle <em>multi-table index cluster tables</em>, and Bigtable/HBase/Accumulo <em>column families</em> colocate related rows physically on disk without giving up table schemas.</li>
+        <li><strong>Shredding &amp; ordering:</strong> Splitting a nested document into flat SQL tables is called <em>shredding</em>. For user-ordered drag-and-drop lists (like Kanban boards), prefer a <strong>linked list</strong> or <strong>fractional indexing</strong> (inserting midpoint keys like <code>1.5</code>) instead of renumbering every integer rank.</li>
+      </ul>
+
+      <h4>Document Queries vs. SQL (Same Monthly Rollup)</h4>
+      <pre><code>-- PostgreSQL
+SELECT date_trunc('month', observed_at) AS month, sum(count) AS total
+FROM sightings
+WHERE family = 'Sharks'
+GROUP BY month;
+
+// MongoDB Aggregation Pipeline (same logic, JSON stage syntax)
+db.sightings.aggregate([
+  { $match: { family: "Sharks" } },
+  { $group: {
+    _id: { year: { $year: "$observedAt" }, month: { $month: "$observedAt" } },
+    total: { $sum: "$count" }
+  } }
+]);</code></pre>
+      <p>XML databases use XPath and XQuery for similar queries; JSON equivalents are <strong>JSON Pointer</strong> and <strong>JSONPath</strong>.</p>
+    `,
+    tip: "Never run an unbatched UPDATE across hundreds of millions of rows just to populate a computed column. Add a nullable column, handle the fallback on read, and backfill gently in small batches.",
+    selfCheck: [
+      { q: "When does schema-on-read genuinely beat schema-on-write?", a: "When records are heterogeneous (too many shapes for one clean table) or dictated by external systems whose format can change without your control." },
+      { q: "When can contiguous JSON document locality actually hurt performance?", a: "When queries frequently read a single small field from large documents or perform tiny partial updates that force rewriting the entire document." },
+      { q: "How can you reorder a Kanban column without renumbering all N rows?", a: "Use fractional indexing (assigning midpoint keys like 1.5 between 1 and 2) or linked-list pointers, rebalancing only rarely if keys grow too long." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.5 Graph Models: Property Graphs, Cypher vs. Recursive SQL & GQL",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When relationships are the star of your domain and queries hop an unknown number of steps ("is this clinic inside Canada?"), graph databases express in 4 lines what takes dozens of lines of recursive SQL.</div>
+
+      <h4>Property Graph Model</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 144" width="640" height="144" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Property graph showing clinician linked to clinic inside city, province, and country">
+          <defs>
+            <marker id="c3pgArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="14" y="42" width="112" height="58" rx="8" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.5"/>
+          <text x="70" y="61" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">:Clinician</text>
+          <text x="70" y="75" text-anchor="middle" font-size="9" font-weight="700" fill="#151412">Dr. Patel</text>
+          <text x="70" y="89" text-anchor="middle" font-size="7.2" fill="#475569">id: 101</text>
+
+          <line class="anim-flow" x1="126" y1="71" x2="174" y2="71" stroke="#003366" stroke-width="1.6" marker-end="url(#c3pgArr)"/>
+          <text x="150" y="62" text-anchor="middle" font-size="7" font-weight="700" fill="#003366">:WORKS_AT</text>
+
+          <rect x="178" y="42" width="102" height="58" rx="8" fill="#eef3f8" stroke="#003366" stroke-width="1.5"/>
+          <text x="229" y="61" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">:Facility</text>
+          <text x="229" y="75" text-anchor="middle" font-size="9" font-weight="700" fill="#151412">Clinic A</text>
+          <text x="229" y="89" text-anchor="middle" font-size="7.2" fill="#475569">type: outpatient</text>
+
+          <line class="anim-flow" x1="280" y1="71" x2="322" y2="71" stroke="#003366" stroke-width="1.6" marker-end="url(#c3pgArr)"/>
+          <text x="301" y="62" text-anchor="middle" font-size="7" font-weight="700" fill="#003366">:WITHIN</text>
+
+          <rect x="326" y="42" width="88" height="58" rx="8" fill="#fef6df" stroke="#b45309" stroke-width="1.4"/>
+          <text x="370" y="61" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">:Location</text>
+          <text x="370" y="75" text-anchor="middle" font-size="9" font-weight="700" fill="#151412">Victoria</text>
+          <text x="370" y="89" text-anchor="middle" font-size="7.2" fill="#475569">kind: city</text>
+
+          <line class="anim-flow" x1="414" y1="71" x2="452" y2="71" stroke="#003366" stroke-width="1.6" marker-end="url(#c3pgArr)"/>
+          <text x="433" y="62" text-anchor="middle" font-size="7" font-weight="700" fill="#003366">:WITHIN</text>
+
+          <rect x="456" y="42" width="66" height="58" rx="8" fill="#fef6df" stroke="#b45309" stroke-width="1.4"/>
+          <text x="489" y="61" text-anchor="middle" font-size="7.6" font-weight="700" fill="#8f5600">:Location</text>
+          <text x="489" y="75" text-anchor="middle" font-size="9" font-weight="700" fill="#151412">BC</text>
+          <text x="489" y="89" text-anchor="middle" font-size="7.2" fill="#475569">province</text>
+
+          <line class="anim-flow" x1="522" y1="71" x2="554" y2="71" stroke="#003366" stroke-width="1.6" marker-end="url(#c3pgArr)"/>
+          <text x="538" y="62" text-anchor="middle" font-size="6.8" font-weight="700" fill="#003366">:WITHIN</text>
+
+          <rect x="558" y="42" width="70" height="58" rx="8" fill="#003366"/>
+          <text x="593" y="61" text-anchor="middle" font-size="7.6" font-weight="700" fill="#fcba19">:Location</text>
+          <text x="593" y="75" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Canada</text>
+          <text x="593" y="89" text-anchor="middle" font-size="7.2" fill="#cbd5e1">country</text>
+
+          <text x="320" y="128" text-anchor="middle" font-size="8.2" fill="#475569">Variable-length pattern: <tspan font-weight="700" fill="#003366">[:WITHIN*0..]</tspan> follows 0, 1, 2, or N hops automatically</text>
+        </svg>
+      </div>
+
+      <h4>Core Graph Concepts</h4>
+      <ul>
+        <li><strong>Vertices &amp; edges:</strong> Property graph engines (Neo4j, Memgraph, KuzuDB, Amazon Neptune, Apache AGE on Postgres) give each vertex an ID, label, properties map, and incoming/outgoing edges. Every directed edge links a <code>tail</code> vertex to a <code>head</code> vertex with a label and properties.</li>
+        <li><strong>Homogeneous vs. heterogeneous:</strong> Graphs can hold one kind of node (roads, web links for PageRank) or mix many node and edge types cleanly (people, cities, allergies, comments), even handling inconsistent regional hierarchies (counties vs. départements) or mixed granularity (city vs. state).</li>
+        <li><strong>Representations:</strong> Sparse traversal workloads use an <strong>adjacency list</strong> (neighbors per node); ML and matrix math prefer an <strong>adjacency matrix</strong> (0/1 grid).</li>
+        <li><strong>Beyond binary edges:</strong> Standard edges link exactly 2 nodes. To represent a 3-way fact (<em>clinician prescribed drug for condition</em>), insert an intermediate <code>:Prescription</code> vertex or use a hypergraph.</li>
+        <li><strong>Emulating in SQL:</strong> Two tables (<code>vertices(id, label, properties)</code> and <code>edges(id, tail_id, head_id, label, properties)</code>) with indexes on <strong>both</strong> <code>tail_id</code> and <code>head_id</code>.</li>
+      </ul>
+
+      <h4>Cypher / GQL vs. SQL WITH RECURSIVE</h4>
+      <pre><code>-- Cypher / openCypher (ISO GQL 2024 standardizes this pattern-matching style):
+MATCH (c:Clinician)-[:WORKS_AT]-&gt;()-[:WITHIN*0..]-&gt;(:Location {name: 'Canada'})
+RETURN c.name;
+
+-- Equivalent SQL needs a recursive CTE (plus cycle guards &amp; BFS/DFS choices in real data):
+WITH RECURSIVE inside_ca(id) AS (
+  SELECT id FROM vertices WHERE label = 'Location' AND properties-&gt;&gt;'name' = 'Canada'
+  UNION
+  SELECT e.tail_id FROM edges e
+  JOIN inside_ca i ON e.head_id = i.id
+  WHERE e.label = 'WITHIN'
+)
+SELECT c.properties-&gt;&gt;'name'
+FROM vertices c
+JOIN edges w ON w.tail_id = c.id AND w.label = 'WORKS_AT'
+JOIN inside_ca i ON w.head_id = i.id;</code></pre>
+      <p>Other graph query languages include Gremlin, TigerGraph's GSQL, and PGQL; Oracle also offers non-standard hierarchical SQL extensions.</p>
+
+      <table class="guide-table">
+        <tr><th>Question Type</th><th>Best Model</th><th>Why</th></tr>
+        <tr><td>Fixed 1-2 hop lookup</td><td>Relational SQL</td><td>Simple indexed JOINs, no extra DB to run</td></tr>
+        <tr><td>Variable-depth hierarchy / path</td><td>Property Graph (Cypher / GQL)</td><td>Readable traversal + dedicated adjacency indexes</td></tr>
+        <tr><td>Whole-object profile fetch</td><td>Document / JSONB</td><td>Zero traversal, single contiguous read</td></tr>
+      </table>
+    `,
+    tip: "Do not jump to a dedicated graph database just because you have foreign keys. Only adopt one (or Apache AGE on Postgres) when variable-length multi-hop traversals dominate your workload.",
+    selfCheck: [
+      { q: "When emulating a property graph in two SQL tables (vertices, edges), which two indexes are essential?", a: "One index on edges.tail_id (outgoing hops) and one on edges.head_id (incoming hops) so traversals work efficiently in both directions." },
+      { q: "How do you model a 3-way relationship (doctor, drug, diagnosis) in a binary property graph?", a: "Promote the relationship into an intermediate vertex (such as :Prescription) connected by directed edges to all three entities." },
+      { q: "What does [:WITHIN*0..] mean in Cypher?", a: "Traverse zero or more consecutive WITHIN edges, matching both direct containment and arbitrarily deep ancestor hierarchies." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "advanced",
+    title: "3.6 Triple Stores (RDF/SPARQL), Datalog & GraphQL",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Triple stores break every fact into a tiny three-word sentence (<em>subject, predicate, object</em>) for merging global knowledge, Datalog derives new facts with recursive rules, and GraphQL shapes flexible OLTP API responses without risking runaway DB scans.</div>
+
+      <h4>Triple Stores &amp; GraphQL Side by Side</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 150" width="640" height="150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RDF triple encoding compared with GraphQL client-shaped OLTP query">
+          <rect x="12" y="12" width="302" height="126" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="163" y="31" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">RDF Triple Store (S, P, O)</text>
+          <rect x="24" y="42" width="278" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/>
+          <text x="34" y="56" font-size="7.8" fill="#151412" font-weight="700">_:c1</text>
+          <text x="92" y="56" font-size="7.8" fill="#003366" font-weight="700">:name</text>
+          <text x="160" y="56" font-size="7.8" fill="#8f5600">"Dr. Patel" .</text>
+          <rect x="24" y="69" width="278" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/>
+          <text x="34" y="83" font-size="7.8" fill="#151412" font-weight="700">_:c1</text>
+          <text x="92" y="83" font-size="7.8" fill="#003366" font-weight="700">:worksAt</text>
+          <text x="160" y="83" font-size="7.8" fill="#1c5b2a">_:clinicA .</text>
+          <rect x="24" y="96" width="278" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/>
+          <text x="34" y="110" font-size="7.8" fill="#151412" font-weight="700">_:clinicA</text>
+          <text x="92" y="110" font-size="7.8" fill="#003366" font-weight="700">:within</text>
+          <text x="160" y="110" font-size="7.8" fill="#1c5b2a">ex:Victoria .</text>
+          <text x="163" y="131" text-anchor="middle" font-size="7.3" fill="#475569">Quads / 5-tuples add named graph or tx time</text>
+
+          <rect x="326" y="12" width="302" height="126" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="477" y="31" text-anchor="middle" font-size="9.2" font-weight="700" fill="#8f5600">GraphQL: Bounded OLTP API Layer</text>
+          <rect x="338" y="42" width="104" height="58" rx="4" fill="#fff" stroke="#b45309"/>
+          <text x="390" y="60" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">Client UI</text>
+          <text x="390" y="74" text-anchor="middle" font-size="7.1" fill="#475569">asks exact JSON</text>
+          <text x="390" y="85" text-anchor="middle" font-size="7.1" fill="#475569">shape it needs</text>
+
+          <line class="anim-flow" x1="442" y1="71" x2="478" y2="71" stroke="#b45309" stroke-width="1.5"/>
+
+          <rect x="478" y="42" width="138" height="58" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="547" y="59" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">Schema Resolvers</text>
+          <text x="547" y="73" text-anchor="middle" font-size="7.1" fill="#334155">SQL / Doc / Graph DB</text>
+          <text x="547" y="85" text-anchor="middle" font-size="7.1" fill="#a61b1b">No arbitrary recursion!</text>
+
+          <text x="477" y="117" text-anchor="middle" font-size="7.4" fill="#475569">Prevents DoS queries from untrusted clients</text>
+          <text x="477" y="131" text-anchor="middle" font-size="7.3" fill="#8f5600">Duplicated sender/reply objects are OK for UI</text>
+        </svg>
+      </div>
+
+      <h4>How RDF Triples Map to Property Graphs</h4>
+      <ul>
+        <li><strong>Object = primitive value (string/number):</strong> Equivalent to a vertex <em>property</em> (<code>_:c1 :name "Dr. Patel"</code>).</li>
+        <li><strong>Object = another vertex:</strong> Equivalent to a directed graph <em>edge</em> (<code>_:clinicA :within ex:Victoria</code>).</li>
+        <li><strong>Namespaces &amp; Semantic Web legacy:</strong> Predicates use URIs so independent orgs can merge datasets without collisions. Turtle uses <code>_:blankNodes</code> and semicolons to group facts. The Semantic Web's lasting tools include JSON-LD, Schema.org, Open Graph, Wikidata, and biomedical ontologies. Amazon Neptune uses quads (adding graph ID); Datomic uses 5-tuples (adding tx ID and deletion flag).</li>
+      </ul>
+
+      <h4>Datalog: Step-by-Step Rule Derivation</h4>
+      <pre><code>% Facts (like relational rows):
+location(1, "Canada", "country").  location(2, "BC", "province").
+within(2, 1).  within(3, 2).       % Victoria(3) -> BC(2) -> Canada(1)
+
+% Rules derive virtual tables (like recursive SQL views):
+within_rec(LocID, Name) :- location(LocID, Name, _).          % Rule 1 (base)
+within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
+                           within_rec(Via, Name).</code></pre>
+      <p>Rule 1 seeds <code>within_rec(1, "Canada")</code>; Rule 2 fires to add <code>(2, "Canada")</code>; Rule 2 fires again to add <code>(3, "Canada")</code>. Used by Datomic, CozoDB, LogicBlox, and LinkedIn LIquid.</p>
+
+      <h4>GraphQL: Client-Shaped, Intentionally Restricted</h4>
+      <pre><code>query { channels { name  recentMessages(latest: 20) {
+  content  sender { fullName }  replyTo { content sender { fullName } }
+} } }</code></pre>
+      <p>The response mirrors this exact JSON shape (even repeating <code>sender</code> objects for UI convenience). GraphQL works over <strong>any</strong> backend database, forbids recursion and unbounded searches to prevent DoS, and introduces its own operational work: translating resolvers to internal REST/gRPC, authorization, and rate limiting.</p>
+
+      <table class="guide-table">
+        <tr><th>Language</th><th>Core Primitive</th><th>Recursion?</th><th>Typical Role</th></tr>
+        <tr><td><strong>Cypher / GQL</strong></td><td>Nodes + edges + properties</td><td>Yes (<code>*0..</code>)</td><td>Property graph database queries</td></tr>
+        <tr><td><strong>SPARQL</strong></td><td><code>(subject, predicate, object)</code></td><td>Yes (<code>*</code> / <code>+</code>)</td><td>RDF, linked data &amp; ontologies</td></tr>
+        <tr><td><strong>Datalog</strong></td><td>Rules (<code>head :- body</code>)</td><td>Yes (native)</td><td>Recursive inference &amp; temporal facts</td></tr>
+        <tr><td><strong>GraphQL</strong></td><td>Typed field selection tree</td><td>No (by design)</td><td>Client-driven OLTP API gateway</td></tr>
+      </table>
+    `,
+    tip: "Do not expose Cypher, SPARQL, or raw SQL to untrusted browser clients. GraphQL exists specifically to give frontends flexibility inside a schema-guarded performance envelope.",
+    selfCheck: [
+      { q: "In RDF, when does a triple represent a graph edge vs. a vertex property?", a: "When the object is another vertex, the predicate is a directed edge; when the object is a primitive literal (string or number), it is a vertex property." },
+      { q: "Why does GraphQL intentionally disallow recursive queries and arbitrary expensive searches?", a: "Because it faces untrusted external clients over OLTP backends; restricting query expressiveness protects servers from runaway CPU/DoS queries." },
+      { q: "How does Datalog evaluate a recursive rule like within_rec?", a: "It starts with base facts matched by Rule 1 and repeatedly applies Rule 2 to derive new virtual rows until no additional facts can be generated." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "advanced",
+    title: "3.7 Event Sourcing, CQRS & DataFrames / Matrices / Arrays",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Event sourcing records every change as a permanent past-tense fact in one ordered log and derives fast read views from it (CQRS); DataFrames pivot flat tables into numeric matrices so ML and scientific tools can run linear algebra.</div>
+
+      <h4>Event Sourcing &amp; CQRS Flow</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 166" width="640" height="166" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Command validated into immutable ordered event log feeding multiple CQRS read projections">
+          <defs>
+            <marker id="c3esArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="12" y="34" width="96" height="58" rx="5" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="60" y="54" text-anchor="middle" font-size="8.6" font-weight="700" fill="#8f5600">Command</text>
+          <text x="60" y="68" text-anchor="middle" font-size="7.2" fill="#334155">ReserveSeat</text>
+          <text x="60" y="80" text-anchor="middle" font-size="6.9" fill="#a61b1b">(can reject)</text>
+
+          <line class="anim-flow" x1="108" y1="63" x2="144" y2="63" stroke="#003366" stroke-width="1.5" marker-end="url(#c3esArr)"/>
+
+          <rect x="148" y="24" width="212" height="78" rx="6" fill="#003366"/>
+          <text x="254" y="42" text-anchor="middle" font-size="8.8" font-weight="700" fill="#fcba19">Immutable Event Log (Source of Truth)</text>
+          <rect x="160" y="52" width="58" height="34" rx="3" fill="#dbeafe"/>
+          <text x="189" y="67" text-anchor="middle" font-size="7" font-weight="700" fill="#003366">E1</text>
+          <text x="189" y="79" text-anchor="middle" font-size="6.4" fill="#334155">Reserved</text>
+          <rect x="225" y="52" width="58" height="34" rx="3" fill="#dbeafe"/>
+          <text x="254" y="67" text-anchor="middle" font-size="7" font-weight="700" fill="#003366">E2</text>
+          <text x="254" y="79" text-anchor="middle" font-size="6.4" fill="#334155">Paid</text>
+          <rect x="290" y="52" width="58" height="34" rx="3" fill="#fef3c7"/>
+          <text x="319" y="67" text-anchor="middle" font-size="7" font-weight="700" fill="#8f5600">E3</text>
+          <text x="319" y="79" text-anchor="middle" font-size="6.4" fill="#334155">Refunded</text>
+
+          <line class="anim-flow" x1="360" y1="45" x2="416" y2="28" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c3esArr)"/>
+          <line class="anim-flow" x1="360" y1="63" x2="416" y2="63" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c3esArr)"/>
+          <line class="anim-flow" x1="360" y1="81" x2="416" y2="98" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c3esArr)"/>
+
+          <rect x="420" y="12" width="206" height="30" rx="4" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="523" y="30" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">Projection 1: Live Seat Map (SQL)</text>
+
+          <rect x="420" y="48" width="206" height="30" rx="4" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="523" y="66" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">Projection 2: Search Index</text>
+
+          <rect x="420" y="84" width="206" height="30" rx="4" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="523" y="102" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">Projection 3: Revenue Analytics</text>
+
+          <rect x="12" y="118" width="614" height="36" rx="5" fill="#fef2f2" stroke="#dc2626" stroke-width="1.1"/>
+          <text x="319" y="133" text-anchor="middle" font-size="8.1" font-weight="700" fill="#991b1b">Replay Hazards: 1) Snapshot external data (FX rates) · 2) Suppress side effects (no duplicate emails!)</text>
+          <text x="319" y="146" text-anchor="middle" font-size="7.7" fill="#7f1d1d">3) GDPR erasure in shared logs (crypto-shredding makes rebuilds harder) · 4) Views must read in identical order</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Command vs. Event:</strong> A <em>command</em> is a request validated before acceptance (can reject). An <em>event</em> is a past-tense immutable fact; consumers cannot reject it. Fix mistakes by appending a <strong>compensating event</strong> (like <code>Refunded</code>).</li>
+        <li><strong>Key strengths:</strong> Captures business <em>intent</em>, enables reproducible view rebuilds (including polyglot or in-memory views rebuilt on restart), provides a built-in audit trail, and absorbs write bursts sequentially. Related to state machine replication.</li>
+        <li><strong>GDPR nuance:</strong> If each user has their own isolated log, erasure deletes that log. Shared multi-user logs force workarounds like storing PII externally or <strong>crypto-shredding</strong> (per-user encryption keys), which complicates future state recomputation.</li>
+        <li><strong>Systems built for it:</strong> EventStoreDB, MartenDB (on Postgres), Axon, or Apache Kafka paired with stream processors.</li>
+      </ul>
+
+      <h4>Event Log vs. Fact Table vs. Mutable OLTP Row</h4>
+      <table class="guide-table">
+        <tr><th>Model</th><th>Event Types</th><th>Order Guarantee</th><th>Updates Allowed?</th></tr>
+        <tr><td><strong>Mutable OLTP Row</strong></td><td>One current state</td><td>Snapshot / tx order</td><td>In-place <code>UPDATE / DELETE</code></td></tr>
+        <tr><td><strong>Fact Table (OLAP)</strong></td><td>Usually uniform metrics</td><td>Unordered / time buckets</td><td>Append-only, batch loaded</td></tr>
+        <tr><td><strong>Event Sourcing Log</strong></td><td>Heterogeneous domain facts</td><td><strong>Strict identical order</strong></td><td>Append-only + compensating events</td></tr>
+      </table>
+
+      <h4>DataFrames, Sparse Matrices &amp; Array Databases</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pivoting a relational ratings table into a sparse numeric matrix for ML">
+          <defs>
+            <marker id="c3matArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="14" y="14" width="228" height="96" rx="5" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="128" y="32" text-anchor="middle" font-size="8.8" font-weight="700" fill="#003366">Relational / Long Table</text>
+          <text x="48" y="50" text-anchor="middle" font-size="7.6" font-weight="700" fill="#334155">user_id</text>
+          <text x="126" y="50" text-anchor="middle" font-size="7.6" font-weight="700" fill="#334155">item_id</text>
+          <text x="200" y="50" text-anchor="middle" font-size="7.6" font-weight="700" fill="#334155">rating</text>
+          <line x1="28" y1="55" x2="228" y2="55" stroke="#cbd5e1" stroke-width="0.9"/>
+          <text x="48" y="68" text-anchor="middle" font-size="7.8" fill="#475569">u1</text>
+          <text x="126" y="68" text-anchor="middle" font-size="7.8" fill="#475569">m_101</text>
+          <text x="200" y="68" text-anchor="middle" font-size="7.8" fill="#003366" font-weight="700">5</text>
+          <text x="48" y="82" text-anchor="middle" font-size="7.8" fill="#475569">u1</text>
+          <text x="126" y="82" text-anchor="middle" font-size="7.8" fill="#475569">m_204</text>
+          <text x="200" y="82" text-anchor="middle" font-size="7.8" fill="#003366" font-weight="700">3</text>
+          <text x="48" y="96" text-anchor="middle" font-size="7.8" fill="#475569">u2</text>
+          <text x="126" y="96" text-anchor="middle" font-size="7.8" fill="#475569">m_204</text>
+          <text x="200" y="96" text-anchor="middle" font-size="7.8" fill="#003366" font-weight="700">4</text>
+
+          <line class="anim-flow" x1="242" y1="62" x2="296" y2="62" stroke="#003366" stroke-width="1.6" marker-end="url(#c3matArr)"/>
+          <text x="269" y="52" text-anchor="middle" font-size="7.2" font-weight="700" fill="#003366">pivot /</text>
+          <text x="269" y="76" text-anchor="middle" font-size="7.2" font-weight="700" fill="#003366">encode</text>
+
+          <rect x="300" y="14" width="326" height="96" rx="5" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="463" y="32" text-anchor="middle" font-size="8.8" font-weight="700" fill="#1c5b2a">Sparse Numeric Matrix (ML / Linear Algebra)</text>
+          <text x="366" y="50" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">m_101</text>
+          <text x="418" y="50" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">m_102</text>
+          <text x="464" y="50" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">...</text>
+          <text x="510" y="50" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">m_204</text>
+          <text x="556" y="50" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">...</text>
+          <text x="598" y="50" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">m_5000</text>
+          <line x1="318" y1="55" x2="614" y2="55" stroke="#bbf7d0" stroke-width="1"/>
+          <text x="328" y="69" font-size="7.8" font-weight="700" fill="#151412">u1</text>
+          <text x="366" y="69" text-anchor="middle" font-size="7.8" fill="#1c5b2a" font-weight="700">5</text>
+          <text x="418" y="69" text-anchor="middle" font-size="7.8" fill="#64748b">-</text>
+          <text x="464" y="69" text-anchor="middle" font-size="7.8" fill="#64748b">...</text>
+          <text x="510" y="69" text-anchor="middle" font-size="7.8" fill="#1c5b2a" font-weight="700">3</text>
+          <text x="556" y="69" text-anchor="middle" font-size="7.8" fill="#64748b">...</text>
+          <text x="598" y="69" text-anchor="middle" font-size="7.8" fill="#64748b">-</text>
+          <text x="328" y="84" font-size="7.8" font-weight="700" fill="#151412">u2</text>
+          <text x="366" y="84" text-anchor="middle" font-size="7.8" fill="#64748b">-</text>
+          <text x="418" y="84" text-anchor="middle" font-size="7.8" fill="#64748b">-</text>
+          <text x="464" y="84" text-anchor="middle" font-size="7.8" fill="#64748b">...</text>
+          <text x="510" y="84" text-anchor="middle" font-size="7.8" fill="#1c5b2a" font-weight="700">4</text>
+          <text x="556" y="84" text-anchor="middle" font-size="7.8" fill="#64748b">...</text>
+          <text x="598" y="84" text-anchor="middle" font-size="7.8" fill="#64748b">-</text>
+          <text x="463" y="101" text-anchor="middle" font-size="7.2" fill="#475569">Dates scaled to floats · Categories one-hot encoded (0/1)</text>
+        </svg>
+      </div>
+      <ul>
+        <li><strong>DataFrames (Pandas, R, Spark, Dask, ArcticDB):</strong> Manipulated step-by-step via imperative wrangling pipelines (<code>filter</code>, <code>groupby</code>, <code>merge</code>, DataFrame's name for SQL <code>JOIN</code>), usually on a private local copy.</li>
+        <li><strong>Sparse matrices &amp; array DBs:</strong> Matrices hold numbers only (dates scaled to floats, categories <strong>one-hot encoded</strong> into 0/1 columns). NumPy sparse arrays and <strong>array databases</strong> like TileDB handle geospatial rasters, medical imaging, and astronomy grids far better than wide SQL tables.</li>
+        <li><strong>Other specialized models:</strong> Genome sequence similarity search (e.g., GenBank matching long DNA strings), double-entry accounting ledgers (e.g., TigerBeetle), and full-text / vector search indexes.</li>
+      </ul>
+    `,
+    tip: "Before committing to event sourcing, verify you have a concrete plan for three hard problems: deterministic external inputs (like exchange rates), GDPR erasure (crypto-shredding and rebuild cost), and preventing duplicate side effects during replay.",
+    selfCheck: [
+      { q: "How do you fix a bad past event in an event-sourced system?", a: "Never overwrite or delete the historical event; instead append a compensating event (such as OrderRefunded) so the audit trail stays intact and projections update deterministically." },
+      { q: "Why should a foreign-currency purchase event include the exchange rate inside the event payload?", a: "Because replaying that event months later against today's live FX API would produce a different total and break deterministic view rebuilds." },
+      { q: "How does GDPR deletion differ between a per-user event log and a shared multi-user log?", a: "A per-user log can simply be deleted whole; a shared log requires storing PII externally or crypto-shredding with per-user keys (which makes rebuilding derived state harder)." }
+    ]
   }
 ];

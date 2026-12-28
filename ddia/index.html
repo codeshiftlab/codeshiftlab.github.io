@@ -351,7 +351,7 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Clean editorial notes, animated visual diagrams, real Postgres + Java 21 + k6 benchmarks, and 90 practice questions.</p>
+      <p>Clean editorial notes, animated visual diagrams, real Postgres + Java 21 + k6 benchmarks, and 130 practice questions.</p>
     </div>
 
     <div class="chapter-list" id="chapterList"></div>
@@ -359,7 +359,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>2 of 14 chapters live &middot; 90 quiz questions</span>
+    <span>3 of 14 chapters live &middot; 130 quiz questions</span>
     <span style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a consumer Mac mini). Designing Data-Intensive Applications (2nd Edition) is &copy; Martin Kleppmann, Chris Riccomini, and O&rsquo;Reilly Media; not affiliated with or endorsed by the authors or publisher.</span>
   </footer>
 
@@ -390,17 +390,20 @@
       },
       {
         num: "03",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "Data Models and Query Languages",
-        desc: "Compare normalized join tables (care_assignments), Postgres jsonb payloads, and recursive/graph-style unit hierarchies on the same data.",
-        pills: ["Relational", "JSONB", "Graph Hierarchies", "Query Plans"],
-        labPill: "Lab Planned"
+        desc: "Relational vs. document models, ORM N+1 pitfalls, ID hydration, Star/Snowflake/OBT schemas, property graphs, RDF/SPARQL, Datalog, GraphQL, Event Sourcing & CQRS, and DataFrames.",
+        pills: ["Relational & JSONB", "Graph & Cypher", "RDF / GraphQL", "Event Sourcing", "DataFrames"],
+        labPill: "Lab Planned",
+        href: "ch03-data-models-and-query-languages.html",
+        quizHref: "ch03-data-models-and-query-languages.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "04",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Storage and Retrieval",
         desc: "B-trees vs. LSM-trees, index-only scans, VACUUM, and table bloat after 5M inserts.",
         pills: ["B-Tree", "LSM-Tree", "VACUUM", "Index-Only Scans"]

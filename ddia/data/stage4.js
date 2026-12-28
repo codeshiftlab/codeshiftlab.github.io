@@ -308,5 +308,146 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "<p><code>jvmUser</code> measures CPU consumed by your Java process, while <code>machineTotal</code> reflects the entire host. A wide gap means something outside the JVM (like Postgres executing heavy scans/sorts) is saturating the CPU cores.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always compare process-level metrics against host-level metrics so you don't optimize the wrong tier.</p>"
+  },
+  {
+    "id": "ddia_c3_v1",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "An event-sourced billing service stores <code>OrderCharged{usdAmount: 100}</code> and calls a live FX API while building a CAD revenue view. Six months later a replay changes Q1 revenue by 4%. What flaw caused this?",
+    "options": [
+      "The projection used <code>UNION ALL</code> instead of <code>UNION</code> during aggregation.",
+      "The consumer offset was committed before writing the updated SQL materialized view.",
+      "Replay read live external FX state instead of snapshotting the rate in the event.",
+      "The event log failed to enforce a strict foreign-key constraint on currency codes."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Event replay must be <strong>deterministic</strong>. If a projection reads mutable external state (like today's FX rate), rebuilding the view later produces different numbers. Embed the exact rate used at decision time inside the immutable event payload.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Snapshot any external fact that influenced a business decision right inside the event itself.</p>"
+  },
+  {
+    "id": "ddia_c3_v2",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "Under GDPR right-to-erasure, a user requests deletion of personal data stored inside a shared immutable event log. Which approach fits, and what trade-off does it carry?",
+    "options": [
+      "Issue in-place SQL DELETEs against older Kafka segments while pausing consumers.",
+      "Truncate the shared event log past the user's oldest offset and rebuild from caches.",
+      "Store raw PII in every event header so downstream search indexes can drop rows.",
+      "Crypto-shredding via per-user keys (adds key management and harder rebuilds)."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Deleting rows from immutable backups and replicas is fragile. Encrypting personal data per-user and destroying the key makes old payloads unreadable, though you must rigorously avoid leaking raw PII into headers/logs and plan for harder state recomputation.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Event sourcing makes erasure harder; design PII boundaries and crypto-shredding before day one, not after an audit.</p>"
+  },
+  {
+    "id": "ddia_c3_v3",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "After fixing a bug in an event-sourced order projection, an engineer replays 2 million historical events from offset 0. Suddenly, 2 million customers receive duplicate confirmation emails. What rule was violated?",
+    "options": [
+      "Side effects (emails, webhooks) were coupled to replay instead of isolated.",
+      "Events were stored as JSON documents rather than compact binary Protobuf rows.",
+      "The projection rebuilt its SQL read table inside a single read-committed tx.",
+      "Historical replay bypassed the command validator before updating the email view."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Replaying events is supposed to rebuild derived state cleanly. Coupling non-idempotent external side effects directly into replay consumers turns routine bug fixes into production incidents.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Separate pure projection builders (safe to replay) from side-effect dispatchers (guarded by idempotency keys &amp; live-mode gates).</p>"
+  },
+  {
+    "id": "ddia_c3_v4",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "Two separate CQRS projections (a live SQL view and an audit search index) consume account events across partitions with no shared ordering guarantee per account. What subtle bug can emerge?",
+    "options": [
+      "Both views silently drop identical compensating events during consumer restarts.",
+      "Projections apply events in different orders and permanently disagree on balances.",
+      "The append-only log overwrites older debit records with newer credit payloads.",
+      "Read replicas reject SQL joins whenever JSONB payloads contain mixed schemas."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Event sourcing requires every materialized view to observe dependent events in the <strong>exact same order</strong>. If two projections see <code>Debit</code> and <code>Credit</code> (or <code>Overdraft</code> and <code>Refund</code>) in opposite orders, their derived states diverge silently.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Partition by entity key (or use a single ordered log) so every projection applies an entity's events identically.</p>"
+  },
+  {
+    "id": "ddia_c3_v5",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "Why do relational databases like Google Spanner (interleaved tables) and Oracle (multi-table index clusters) physically colocate parent and child rows?",
+    "options": [
+      "To switch from schema-on-write validation to schema-on-read JSON flexibility.",
+      "To avoid maintaining secondary indexes on foreign-key columns inside child tables.",
+      "To gain contiguous disk locality on parent-child reads while keeping SQL schemas.",
+      "To allow variable-length recursive graph queries without WITH RECURSIVE CTEs."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Data locality is a <em>physical storage</em> optimization, not exclusive to JSON documents. Interleaving child rows right next to their parent row gives single-seek reads without giving up normalized relational constraints.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Separate logical data model (relational vs. doc) from physical storage layout (colocated vs. split).</p>"
+  },
+  {
+    "id": "ddia_c3_v6",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "Trace the event-sourced pipeline below. An accountant spots a duplicate charge on Tuesday. Which action preserves both auditability and projection determinism?",
+    "options": [
+      "Run a targeted DELETE on event E2 inside the primary log and restart projections.",
+      "Patch E2's payload in place from 100 to 0 while keeping the original timestamp.",
+      "Add a manual row adjustment directly inside the SQL view without logging an event.",
+      "Append compensating event <code>E3: Refunded 100</code> so every view computes net 100."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>History in an event log is immutable. Appending a compensating reversal event corrects current derived balances across every projection while preserving a truthful audit trail of what actually occurred.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never erase yesterday's mistake from an event log; append today's correction instead.</p>",
+    "svg": "<svg viewBox=\"0 0 560 92\" width=\"560\" height=\"92\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"12\" y=\"20\" width=\"110\" height=\"50\" rx=\"4\" fill=\"#dbeafe\" stroke=\"#003366\"/><text x=\"67\" y=\"42\" text-anchor=\"middle\" font-size=\"8.3\" font-weight=\"700\" fill=\"#003366\">E1: Charged 100</text><text x=\"67\" y=\"56\" text-anchor=\"middle\" font-size=\"7.3\" fill=\"#334155\">immutable</text><rect x=\"142\" y=\"20\" width=\"124\" height=\"50\" rx=\"4\" fill=\"#fef2f2\" stroke=\"#dc2626\"/><text x=\"204\" y=\"42\" text-anchor=\"middle\" font-size=\"8.3\" font-weight=\"700\" fill=\"#a61b1b\">E2: Charged 100</text><text x=\"204\" y=\"56\" text-anchor=\"middle\" font-size=\"7.3\" fill=\"#7f1d1d\">duplicate mistake</text><rect x=\"286\" y=\"20\" width=\"136\" height=\"50\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\" stroke-width=\"1.6\"/><text x=\"354\" y=\"42\" text-anchor=\"middle\" font-size=\"8.3\" font-weight=\"700\" fill=\"#1c5b2a\">E3: Refunded 100</text><text x=\"354\" y=\"56\" text-anchor=\"middle\" font-size=\"7.3\" fill=\"#1c5b2a\">compensating event</text><rect x=\"442\" y=\"20\" width=\"106\" height=\"50\" rx=\"4\" fill=\"#003366\"/><text x=\"495\" y=\"42\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"700\" fill=\"#fcba19\">View Net = 100</text><text x=\"495\" y=\"56\" text-anchor=\"middle\" font-size=\"7.3\" fill=\"#fff\">audit intact</text></svg>"
+  },
+  {
+    "id": "ddia_c3_v7",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "Why do financial core systems evaluate specialized <strong>double-entry ledger databases</strong> (like TigerBeetle) instead of plain mutable balance columns?",
+    "options": [
+      "Balanced debit/credit entries enforce value conservation and clear audit history.",
+      "Double-entry ledgers compress historical transaction rows better than Parquet files.",
+      "Mutable balance columns cannot participate in standard ACID SQL transactions.",
+      "Ledger engines replace currency conversion rules with automatic FX snapshots."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Updating <code>balance = balance - 50</code> in place loses history and makes anomalies hard to trace. Double-entry ledgers enforce conservation of value (debits always equal credits) as a first-class data model invariant.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never store money solely as a mutable balance integer; model balanced immutable entries.</p>"
+  },
+  {
+    "id": "ddia_c3_v8",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "An ORM works smoothly at launch, but six months later the team adds heavy analytics rollups, recursive hierarchies, and Postgres <code>JSONB</code> queries. Why does the ORM start fighting them?",
+    "options": [
+      "ORMs cannot open more than one read-only connection pool to a SQL replica.",
+      "ORMs target simple OLTP CRUD and leak on analytics, recursion, and DB features.",
+      "Hibernate silently strips composite indexes whenever complex CTEs are executed.",
+      "SQL query optimizers ignore statistics hints emitted by ORM-generated queries."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>ORMs shine for routine OLTP saves and fetches, yet struggle with reporting aggregations, window functions, CTEs, and engine-specific features. Most mature teams use ORMs for writes/CRUD and drop down to explicit SQL for complex reads.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use an ORM where it saves boilerplate; write honest, explicit SQL whenever the query matters.</p>"
+  },
+  {
+    "id": "ddia_c3_v9",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "A platform needs (1) strict double-entry payments, (2) a variable-depth org tree with cycle detection, and (3) nightly ML matrices with 40,000 sparse columns. What is the cleanest instinct?",
+    "options": [
+      "Keep all three inside MongoDB using nested arrays to avoid cross-system joins.",
+      "Model all three in an RDF triple store so one SPARQL endpoint serves every team.",
+      "Match each model: SQL/ledger, recursive SQL or graph, and DataFrames/sparse arrays.",
+      "Store everything as One Big Table in a columnar warehouse serving live OLTP too."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>One model can technically emulate another, but awkward emulations (like 40,000 sparse SQL columns or nested JSON for deep hierarchies) fight the engine. Start simple in Postgres where it fits, and split out specialist models when the mismatch becomes painful.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Polyglot persistence is justified by genuine data-model mismatches, never by hype.</p>"
+  },
+  {
+    "id": "ddia_c3_v10",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Very Hard",
+    "question": "In Postgres, a recursive CTE walks an org tree that accidentally contains a cycle (<code>A &rarr; B &rarr; A</code>). What happens if you use <code>UNION ALL</code> without a cycle guard?",
+    "options": [
+      "Postgres detects the repeated row automatically and stops after depth 2.",
+      "The query planner rewrites <code>UNION ALL</code> into <code>UNION</code> silently.",
+      "Postgres returns only the base anchor rows and logs a non-fatal warning.",
+      "It loops indefinitely until hitting a timeout, memory cap, or explicit cycle guard."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>UNION</code> deduplicates visited rows so cycles terminate, while <code>UNION ALL</code> keeps revisiting them forever unless you add an explicit <code>CYCLE</code> clause or track a visited-path array. Graph query engines track traversal semantics natively.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Whenever writing recursive SQL against real-world data, assume cycles exist and guard against them explicitly.</p>"
   }
 ];

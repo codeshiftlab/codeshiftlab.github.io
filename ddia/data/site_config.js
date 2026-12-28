@@ -10,10 +10,10 @@ window.QUIZ_CONFIG = {
   guideTab: {
     desktopLabel: "Study Guide",
     mobileLabel: "Guide",
-    subLabel: "Ch. 1–2 of 14 · Live",
+    subLabel: "Ch. 1–3 of 14 · Live",
     heading: "DDIA 2nd Edition Study Guide",
-    intro: "Chapters 1–2 live. Notes, trade-off tables, visual diagrams, and self-checks.",
-    searchPlaceholder: "Search OLTP, fan-out, p99, metastable, SLO, S3, GDPR..."
+    intro: "Chapters 1–3 live. Notes, trade-off tables, visual diagrams, and self-checks.",
+    searchPlaceholder: "Search OLTP, fan-out, p99, JSONB, Cypher, SPARQL, CQRS, DataFrame..."
   },
 
   stages: [
@@ -25,28 +25,30 @@ window.QUIZ_CONFIG = {
 
   topics: [
     "Ch. 1: Architecture Trade-Offs",
-    "Ch. 2: Nonfunctional Requirements"
+    "Ch. 2: Nonfunctional Requirements",
+    "Ch. 3: Data Models & Query Languages"
   ],
 
   chapterNames: {
     1: "Trade-Offs in Data Systems Architecture",
-    2: "Defining Nonfunctional Requirements"
+    2: "Defining Nonfunctional Requirements",
+    3: "Data Models and Query Languages"
   },
 
   mockExam: {
     enabled: true,
-    desktopBtnLabel: "Sprint Mock (25 Q)",
-    mobileBtnLabel: "Mock 25Q",
+    desktopBtnLabel: "Sprint Mock (30 Q)",
+    mobileBtnLabel: "Mock 30Q",
     badge: "ARCHITECTURE REVIEW",
     title: "DDIA 2nd Ed Timed Review",
-    description: "Mixed timed review drawn across all published chapters (Ch. 1–2) and difficulty stages.",
-    totalQuestions: 25,
-    durationMinutes: 30,
+    description: "Mixed timed review drawn across all published chapters (Ch. 1–3) and difficulty stages.",
+    totalQuestions: 30,
+    durationMinutes: 35,
     passingPercent: 80,
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–2",
+  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–3",
   tipLabel: "Architect's Takeaway",
   explanationTitle: "Deep Reasoning & Trade-Off Analysis",
   defaultStage: 1

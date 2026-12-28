@@ -120,6 +120,7 @@
         <div class="ex-card">
           <div class="ex-num">Exercise ${exId}</div>
           <div class="ex-q">${q.question}</div>
+          ${q.svg ? `<div class="svg-wrap" style="margin:12px 0;">${q.svg}</div>` : ""}
           <div class="ex-opts">${opts}</div>
           <button type="button" class="ex-sol-btn" data-sol="${exId}">Show solution &rarr;</button>
           <div class="ex-sol" id="sol-${exId}">

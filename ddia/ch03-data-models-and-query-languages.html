@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 03: Data Models and Query Languages &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 03</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=3">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 3;
+    window.CHAPTER_META = {
+      titleHtml: 'Data Models and <span class="accent">Query Languages</span>',
+      intro: "Relational vs. document models, ORM N+1 pitfalls, ID hydration, Star/Snowflake/OBT schemas, property graphs, RDF/SPARQL, Datalog, GraphQL, Event Sourcing &amp; CQRS, and DataFrames.",
+      prevHref: "ch02-defining-nonfunctional-requirements.html",
+      prevLabel: "Chapter 02: Nonfunctional Requirements",
+      appendixTitle: "Chapter 3 Quick Reference: Data Model &amp; Query Picker",
+      appendixLead: "A quick decision matrix for matching workload shapes to the right model, plus side-by-side multi-hop hierarchy queries.",
+      appendixHtml: `
+        <h4>1. Model Picker by Workload Shape</h4>
+        <table class="guide-table">
+          <tr><th>Workload Shape</th><th>Start With</th><th>Avoid This Trap</th></tr>
+          <tr><td><strong>Interconnected OLTP entities</strong></td><td>Relational SQL (normalized tables + FKs)</td><td>Copying display text into thousands of rows</td></tr>
+          <tr><td><strong>One-to-few self-contained tree</strong></td><td>Document / Postgres <code>JSONB</code></td><td>Embedding unbounded lists (comments, logs)</td></tr>
+          <tr><td><strong>Fixed-shape BI &amp; warehouse</strong></td><td>Star schema (or OBT on columnar engines)</td><td>Skipping a shared <code>dim_date</code> holiday table</td></tr>
+          <tr><td><strong>Variable-depth multi-hop paths</strong></td><td>Property graph (Cypher / GQL) or SQL CTE</td><td><code>UNION ALL</code> without a cycle guard</td></tr>
+          <tr><td><strong>External multi-org knowledge merge</strong></td><td>RDF triple store + SPARQL</td><td>Bare un-namespaced predicate names</td></tr>
+          <tr><td><strong>Untrusted client UI API shape</strong></td><td>GraphQL (with depth/cost caps) over any DB</td><td>Exposing raw Cypher or SQL to browsers</td></tr>
+          <tr><td><strong>Audit-critical complex domain</strong></td><td>Event sourcing + CQRS projections</td><td>Live FX calls or emails firing during replay</td></tr>
+          <tr><td><strong>ML features / scientific rasters</strong></td><td>DataFrames, sparse arrays, or TileDB</td><td>40,000 sparse columns in a SQL OLTP table</td></tr>
+        </table>
+
+        <h4>2. Same Recursive Hierarchy Query, Four Ways</h4>
+        <pre><code>-- Cypher / GQL style
+MATCH (c:Clinician)-[:WORKS_AT]-&gt;()-[:WITHIN*0..]-&gt;(:Location {name: 'Canada'})
+RETURN c.name;
+
+-- SPARQL property path
+SELECT ?name WHERE {
+  ?c :worksAt / :within* / :name "Canada" ;
+     :name ?name .
+}
+
+-- Datalog rules
+within_any(X, Y) :- within(X, Y).
+within_any(X, Z) :- within(X, Y), within_any(Y, Z).
+in_canada(Name)  :- works_at(C, F), within_any(F, canada), name(C, Name).</code></pre>
+        <p>See <strong>Section 3.5</strong> above for the equivalent PostgreSQL <code>WITH RECURSIVE</code> CTE (notice how much more verbose it is than Cypher, SPARQL, or Datalog).</p>
+
+        <div class="guide-tip"><strong>Planned Hands-On Lab:</strong> Compare normalized <code>care_assignments</code> join tables, Postgres <code>jsonb</code> payloads, and a recursive <code>WITH RECURSIVE</code> unit hierarchy on the same dataset to inspect <code>EXPLAIN ANALYZE</code> plans side by side.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=10"></script>
+  <script src="data/stage1.js?v=8"></script>
+  <script src="data/stage2.js?v=8"></script>
+  <script src="data/stage3.js?v=8"></script>
+  <script src="data/stage4.js?v=8"></script>
+  <script src="chapter.js?v=2"></script>
+</body>
+</html>

@@ -323,5 +323,146 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>A large gap between <strong>client-side</strong> time (<code>120 ms</code>) and <strong>in-JVM service time</strong> (<code>12 ms</code>) is the classic signature of <strong>queueing delay</strong> outside the active work path: OS/Tomcat accept queues, network congestion, or DB connection pool starvation (visible as <code>jdk.ThreadPark</code>).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Compare client latency against server/JFR time to expose invisible queueing delays.</p>"
+  },
+  {
+    "id": "ddia_c3_h1",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "An RDF knowledge graph merges clinical trial records from three hospitals. Hospital A uses <code>ex:status</code> for enrollment status; Hospital B uses <code>med:status</code> for drug approval status. Why do RDF triple stores prevent collision?",
+    "options": [
+      "RDF triple stores rewrite duplicate predicates with auto-increment suffixes on load.",
+      "Predicates are full URI namespaces, keeping independent vocabularies unambiguous.",
+      "Each hospital must store its records in a separate isolated relational database.",
+      "SPARQL matches triples solely by object datatype, ignoring predicate names."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Using globally scoped URIs as predicates (and IRIs for entities) allows independent teams and datasets (like Wikidata, Schema.org, and biomedical ontologies) to merge cleanly without name clashes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> RDF shines when integrating heterogeneous schemas published by independent organizations.</p>"
+  },
+  {
+    "id": "ddia_c3_h2",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "A backend team proposes exposing a Cypher endpoint directly to web browsers so the frontend never needs new REST endpoints. What is the biggest architectural risk?",
+    "options": [
+      "Cypher requires declaring fixed join tables before traversing variable paths.",
+      "Graph databases cannot serialize nested JSON arrays over standard HTTP APIs.",
+      "Untrusted clients can craft expensive recursive traversals causing DoS load.",
+      "Cypher lacks a WHERE-style filter mechanism for basic property equality checks."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Full graph query languages (Cypher, GQL, SPARQL) are built for expressive internal queries, including recursive traversals and unbounded scans. Exposing them directly to external clients invites accidental or malicious resource exhaustion.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Put a constrained API contract (REST, gRPC, or GraphQL with depth/cost limits) in front of every database.</p>"
+  },
+  {
+    "id": "ddia_c3_h3",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "A team evaluates moving a 12-table Postgres OLTP billing system to a dedicated property graph database. Nearly all queries are fixed 1- or 2-hop lookups by <code>invoice_id</code>. What makes the most sense?",
+    "options": [
+      "Migrate to Neo4j since every foreign key relationship is technically a graph edge.",
+      "Switch to an RDF triple store to unify invoice line items and customer addresses.",
+      "Flatten all 12 tables into One Big Table inside the OLTP billing database.",
+      "Stay on Postgres; indexed JOINs excel at fixed shallow hops with less ops overhead."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Every relational schema has foreign-key edges, but that does not justify running a separate graph engine. Dedicated graph DBs earn their operational cost when variable-depth multi-hop traversals and path queries dominate.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fixed 1-2 hop queries belong in SQL; reach for graph DBs when hop count is variable or deep.</p>"
+  },
+  {
+    "id": "ddia_c3_h4",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "Look at the Cypher snippet below. Which exact matches does <code>[:WITHIN*0..]</code> include?",
+    "options": [
+      "The Canada node itself (0 hops) plus nodes 1, 2, or more WITHIN hops away.",
+      "Only child locations connected directly to Canada by exactly 1 WITHIN edge.",
+      "Only leaf locations that have zero outgoing WITHIN edges in the entire graph.",
+      "Any node reachable from Canada through any edge label regardless of direction."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>*0..</code> means zero or more repetitions of the <code>WITHIN</code> edge. Including 0 hops prevents missing records that are attached directly to the target node rather than a child city/province.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always check whether a recursive path query needs <code>*0..</code> (self-inclusive) or <code>*1..</code> (strict ancestor).</p>",
+    "svg": "<svg viewBox=\"0 0 560 88\" width=\"560\" height=\"88\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"12\" width=\"540\" height=\"28\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"22\" y=\"30\" font-size=\"9\" font-weight=\"700\" fill=\"#003366\">MATCH (c)-[:WORKS_AT]-&gt;()-[:WITHIN*0..]-&gt;(:Location {name:'Canada'})</text><rect x=\"10\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"95\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">0 hops: Clinic in Canada</text><rect x=\"195\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"280\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">1 hop: BC &rarr; Canada</text><rect x=\"380\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"465\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">2+ hops: Victoria &rarr; BC &rarr; CA</text></svg>"
+  },
+  {
+    "id": "ddia_c3_h5",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "How does a <strong>Datalog</strong> query differ conceptually from SQL or Cypher when solving recursive reachability problems?",
+    "options": [
+      "Datalog forbids self-referential definitions to prevent accidental infinite loops.",
+      "Datalog builds small recursive rules (<code>head :- body</code>) deriving virtual tables.",
+      "Datalog requires imperative cursor loops to walk graph edges one hop at a time.",
+      "Datalog stores data strictly as nested JSON trees instead of relational facts."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Instead of writing one giant nested query, Datalog builds reusable logical rules (for example <code>within_rec(LocID, Name)</code>) that derive facts recursively. Engines like Datomic, CozoDB, and LogicBlox adopt this model.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Datalog trades SQL familiarity for extraordinarily clean, composable recursive rules.</p>"
+  },
+  {
+    "id": "ddia_c3_h6",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "An e-commerce app uses event sourcing and must add a <em>second</em> read model for Elasticsearch full-text search six months after launch. What makes this feasible without modifying the write path?",
+    "options": [
+      "Taking a live point-in-time snapshot of the primary SQL cache and renaming columns.",
+      "Enabling dual writes from checkout handlers directly into Elasticsearch synchronously.",
+      "Replaying the immutable event log from offset 0 into a new CQRS projection.",
+      "Asking the database optimizer to automatically mirror B-tree indexes to Lucene."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Because the append-only event log captures every past domain fact in order, you can attach a brand-new consumer projection to build a specialized search, cache, or analytics view from scratch.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Replaying an event log lets new read views catch up retroactively, decoupling write capture from future query needs.</p>"
+  },
+  {
+    "id": "ddia_c3_h7",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "A warehouse stores petabytes of historical clicks in a Star schema, while an order service uses an event-sourced Kafka topic. What best distinguishes a <strong>fact table</strong> from an <strong>event-sourced log</strong>?",
+    "options": [
+      "Fact tables enforce strict total ordering while event logs allow out-of-order updates.",
+      "Fact tables mix heterogeneous command schemas while event logs use fixed columns.",
+      "Event logs support in-place row deletes while fact tables forbid compensating entries.",
+      "Event logs mix event types where strict order matters; fact tables are uniform rows."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Both record past events, but an event-sourced log mixes different event types (<code>Created</code>, <code>Paid</code>, <code>Refunded</code>) whose exact sequence determines current state, whereas fact tables generally hold uniform rows aggregated over time buckets.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> In event sourcing, order is correctness; swapping <code>Paid</code> and <code>Refunded</code> changes the balance.</p>"
+  },
+  {
+    "id": "ddia_c3_h8",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "When preparing movie data for linear-algebra ML training, <code>genre</code> takes values <code>{comedy, drama, horror, sci-fi}</code>. Why use <strong>one-hot encoding</strong> instead of mapping them to <code>{1, 2, 3, 4}</code>?",
+    "options": [
+      "Sparse matrices require every input column to be strictly floating-point values.",
+      "Integer IDs take more memory in NumPy arrays than four separate binary columns.",
+      "Integers imply fake ordering; 0/1 columns avoid that and allow multiple genres.",
+      "One-hot encoding automatically normalizes continuous timestamp ranges to [0, 1]."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Assigning arbitrary integers tricks linear algebra models into treating categories as ordered quantities. One-hot encoding gives each genre its own 0/1 column, eliminating fake ordering and naturally allowing a movie to belong to multiple genres.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never encode unordered categories as 1, 2, 3, 4 for linear models; use one-hot columns.</p>"
+  },
+  {
+    "id": "ddia_c3_h9",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "A genomics lab searches millions of long DNA strings for near-matches, while a satellite team stores 3D elevation rasters. Which pair of specialized engines fits best?",
+    "options": [
+      "Document DB for DNA alignment and a relational Star schema for 3D rasters.",
+      "Sequence-similarity DB (e.g., GenBank) for DNA and array DB (TileDB) for rasters.",
+      "Triple store (SPARQL) for DNA strings and a double-entry ledger for elevation grids.",
+      "Property graph (Cypher) for DNA sequences and a key-value cache for rasters."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>General-purpose OLTP databases do not natively optimize biological sequence alignment or dense/sparse N-dimensional scientific grids. Specialized engines like GenBank and TileDB match the physical layout to the math.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Know when a workload leaves general-purpose DB territory (genomes, rasters, ledgers, vector search).</p>"
+  },
+  {
+    "id": "ddia_c3_h10",
+    "topic": "Ch. 3: Data Models & Query Languages",
+    "grade": "Ch. 3 • Hard",
+    "question": "When aggregating 10M orders by month inside MongoDB's aggregation pipeline, which stages mirror SQL's <code>WHERE</code> and <code>GROUP BY</code>?",
+    "options": [
+      "<code>$match</code> mirrors <code>WHERE</code> and <code>$group</code> mirrors <code>GROUP BY</code>.",
+      "<code>$filter</code> mirrors <code>WHERE</code> and <code>$reduce</code> mirrors <code>GROUP BY</code>.",
+      "<code>$lookup</code> mirrors <code>WHERE</code> and <code>$unwind</code> mirrors <code>GROUP BY</code>.",
+      "<code>$project</code> mirrors <code>WHERE</code> and <code>$bucket</code> mirrors <code>GROUP BY</code>."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>MongoDB's aggregation pipeline transforms documents stage by stage: <code>$match</code> filters rows early (like <code>WHERE</code>), and <code>$group</code> aggregates buckets (like <code>GROUP BY</code>). Both engines converge toward the same declarative relational concepts.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Put <code>$match</code> before <code>$group</code> in pipelines so indexes shrink the working set early.</p>"
   }
 ];
