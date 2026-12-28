@@ -2008,5 +2008,68 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
       { q: "Why should a foreign-currency purchase event include the exchange rate inside the event payload?", a: "Because replaying that event months later against today's live FX API would produce a different total and break deterministic view rebuilds." },
       { q: "How does GDPR deletion differ between a per-user event log and a shared multi-user log?", a: "A per-user log can simply be deleted whole; a shared log requires storing PII externally or crypto-shredding with per-user keys (which makes rebuilding derived state harder)." }
     ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.8 Hands-On Lab: Normalized vs. JSONB vs. Recursive SQL (Postgres 18)",
+    body: `
+    <div class="plain-anchor"><strong>In plain English:</strong> Running all three data models side by side on our local Apple Silicon Mac mini (PostgreSQL 18.4, 50,000 assignments) showed JSONB crushing whole-document reads by 68x fewer buffers, while unindexed JSONB reverse lookups crawled 35x slower until a 99x-bigger GIN index closed the gap.</div>
+
+    <h4>Real Buffer &amp; Timing Scoreboard (Local Mac Mini, Postgres 18.4)</h4>
+    <div class="svg-wrap">
+      <svg viewBox="0 0 640 166" width="640" height="166" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Measured PostgreSQL 18.4 buffer hits and timings comparing normalized join table versus JSONB with and without GIN index">
+        <!-- Left panel: Forward Read -->
+        <rect x="12" y="12" width="302" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+        <text x="163" y="30" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">Forward Read (clinician 42 &rarr; 50 patients)</text>
+        <text x="26" y="54" font-size="8" font-weight="700" fill="#334155">Normalized JOIN</text>
+        <rect x="116" y="42" width="166" height="18" rx="3" fill="#fef6df" stroke="#b45309"/>
+        <text x="199" y="54" text-anchor="middle" font-size="7.6" font-weight="700" fill="#8f5600">205 buffers · 0.076 ms</text>
+        <text x="26" y="84" font-size="8" font-weight="700" fill="#1c5b2a">JSONB 1-row read</text>
+        <rect x="116" y="72" width="22" height="18" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+        <text x="145" y="84" font-size="7.8" font-weight="700" fill="#1c5b2a">3 buffers · 0.009 ms (8.4x faster)</text>
+        <text x="163" y="108" text-anchor="middle" font-size="7.3" fill="#475569">Locality wins: 68x fewer buffer hits</text>
+
+        <!-- Right panel: Reverse Read -->
+        <rect x="326" y="12" width="302" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+        <text x="477" y="30" text-anchor="middle" font-size="9.2" font-weight="700" fill="#003366">Reverse Read (patient 500 &rarr; clinicians)</text>
+        <text x="340" y="52" font-size="7.8" font-weight="700" fill="#a61b1b">JSONB (no GIN)</text>
+        <rect x="424" y="40" width="190" height="16" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+        <text x="519" y="51" text-anchor="middle" font-size="7.4" font-weight="700" fill="#991b1b">125 buffers · 2.420 ms (Seq Scan)</text>
+        <text x="340" y="74" font-size="7.8" font-weight="700" fill="#003366">Normalized FK</text>
+        <rect x="424" y="62" width="36" height="16" rx="3" fill="#eef3f8" stroke="#003366"/>
+        <text x="466" y="73" font-size="7.4" font-weight="700" fill="#003366">11 buffers · 0.070 ms</text>
+        <text x="340" y="96" font-size="7.8" font-weight="700" fill="#1c5b2a">JSONB + GIN</text>
+        <rect x="424" y="84" width="22" height="16" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+        <text x="452" y="95" font-size="7.4" font-weight="700" fill="#1c5b2a">5 buffers · 0.035 ms (69x vs no GIN)</text>
+
+        <!-- Bottom bar: GIN cost & Migration -->
+        <rect x="12" y="126" width="616" height="30" rx="5" fill="#fef6df" stroke="#b45309" stroke-width="1.1"/>
+        <text x="320" y="145" text-anchor="middle" font-size="8.1" font-weight="700" fill="#8f5600">Trade-offs: GIN index grew 40 kB &rarr; 3,968 kB (99x!) · 200K-row UPDATE: 217.1 ms (25 MB) vs ADD COLUMN NULL: 0.239 ms (908x faster)</text>
+      </svg>
+    </div>
+
+    <h4>Summary of All 4 Lab Experiments</h4>
+    <table class="guide-table">
+      <tr><th>Experiment</th><th>Normalized / Safe</th><th>JSONB / Risky</th><th>Takeaway</th></tr>
+      <tr><td><strong>1A. Forward read</strong> (1 clinician &rarr; 50 patients)</td><td><code>0.076 ms</code> · <code>205</code> buffers</td><td><code>0.009 ms</code> · <code>3</code> buffers</td><td>Contiguous JSONB wins whole-doc reads</td></tr>
+      <tr><td><strong>1B. Reverse read</strong> (patient 500 &rarr; clinicians)</td><td><code>0.070 ms</code> · <code>11</code> buffers</td><td>No GIN: <code>2.420 ms</code> (<code>125</code> buf)<br/>With GIN: <code>0.035 ms</code> (<code>5</code> buf)</td><td>GIN fixes reverse scans, but index jumped <code>40 kB &rarr; 3,968 kB</code></td></tr>
+      <tr><td><strong>2. Rename 1 patient</strong> (write cost)</td><td><code>0.155 ms</code> (1 row always)</td><td><code>0.217 ms</code> (1 doc repacked)</td><td>Denormalized updates unpack/rewrite full JSONB arrays</td></tr>
+      <tr><td><strong>3. Recursive hierarchy + cycle</strong></td><td>Downward BC: <code>0.046 ms</code></td><td>Deliberate cycle halted by <code>CYCLE</code> clause in <code>0.249 ms</code></td><td>Always guard <code>UNION ALL</code> CTEs with <code>CYCLE</code></td></tr>
+      <tr><td><strong>4. 200K-row migration</strong></td><td><code>ADD COLUMN DEFAULT NULL</code>: <code>0.239 ms</code></td><td>Full <code>UPDATE</code>: <code>217.1 ms</code> · <code>25 MB</code> heap</td><td>Metadata-only column was <strong>908x faster</strong></td></tr>
+    </table>
+
+    <h4>Two Subtle Postgres Details We Caught Live</h4>
+    <ul>
+      <li><strong>Smart optimizer choice:</strong> On the normalized reverse lookup, Postgres chose an 8-page <code>Seq Scan</code> on the tiny 1,000-row <code>ch03_clinicians</code> table instead of an index scan, while the <code>ch03_assignments</code> index lookup itself took only <code>0.003 ms</code> (<code>3</code> buffers).</li>
+      <li><strong>Async stats lag:</strong> Immediately after the 200K-row <code>UPDATE</code>, <code>pg_stat_user_tables.n_dead_tup</code> still reported <code>0</code> even though the table physically grew to <code>25 MB</code> due to MVCC tuple duplication. Always inspect physical size with <code>pg_relation_size</code> alongside stats counters.</li>
+    </ul>
+  `,
+    tip: "No single model won every row of the scoreboard: JSONB dominated whole-doc reads, normalized tables dominated clean O(1) renames and compact indexing, and Postgres handled both plus CYCLE-guarded hierarchies inside one database.",
+    selfCheck: [
+      { q: "Why did JSONB forward reads touch only 3 buffers versus 205 buffers for the normalized JOIN?", a: "All 50 embedded patient summaries lived inside one clinician document row (1 index lookup), whereas the normalized JOIN performed 50 separate PK lookups into ch03_patients." },
+      { q: "What hidden cost did adding GIN (jsonb_path_ops) introduce even though it sped reverse reads up 69x?", a: "The index size on ch03_clinicians_doc jumped 99x (from 40 kB to 3,968 kB), increasing storage, build time (82 ms on just 1,000 docs), and write maintenance overhead." },
+      { q: "Why should you not trust n_dead_tup = 0 right after a large UPDATE?", a: "Postgres stats counters update asynchronously; checking pg_relation_size revealed the table had already swelled to 25 MB from MVCC row rewrites." }
+    ]
   }
 ];

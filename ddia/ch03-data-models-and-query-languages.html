@@ -86,11 +86,11 @@ within_any(X, Z) :- within(X, Y), within_any(Y, Z).
 in_canada(Name)  :- works_at(C, F), within_any(F, canada), name(C, Name).</code></pre>
         <p>See <strong>Section 3.5</strong> above for the equivalent PostgreSQL <code>WITH RECURSIVE</code> CTE (notice how much more verbose it is than Cypher, SPARQL, or Datalog).</p>
 
-        <div class="guide-tip"><strong>Planned Hands-On Lab:</strong> Compare normalized <code>care_assignments</code> join tables, Postgres <code>jsonb</code> payloads, and a recursive <code>WITH RECURSIVE</code> unit hierarchy on the same dataset to inspect <code>EXPLAIN ANALYZE</code> plans side by side.</div>
+        <div class="guide-tip"><strong>Executed Lab (<code>ddia2/notes/ch03-lab.sql</code>):</strong> Run against local PostgreSQL 18.4 (Apple Silicon) with isolated <code>ch03_*</code> tables (<code>1,000</code> clinicians, <code>20,000</code> patients, <code>50,000</code> assignments, <code>200,000</code> migration rows). Full raw <code>EXPLAIN (ANALYZE, BUFFERS)</code> plans are logged in <code>ddia2/notes/ch03.md</code>, and key numbers are summarized in Section <strong>3.8</strong> above.</div>
       `
     };
   </script>
-  <script src="data/study_guide.js?v=10"></script>
+  <script src="data/study_guide.js?v=11"></script>
   <script src="data/stage1.js?v=8"></script>
   <script src="data/stage2.js?v=8"></script>
   <script src="data/stage3.js?v=8"></script>
