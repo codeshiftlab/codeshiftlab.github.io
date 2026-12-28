@@ -200,7 +200,7 @@
     // Populate topic dropdown
     const allTopics = TOPICS.length ? TOPICS : detectTopicsFromQuestions();
     els.topicFilter.innerHTML =
-      `<option value="ALL">All Topics</option>` +
+      `<option value="ALL">All Chapters</option>` +
       allTopics.map((t) => `<option value="${t}">${t}</option>`).join("");
 
     // Mock exam toggle & metadata
@@ -442,7 +442,7 @@
 
     if (!state.filteredIndices.length) {
       els.qNumber.textContent = "No matching questions";
-      els.qTopic.textContent = state.topic === "ALL" ? "All Topics" : state.topic;
+      els.qTopic.textContent = state.topic === "ALL" ? "All Chapters" : state.topic;
       els.qGrade.textContent = `Stage ${state.stage}`;
       els.qStatusBadge.textContent = "";
       els.questionBody.innerHTML = state.missedOnly

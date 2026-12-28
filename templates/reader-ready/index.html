@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>BOOK TITLE &middot; Chapters</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=1" />
+  <style>
+    .hub-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px 26px; margin-bottom: 18px; }
+    .hub-card.planned { opacity: 0.78; }
+    .hub-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .hub-num { font-family: var(--mono); font-size: 0.74rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--blue); }
+    .hub-status { font-family: var(--mono); font-size: 0.68rem; font-weight: 600; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); }
+    .hub-status.next { background: var(--amber-soft); color: var(--amber); }
+    .hub-card h2 { margin: 0 0 8px; font-size: 1.55rem; color: var(--ink-strong); }
+    .hub-card h2 a { color: inherit; text-decoration: none; }
+    .hub-card p { margin: 0 0 14px; color: var(--muted); }
+    .hub-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .hub-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hub-pill { font-family: var(--mono); font-size: 0.66rem; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--bg); }
+    .hub-actions { display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs"><a href="../">CodeShift Lab</a><span>&middot;</span><span>Book Name</span></div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html">Sprint Quiz Mode &rarr;</a>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow">Reader-Ready Edition</div>
+      <h1>Study Chapters &amp; <span class="accent">Labs</span></h1>
+      <p class="ch-intro">Warm graph-paper editorial notes, animated SVG diagrams, worked exercises, and timed mock exams.</p>
+    </div>
+
+    <div class="hub-card">
+      <div class="hub-top"><span class="hub-num">Chapter 01</span><span class="hub-status">Live</span></div>
+      <h2><a href="ch01-sample-chapter.html">Sample Chapter Title</a></h2>
+      <p>Replace this summary with what makes Chapter 1 click.</p>
+      <div class="hub-foot">
+        <div class="hub-pills"><span class="hub-pill">Topic A</span><span class="hub-pill">Topic B</span></div>
+        <div class="hub-actions">
+          <a class="nav-btn" href="ch01-sample-chapter.html">Read Chapter &rarr;</a>
+          <a class="nav-btn primary" href="ch01-sample-chapter.html#exercises">Exercises &rarr;</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="hub-card planned">
+      <div class="hub-top"><span class="hub-num">Chapter 02</span><span class="hub-status next">Next Up</span></div>
+      <h2>Next Chapter Title</h2>
+      <p>Add ch02-*.html when ready.</p>
+    </div>
+  </main>
+  <script>
+    const k = "devquiz_dark_mode_v1";
+    if (localStorage.getItem(k) === "1") document.body.classList.add("dark");
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const d = document.body.classList.toggle("dark");
+      localStorage.setItem(k, d ? "1" : "0");
+    });
+  </script>
+</body>
+</html>
