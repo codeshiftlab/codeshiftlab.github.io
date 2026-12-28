@@ -4,7 +4,7 @@
   const guideCards = (window.QUIZ_STUDY_GUIDE || []).filter(c => c.chapter === ch);
   const topicPrefix = `Ch. ${ch}:`;
 
-  // Dark mode sync with index.html & chapters.html
+  // Dark mode sync with index.html & index.html
   const THEME_KEY = "devquiz_dark_mode_v1";
   const themeBtn = document.getElementById("themeBtn");
   if (localStorage.getItem(THEME_KEY) === "1") document.body.classList.add("dark");
@@ -180,8 +180,14 @@
   // Bottom nav
   const navEl = document.getElementById("chNav");
   navEl.innerHTML = `
-    ${meta.prevHref ? `<a href="${meta.prevHref}">&larr; ${meta.prevLabel}</a>` : `<a href="chapters.html">&larr; All Chapters</a>`}
-    <a href="index.html?quiz=${ch}">Sprint Quiz Mode &rarr;</a>
-    ${meta.nextHref ? `<a href="${meta.nextHref}">${meta.nextLabel} &rarr;</a>` : `<a href="chapters.html">All 14 Chapters &rarr;</a>`}
+    ${meta.prevHref ? `<a href="${meta.prevHref}">&larr; ${meta.prevLabel}</a>` : `<a href="index.html">&larr; All Chapters</a>`}
+    <a href="quiz.html?quiz=${ch}">Sprint Quiz Mode &rarr;</a>
+    ${meta.nextHref ? `<a href="${meta.nextHref}">${meta.nextLabel} &rarr;</a>` : `<a href="index.html">All 14 Chapters &rarr;</a>`}
   `;
+
+  // Subtle attribution disclaimer footer
+  const disc = document.createElement("p");
+  disc.style.cssText = "margin:28px 0 0;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.5;color:var(--muted);opacity:0.85;text-align:center;";
+  disc.innerHTML = "Unofficial personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a consumer Mac mini). Designing Data-Intensive Applications (2nd Edition) is &copy; Martin Kleppmann, Chris Riccomini, and O&rsquo;Reilly Media; not affiliated with or endorsed by the authors or publisher.";
+  navEl.insertAdjacentElement("afterend", disc);
 })();

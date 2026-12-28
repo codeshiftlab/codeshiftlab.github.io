@@ -53,7 +53,7 @@ console.log("Topics:", topicCounts);
 // JS, CSS & DOM check
 const appCode = fs.readFileSync(path.join(root, "app.js"), "utf8");
 new Function(appCode);
-const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const html = fs.readFileSync(path.join(root, "quiz.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const o = (css.match(/\{/g) || []).length;
 const c = (css.match(/\}/g) || []).length;
