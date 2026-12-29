@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 04: Storage and Retrieval &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=4" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 04</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=4">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 4;
+    window.CHAPTER_META = {
+      titleHtml: 'Storage and <span class="accent">Retrieval</span>',
+      intro: "Append-only logs, SSTables, LSM-trees, Bloom filters, B-trees, SSD garbage collection, covering indexes, columnar warehouses, vectorized SIMD execution, spatial R-trees, inverted indexes, and vector search (HNSW/IVF), plus live Postgres 18.4 lab results.",
+      prevHref: "ch03-data-models-and-query-languages.html",
+      prevLabel: "Chapter 03: Data Models and Query Languages",
+      appendixTitle: "Chapter 4 Quick Reference: Storage Engine &amp; Index Picker",
+      appendixLead: "Match your workload to the right storage engine and index type, plus the exact Postgres 18.4 lab commands run on Apple Silicon.",
+      appendixHtml: `
+        <h4>1. Storage Engine &amp; Index Picker</h4>
+        <table class="guide-table">
+          <tr><th>Workload</th><th>Best Fit</th><th>Watch Out For</th></tr>
+          <tr><td><strong>Balanced OLTP + range scans</strong></td><td>B-tree (Postgres, MySQL InnoDB)</td><td>Random writes + heap bloat (monitor <code>VACUUM</code>)</td></tr>
+          <tr><td><strong>Very write-heavy key-value</strong></td><td>LSM-tree (RocksDB, Cassandra, ScyllaDB)</td><td>Compaction backpressure stalls; slow range scans</td></tr>
+          <tr><td><strong>Hot single-query read path</strong></td><td>Covering index (<code>INCLUDE</code>) + <code>VACUUM</code></td><td>Wide included columns slow writes &amp; bloat index</td></tr>
+          <tr><td><strong>Analytical scans (few of 100+ cols)</strong></td><td>Columnar (Parquet, Snowflake, DuckDB)</td><td>Row-by-row inserts (batch writes instead)</td></tr>
+          <tr><td><strong>2D/3D bounding box (maps)</strong></td><td>R-tree / PostGIS GiST / Bkd-tree</td><td>Concatenated <code>(lat, lon)</code> B-tree fails 2D boxes</td></tr>
+          <tr><td><strong>Keyword / error-code search</strong></td><td>Inverted index (Lucene, Postgres GIN)</td><td>Leading-wildcard <code>LIKE '%term%'</code> defeats B-trees</td></tr>
+          <tr><td><strong>Semantic / RAG similarity search</strong></td><td>Vector index (HNSW / IVF, <code>pgvector</code>)</td><td>Approximate recall (tune <code>probes</code> / graph links)</td></tr>
+        </table>
+
+        <h4>2. Lab Commands Executed (<code>ddia2/notes/ch04-lab.sql</code>)</h4>
+        <pre><code>psql -h localhost -p 5432 -d alertfeed -v ON_ERROR_STOP=1 -f notes/ch04-lab.sql
+
+-- Inspect physical heap &amp; index sizes in Postgres:
+SELECT relname, pg_size_pretty(pg_relation_size(oid)) AS size
+FROM pg_class WHERE relname LIKE 'ch04_%' ORDER BY pg_relation_size(oid) DESC;</code></pre>
+
+        <div class="guide-tip"><strong>Executed Lab Summary:</strong> On local PostgreSQL 18.4, a covering <code>INCLUDE</code> index cut buffers <strong>40.8x</strong> (<code>204 &rarr; 5</code>), 4 extra random B-tree indexes slowed 200K inserts <strong>4.6x</strong>, plain <code>VACUUM</code> kept a 75%-deleted table at <code>38 MB</code> while <code>VACUUM FULL</code> shrank it to <code>9.5 MB</code>, and <code>GIN</code> full-text search beat <code>LIKE</code> by <strong>135x</strong>. Full logs in <code>ddia2/notes/ch04.md</code>.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=16"></script>
+  <script src="data/stage1.js?v=9"></script>
+  <script src="data/stage2.js?v=9"></script>
+  <script src="data/stage3.js?v=9"></script>
+  <script src="data/stage4.js?v=9"></script>
+  <script src="chapter.js?v=2"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -8,7 +9,9 @@
   <title>DDIA 2nd Edition &middot; Chapters</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
   <style>
     :root {
       --bg: #faf8f4;
@@ -45,7 +48,10 @@
       --green-soft: #172b1e;
     }
 
-    * { box-sizing: border-box; touch-action: manipulation; }
+    * {
+      box-sizing: border-box;
+      touch-action: manipulation;
+    }
 
     body {
       margin: 0;
@@ -291,7 +297,7 @@
       gap: 8px;
     }
 
-    
+
     .ch-footer {
       display: flex;
       align-items: center;
@@ -302,11 +308,13 @@
       padding-top: 14px;
       border-top: 1px solid var(--border);
     }
+
     .ch-actions {
       display: flex;
       gap: 10px;
       margin-left: auto;
     }
+
     .ch-link {
       font-family: var(--mono);
       font-size: 0.72rem;
@@ -320,16 +328,35 @@
       background: var(--surface);
       transition: background 0.12s ease, border-color 0.12s ease;
     }
-    .ch-link:hover { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
-    .ch-link.quiz { background: var(--amber-soft); border-color: rgba(154, 85, 20, 0.35); color: var(--amber); }
-    .ch-link.quiz:hover { background: #f5e6cf; }
-    
+
+    .ch-link:hover {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .ch-link.quiz {
+      background: var(--amber-soft);
+      border-color: rgba(154, 85, 20, 0.35);
+      color: var(--amber);
+    }
+
+    .ch-link.quiz:hover {
+      background: #f5e6cf;
+    }
+
     @media (max-width: 560px) {
-      .ch-card { padding: 18px 18px; }
-      .ch-title { font-size: 1.32rem; }
+      .ch-card {
+        padding: 18px 18px;
+      }
+
+      .ch-title {
+        font-size: 1.32rem;
+      }
     }
   </style>
 </head>
+
 <body>
   <header class="topbar">
     <div class="topbar-inner">
@@ -351,7 +378,9 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Clean editorial notes, animated visual diagrams, real Postgres + Java 21 + k6 benchmarks, and 130 practice questions.</p>
+      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 170 practice questions
+        written as a companion while reading the book. Feel free to use it alongside your own copy.
+      </p>
     </div>
 
     <div class="chapter-list" id="chapterList"></div>
@@ -359,8 +388,12 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>3 of 14 chapters live &middot; 130 quiz questions</span>
-    <span style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a consumer Mac mini). Designing Data-Intensive Applications (2nd Edition) is &copy; Martin Kleppmann, Chris Riccomini, and O&rsquo;Reilly Media; not affiliated with or endorsed by the authors or publisher.</span>
+    <span>4 of 14 chapters live &middot; 170 quiz questions</span>
+    <span
+      style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial
+      personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a
+      consumer Mac mini). Designing Data-Intensive Applications (2nd Edition) is &copy; Martin Kleppmann, Chris
+      Riccomini, and O&rsquo;Reilly Media; not affiliated with or endorsed by the authors or publisher.</span>
   </footer>
 
   <script>
@@ -402,16 +435,20 @@
       },
       {
         num: "04",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "Storage and Retrieval",
-        desc: "B-trees vs. LSM-trees, index-only scans, VACUUM, and table bloat after 5M inserts.",
-        pills: ["B-Tree", "LSM-Tree", "VACUUM", "Index-Only Scans"]
+        desc: "SSTables, LSM-trees, Bloom filters, B-trees, SSD garbage collection, covering indexes, columnar warehouses, SIMD execution, R-trees, GIN inverted indexes, and HNSW/IVF vector search.",
+        pills: ["B-Tree vs LSM", "Columnar / Parquet", "GIN / R-Tree", "HNSW Vectors"],
+        labPill: "Postgres Lab",
+        href: "ch04-storage-and-retrieval.html",
+        quizHref: "ch04-storage-and-retrieval.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "05",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Encoding and Evolution",
         desc: "Forward and backward compatibility when evolving AlertItem fields, and when JSON gives way to Protobuf or Avro.",
         pills: ["JSON", "Protobuf", "Avro", "Schema Evolution"]
@@ -530,4 +567,5 @@
     });
   </script>
 </body>
+
 </html>

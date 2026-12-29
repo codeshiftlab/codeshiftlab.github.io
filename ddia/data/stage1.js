@@ -449,5 +449,146 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Recommendation and ML models multiply numeric vectors and matrices (scaling dates to floats, one-hot encoding categories). A sparse user-by-item matrix may have tens of thousands of columns, which fits poorly in a standard SQL table.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use SQL for serving and warehousing; use DataFrames and sparse arrays to bridge into linear algebra.</p>"
+  },
+  {
+    "id": "ddia_c4_e1",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "Why is an append-only log generally the fastest way to persist new writes to disk?",
+    "options": [
+      "It compresses every incoming JSON value automatically before storing bytes.",
+      "It skips all OS buffer cache checks and writes directly to CPU L1 registers.",
+      "It writes sequentially at the end of a file instead of seeking randomly.",
+      "It stores multiple sorted copies of every key to speed up future reads."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Appending to the end of a file performs minimal sequential I/O with no random seeks or in-place page rewrites. That simplicity is why logs sit inside WALs, LSM-trees, and event stores.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Nothing beats sequential append for raw write speed; indexes exist to fix its slow reads.</p>"
+  },
+  {
+    "id": "ddia_c4_e2",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "What fundamental trade-off does adding a secondary database index create?",
+    "options": [
+      "Reads speed up, while indexes add space and slow down writes.",
+      "Writes speed up, but point lookups become slower due to extra hash checks.",
+      "Range scans stop working unless primary keys are converted to random UUIDs.",
+      "Indexes alter logical query results whenever NULL columns are filtered."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>An index is a derived copy of key pointers that speeds reads, yet every <code>INSERT</code>, <code>UPDATE</code>, or <code>DELETE</code> must keep it updated too, costing write throughput and disk space.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Add indexes for real query patterns, never blindly on every column.</p>"
+  },
+  {
+    "id": "ddia_c4_e3",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "Which limitation prevents a simple in-memory hash map of byte offsets from handling <code>WHERE id BETWEEN 10000 AND 19999</code> efficiently?",
+    "options": [
+      "Hash maps cannot point to records larger than one 4 KiB filesystem page.",
+      "Hash maps store values inline, leaving no room for numeric primary keys.",
+      "Hash maps lose durability only when a query touches fewer than 100 rows.",
+      "Hash maps scatter keys, forcing 10,000 point lookups."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Because keys are hashed across unrelated buckets, there is no sorted range order to scan sequentially. Sorted structures like SSTables and B-trees solve range queries cleanly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use hash maps for exact point lookups; use sorted indexes whenever ranges matter.</p>"
+  },
+  {
+    "id": "ddia_c4_e4",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "How does sorting keys inside an SSTable enable a <em>sparse</em> index rather than storing every key in memory?",
+    "options": [
+      "It keeps keys hashed inside compressed blocks so RAM holds only counts.",
+      "One key per block lets queries jump near and scan briefly.",
+      "It discards duplicate keys automatically before building the WAL checksum.",
+      "It splits every key across multiple random segments for faster parallel seeks."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Because entries are ordered, knowing the first key of each few-KiB block narrows any search to one small block that can be read and scanned rapidly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Sorting unlocks sparse indexes, block compression, and fast sequential range reads.</p>"
+  },
+  {
+    "id": "ddia_c4_e5",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "In an LSM-tree storage engine (such as RocksDB or Cassandra), how are deletions persisted inside immutable SSTable segments?",
+    "options": [
+      "Compaction immediately rewrites the oldest segment before returning OK.",
+      "The engine zeroes out the key's bytes in place on the latest SSTable file.",
+      "A tombstone marker is appended and drops old copies on merge.",
+      "Deleted keys are removed solely from RAM while remaining readable on disk."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Because SSTable segments are immutable once flushed, deleting appends a <strong>tombstone</strong> marker. Background compaction strips the old values once the tombstone merges through them.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Immutable engines delete by writing a marker first and reclaiming bytes during compaction.</p>"
+  },
+  {
+    "id": "ddia_c4_e6",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "Look at the Bloom filter below. When querying key <code>'handheld'</code>, hashed bits <code>(6, 2)</code> return <code>(0, 1)</code>. What does that guarantee?",
+    "options": [
+      "The key might exist in this SSTable, so the sparse index must be checked.",
+      "The key exists in this SSTable with a 1% chance of a stale tombstone.",
+      "The Bloom filter is full and must be rebuilt before the next read query.",
+      "The key is definitely absent; disk I/O can be skipped."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Bloom filters never produce false negatives: if even one hashed bit is <code>0</code>, the key was never inserted into that segment and the engine safely skips reading it from disk.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> In Bloom filters, <code>0</code> means definitely absent; all <code>1</code>s means probably present.</p>",
+    "svg": "<svg viewBox=\"0 0 560 76\" width=\"560\" height=\"76\" xmlns=\"http://www.w3.org/2000/svg\"><text x=\"16\" y=\"22\" font-size=\"8.5\" font-weight=\"700\" fill=\"#003366\">SSTable Bloom bits (0..9):</text><rect x=\"16\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#fff\" stroke=\"#cbd5e1\"/><text x=\"31\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" fill=\"#475569\">0</text><rect x=\"50\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#fff\" stroke=\"#cbd5e1\"/><text x=\"65\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" fill=\"#475569\">0</text><rect x=\"84\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\" stroke-width=\"1.4\"/><text x=\"99\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">1</text><rect x=\"118\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#fff\" stroke=\"#cbd5e1\"/><text x=\"133\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" fill=\"#475569\">0</text><rect x=\"152\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\" stroke-width=\"1.4\"/><text x=\"167\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">1</text><rect x=\"186\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#fff\" stroke=\"#cbd5e1\"/><text x=\"201\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" fill=\"#475569\">0</text><rect x=\"220\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#fee2e2\" stroke=\"#dc2626\" stroke-width=\"1.4\"/><text x=\"235\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#991b1b\">0!</text><rect x=\"254\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#fff\" stroke=\"#cbd5e1\"/><text x=\"269\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" fill=\"#475569\">0</text><rect x=\"288\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#fff\" stroke=\"#cbd5e1\"/><text x=\"303\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" fill=\"#475569\">0</text><rect x=\"322\" y=\"30\" width=\"30\" height=\"24\" rx=\"3\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\" stroke-width=\"1.4\"/><text x=\"337\" y=\"46\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">1</text><text x=\"370\" y=\"41\" font-size=\"8\" font-weight=\"700\" fill=\"#991b1b\">handheld &rarr; bits (6, 2)</text><text x=\"370\" y=\"54\" font-size=\"7.6\" fill=\"#334155\">bit 6 is 0 &rArr; skip SSTable</text></svg>"
+  },
+  {
+    "id": "ddia_c4_e7",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "How does a B-tree's fundamental unit of disk storage differ from an LSM-tree's SSTable?",
+    "options": [
+      "B-trees store fixed-size pages updated in place; SSTables are immutable files.",
+      "B-trees append variable segments to disk; SSTables overwrite one global hash.",
+      "B-trees require keeping all keys in RAM; SSTables fit entirely in CPU cache.",
+      "B-trees use column-oriented blocks; SSTables store rows in random heap order."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Classic B-trees use fixed-size pages (8 KiB in Postgres, 16 KiB in InnoDB) overwritten in place, whereas LSM-trees write immutable sorted segment files and merge them later.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> B-trees = mutable fixed-size pages; LSM-trees = immutable merged segments.</p>"
+  },
+  {
+    "id": "ddia_c4_e8",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "Why does an analytical warehouse storing 100+ columns per fact row prefer <em>column-oriented</em> storage over row-oriented storage?",
+    "options": [
+      "It guarantees faster single-row OLTP updates when flipping one status flag.",
+      "Queries touching 3 columns read and parse only those 3 columns, skipping 97.",
+      "It lets databases skip keeping rows aligned across columns during sorting.",
+      "It replaces SQL aggregations with unindexed linear full-row JSON scans."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Analytical queries almost never run <code>SELECT *</code>. Storing values by column lets engines load only the requested attributes and compress repeated values efficiently.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Row stores fit whole-record OLTP; columnar stores fit narrow-column scans across billions of rows.</p>"
+  },
+  {
+    "id": "ddia_c4_e9",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "In PostgreSQL, what is a <em>covering index</em> (<code>INCLUDE</code> columns)?",
+    "options": [
+      "An index that locks the entire table heap during concurrent read queries.",
+      "A spatial R-tree index covering two-dimensional latitude and longitude ranges.",
+      "An index carrying extra non-key columns so queries avoid reading the heap.",
+      "An automatic full-text GIN index created for every TEXT column on insert."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Storing selected output columns inside the index leaf lets Postgres answer matching queries via an <code>Index Only Scan</code> (once pages are marked all-visible by <code>VACUUM</code>), skipping heap fetches.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Cover your hottest read queries with <code>INCLUDE</code>, while watching index bloat and write cost.</p>"
+  },
+  {
+    "id": "ddia_c4_e10",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Easy",
+    "question": "Which data structure powers classic full-text search engines like Lucene and PostgreSQL GIN text search?",
+    "options": [
+      "A B-tree sorted solely by the total character length of each document.",
+      "A flat Euclidean distance array storing raw paragraph text inline.",
+      "A clustered primary key index grouping documents by insertion timestamp.",
+      "An inverted index mapping each term directly to a list of matching doc IDs."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Inverted indexes map tokens (or stemmed terms) to postings lists (or sparse bitmaps) of document IDs, making multi-word queries a fast list/bitmap intersection.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Think of full-text search as a giant term-to-document-IDs dictionary optimized for bitwise AND/OR.</p>"
   }
 ];

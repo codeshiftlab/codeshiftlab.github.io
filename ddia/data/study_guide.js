@@ -2392,5 +2392,682 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
       { q: "What hidden cost did adding GIN (jsonb_path_ops) introduce even though it sped reverse reads up 69x?", a: "The index size on ch03_clinicians_doc jumped 99x (from 40 kB to 3,968 kB), increasing storage, build time (82 ms on just 1,000 docs), and write maintenance overhead." },
       { q: "Why should you not trust n_dead_tup = 0 right after a large UPDATE?", a: "Postgres stats counters update asynchronously; checking pg_relation_size revealed the table had already swelled to 25 MB from MVCC row rewrites." }
     ]
+  },
+  {
+    chapter: 4,
+    level: "beginner",
+    title: "4.1 Append-Only Logs, Hash Indexes & SSTables",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Appending a line to a file is the fastest disk write possible, so databases start with an append-only log and add sorted index structures like SSTables to turn slow full-file scans into fast jumps.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Log</strong> (append-only binary/text sequence of records on disk, not just app error logs)</span>
+        <span class="term-chip">&middot; <strong>O(n)</strong> (work doubles when record count doubles)</span>
+        <span class="term-chip">&middot; <strong>SSTable</strong> (Sorted Strings Table: immutable file sorted by key)</span>
+        <span class="term-chip">&middot; <strong>Sparse Index</strong> (in-memory map storing only 1 key per compressed block)</span>
+      </div>
+
+      <h4>From Naive Append-Only Log to Sorted SSTable</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing naive append-only log scan, in-memory hash map offsets, and SSTable sparse index">
+          <defs>
+            <marker id="c4aArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <!-- Panel 1 -->
+          <rect x="10" y="12" width="194" height="138" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="107" y="30" text-anchor="middle" font-size="8.8" font-weight="700" fill="#a61b1b">1. Plain Log File</text>
+          <rect x="24" y="42" width="166" height="18" rx="3" fill="#fff" stroke="#dc2626"/>
+          <text x="32" y="54" font-size="7.2" fill="#334155">12: London</text>
+          <rect x="24" y="64" width="166" height="18" rx="3" fill="#fff" stroke="#dc2626"/>
+          <text x="32" y="76" font-size="7.2" fill="#334155">42: Golden Gate</text>
+          <rect x="24" y="86" width="166" height="18" rx="3" fill="#fee2e2" stroke="#dc2626"/>
+          <text x="32" y="98" font-size="7.2" font-weight="700" fill="#991b1b">42: Exploratorium (latest)</text>
+          <text x="107" y="123" text-anchor="middle" font-size="7.6" font-weight="700" fill="#a61b1b">Write: fast append</text>
+          <text x="107" y="137" text-anchor="middle" font-size="7.4" fill="#7f1d1d">Read: O(n) full disk scan</text>
+
+          <!-- Panel 2 -->
+          <rect x="222" y="12" width="194" height="138" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="319" y="30" text-anchor="middle" font-size="8.8" font-weight="700" fill="#8f5600">2. In-Memory Hash Map</text>
+          <rect x="236" y="42" width="76" height="62" rx="3" fill="#fff" stroke="#b45309"/>
+          <text x="274" y="56" text-anchor="middle" font-size="7.2" font-weight="700" fill="#8f5600">RAM offsets</text>
+          <text x="244" y="72" font-size="7.2" fill="#334155">12 &rarr; 0</text>
+          <text x="244" y="88" font-size="7.2" fill="#334155">42 &rarr; 128</text>
+          <line class="anim-flow" x1="312" y1="84" x2="340" y2="84" stroke="#b45309" stroke-width="1.4" marker-end="url(#c4aArr)"/>
+          <rect x="342" y="42" width="60" height="62" rx="3" fill="#fff" stroke="#b45309"/>
+          <text x="372" y="60" text-anchor="middle" font-size="6.8" fill="#475569">disk file</text>
+          <text x="372" y="86" text-anchor="middle" font-size="6.8" font-weight="700" fill="#8f5600">@128</text>
+          <text x="319" y="123" text-anchor="middle" font-size="7.6" font-weight="700" fill="#8f5600">Point read: 1 seek</text>
+          <text x="319" y="137" text-anchor="middle" font-size="7.4" fill="#78350f">Keys must fit in RAM; no ranges</text>
+
+          <!-- Panel 3 -->
+          <rect x="434" y="12" width="196" height="138" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="532" y="30" text-anchor="middle" font-size="8.8" font-weight="700" fill="#1c5b2a">3. Sorted SSTable + Sparse</text>
+          <rect x="448" y="42" width="76" height="62" rx="3" fill="#fff" stroke="#1c5b2a"/>
+          <text x="486" y="56" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">Sparse Idx</text>
+          <text x="454" y="72" font-size="6.8" fill="#334155">handbag &rarr; 0</text>
+          <text x="454" y="88" font-size="6.8" fill="#334155">handsome &rarr; 4K</text>
+          <line class="anim-flow" x1="524" y1="70" x2="544" y2="70" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c4aArr)"/>
+          <rect x="546" y="42" width="70" height="62" rx="3" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="581" y="58" text-anchor="middle" font-size="6.6" font-weight="700" fill="#1c5b2a">Compressed</text>
+          <text x="581" y="72" text-anchor="middle" font-size="6.6" fill="#1c5b2a">4 KiB block</text>
+          <text x="581" y="86" text-anchor="middle" font-size="6.5" fill="#1c5b2a">scan inside</text>
+          <text x="532" y="123" text-anchor="middle" font-size="7.6" font-weight="700" fill="#1c5b2a">Small index + range scans</text>
+          <text x="532" y="137" text-anchor="middle" font-size="7.4" fill="#1c5b2a">Blocks compress well on disk</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Core storage trade-off:</strong> An index is a derived structure that speeds up <em>disk reads</em>, but every index adds extra disk space and slows down <em>database writes</em>. That is why databases do not index every column automatically.</li>
+        <li><strong>Why raw hash indexes fall short:</strong> Hash offset maps cannot reclaim overwritten log space on their own, lose RAM state on crash (slow full-log rebuild), force all keys to fit in RAM, and cannot answer range queries like <code>10000..19999</code> efficiently.</li>
+        <li><strong>Why SSTables win:</strong> Sorting keys once per immutable file lets a tiny <strong>sparse index</strong> (e.g., 1 key per few-KiB compressed block) locate keys with minimal RAM and scan ranges sequentially.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Structure</th><th>Disk Write</th><th>Point Read</th><th>Range Query</th><th>RAM Requirement</th></tr>
+        <tr><td><strong>Append-only log</strong></td><td>Fastest sequential</td><td><code>O(n)</code> full scan</td><td><code>O(n)</code> full scan</td><td>Minimal</td></tr>
+        <tr><td><strong>Log + Hash map</strong></td><td>Fast append</td><td><code>O(1)</code> disk seek</td><td>Poor (check every key)</td><td>All keys must fit in RAM</td></tr>
+        <tr><td><strong>SSTable + Sparse</strong></td><td>Sorted immutable write</td><td>Jump block + tiny scan</td><td>Fast sequential scan</td><td>1 key per block only</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Over-Indexing Write-Heavy Tables):</strong> Adding indexes "just in case" turns every single <code>INSERT</code> into multiple extra disk/page writes. On our Mac mini Postgres lab (Section 4.8), adding 4 random-order B-tree indexes slowed 200K inserts by <strong>4.6x</strong>.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Compare an O(n) unindexed scan vs an indexed lookup inside psql:
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM ch04_write_0idx WHERE patient_id = 42;</code></pre>
+    `,
+    tip: "Every index is a deliberate trade: faster reads today in exchange for slower writes and extra storage on every future insert.",
+    selfCheck: [
+      { q: "Why can't an in-memory hash index efficiently answer WHERE id BETWEEN 10000 AND 19999?", a: "Hash maps scatter neighboring keys across unrelated buckets, so you must look up every single key in the range individually instead of scanning sequentially." },
+      { q: "How does a sparse index avoid keeping every single key in RAM?", a: "Because SSTable keys are sorted, storing just the first key of each few-KiB block lets you seek straight to the right block and scan a tiny slice." },
+      { q: "Why is a database index considered derived data?", a: "Adding or dropping an index never changes the logical contents of the database; it only changes read and write performance and can always be rebuilt from primary data." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.2 LSM-Trees, Tombstones, Bloom Filters & Compaction",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> LSM-trees keep writes blazing fast by buffering them in a sorted RAM tree (memtable), flushing immutable sorted files (SSTables) to disk, and merging old files quietly in the background while Bloom filters skip files that definitely do not contain your key.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>LSM-tree</strong> (Log-Structured Merge-tree: RocksDB, Cassandra, ScyllaDB, HBase)</span>
+        <span class="term-chip">&middot; <strong>Memtable</strong> (in-memory sorted tree/skip-list buffering fresh writes)</span>
+        <span class="term-chip">&middot; <strong>WAL</strong> (Write-Ahead Log: append-only disk crash-safety log)</span>
+        <span class="term-chip">&middot; <strong>Tombstone</strong> (special delete marker written to log)</span>
+        <span class="term-chip">&middot; <strong>Bloom filter</strong> (compact bit array for fast probabilistic "definitely absent" checks)</span>
+      </div>
+
+      <h4>LSM-Tree Write, Read &amp; Background Compaction Path</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 166" width="640" height="166" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LSM-tree write path through WAL and memtable into immutable SSTable segments and background compaction">
+          <defs>
+            <marker id="c4lsmArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <!-- Write -->
+          <rect x="12" y="42" width="76" height="44" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.3"/>
+          <text x="50" y="61" text-anchor="middle" font-size="8.4" font-weight="700" fill="#8f5600">W Write</text>
+          <text x="50" y="74" text-anchor="middle" font-size="7" fill="#475569">put / delete</text>
+
+          <line class="anim-flow" x1="88" y1="54" x2="124" y2="34" stroke="#b45309" stroke-width="1.4" marker-end="url(#c4lsmArr)"/>
+          <line class="anim-flow" x1="88" y1="74" x2="124" y2="96" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c4lsmArr)"/>
+
+          <!-- WAL -->
+          <rect x="128" y="14" width="132" height="36" rx="5" fill="#fef6df" stroke="#b45309"/>
+          <text x="194" y="30" text-anchor="middle" font-size="8.1" font-weight="700" fill="#8f5600">1a. Disk WAL (append)</text>
+          <text x="194" y="42" text-anchor="middle" font-size="6.8" fill="#475569">unsorted · checksummed</text>
+
+          <!-- Memtable -->
+          <rect x="128" y="76" width="132" height="46" rx="5" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="194" y="95" text-anchor="middle" font-size="8.1" font-weight="700" fill="#1c5b2a">1b. RAM Memtable</text>
+          <text x="194" y="109" text-anchor="middle" font-size="6.9" fill="#334155">red-black / skip list / trie</text>
+
+          <line class="anim-flow" x1="260" y1="99" x2="306" y2="99" stroke="#1c5b2a" stroke-width="1.5" marker-end="url(#c4lsmArr)"/>
+          <text x="283" y="90" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">flush</text>
+
+          <!-- SSTables -->
+          <rect x="310" y="16" width="166" height="106" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="393" y="32" text-anchor="middle" font-size="8.3" font-weight="700" fill="#003366">Immutable SSTables (disk/S3)</text>
+          <rect x="322" y="40" width="142" height="20" rx="3" fill="#dbeafe" stroke="#003366"/>
+          <text x="393" y="53" text-anchor="middle" font-size="7.1" font-weight="700" fill="#003366">Seg 3 (newest) · Bloom + Sparse</text>
+          <rect x="322" y="65" width="142" height="20" rx="3" fill="#fff" stroke="#475569"/>
+          <text x="393" y="78" text-anchor="middle" font-size="7.1" fill="#334155">Seg 2 (older) · tombstone</text>
+          <rect x="322" y="90" width="142" height="20" rx="3" fill="#fff" stroke="#475569"/>
+          <text x="393" y="103" text-anchor="middle" font-size="7.1" fill="#334155">Seg 1 (oldest) · deleted later</text>
+
+          <line class="anim-flow" x1="476" y1="70" x2="514" y2="70" stroke="#003366" stroke-width="1.5" marker-end="url(#c4lsmArr)"/>
+
+          <!-- Compaction -->
+          <rect x="518" y="38" width="110" height="62" rx="6" fill="#003366"/>
+          <text x="573" y="60" text-anchor="middle" font-size="8.2" font-weight="700" fill="#fcba19">Compaction</text>
+          <text x="573" y="74" text-anchor="middle" font-size="6.9" fill="#fff">mergesort pass</text>
+          <text x="573" y="87" text-anchor="middle" font-size="6.8" fill="#cbd5e1">keeps newest key</text>
+
+          <rect x="12" y="132" width="616" height="24" rx="4" fill="#dbeafe" stroke="#003366" stroke-width="1"/>
+          <text x="320" y="148" text-anchor="middle" font-size="7.8" font-weight="700" fill="#003366">R Read order: RAM Memtable &rarr; Seg 3 &rarr; Seg 2 &rarr; Seg 1 (Bloom filter skips segments where bit = 0!)</text>
+        </svg>
+      </div>
+
+      <h4>Bloom Filter Check (10 bits/key ≈ 1% False Positives)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 94" width="640" height="94" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bloom filter 10-bit array showing definitely absent versus possibly present check">
+          <text x="16" y="20" font-size="8.2" font-weight="700" fill="#003366">Bit array (after inserting "handbag" &rarr; bits 2, 4, 9):</text>
+          <rect x="16" y="28" width="28" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/><text x="30" y="42" text-anchor="middle" font-size="8" fill="#64748b">0</text>
+          <rect x="46" y="28" width="28" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/><text x="60" y="42" text-anchor="middle" font-size="8" fill="#64748b">0</text>
+          <rect x="76" y="28" width="28" height="22" rx="3" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.4"/><text x="90" y="42" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">1</text>
+          <rect x="106" y="28" width="28" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/><text x="120" y="42" text-anchor="middle" font-size="8" fill="#64748b">0</text>
+          <rect x="136" y="28" width="28" height="22" rx="3" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.4"/><text x="150" y="42" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">1</text>
+          <rect x="166" y="28" width="28" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/><text x="180" y="42" text-anchor="middle" font-size="8" fill="#64748b">0</text>
+          <rect x="196" y="28" width="28" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/><text x="210" y="42" text-anchor="middle" font-size="8" fill="#64748b">0</text>
+          <rect x="226" y="28" width="28" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/><text x="240" y="42" text-anchor="middle" font-size="8" fill="#64748b">0</text>
+          <rect x="256" y="28" width="28" height="22" rx="3" fill="#fff" stroke="#cbd5e1"/><text x="270" y="42" text-anchor="middle" font-size="8" fill="#64748b">0</text>
+          <rect x="286" y="28" width="28" height="22" rx="3" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.4"/><text x="300" y="42" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">1</text>
+          <text x="30" y="61" text-anchor="middle" font-size="6.4" fill="#64748b">0</text><text x="60" y="61" text-anchor="middle" font-size="6.4" fill="#64748b">1</text><text x="90" y="61" text-anchor="middle" font-size="6.4" font-weight="700" fill="#1c5b2a">2</text><text x="120" y="61" text-anchor="middle" font-size="6.4" fill="#64748b">3</text><text x="150" y="61" text-anchor="middle" font-size="6.4" font-weight="700" fill="#1c5b2a">4</text><text x="180" y="61" text-anchor="middle" font-size="6.4" fill="#64748b">5</text><text x="210" y="61" text-anchor="middle" font-size="6.4" fill="#64748b">6</text><text x="240" y="61" text-anchor="middle" font-size="6.4" fill="#64748b">7</text><text x="270" y="61" text-anchor="middle" font-size="6.4" fill="#64748b">8</text><text x="300" y="61" text-anchor="middle" font-size="6.4" font-weight="700" fill="#1c5b2a">9</text>
+
+          <rect x="334" y="14" width="294" height="32" rx="4" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="346" y="29" font-size="7.6" font-weight="700" fill="#1c5b2a">Query "handheld" &rarr; bits (6, 2) = (0, 1)</text>
+          <text x="346" y="40" font-size="7" fill="#334155">Has a 0 bit &rarr; DEFINITELY NOT in SSTable (skip disk!)</text>
+
+          <rect x="334" y="52" width="294" height="32" rx="4" fill="#fef6df" stroke="#b45309"/>
+          <text x="346" y="67" font-size="7.6" font-weight="700" fill="#8f5600">All bits = 1 &rarr; PROBABLY present</text>
+          <text x="346" y="78" font-size="7" fill="#475569">+5 bits/key cuts false positives by 10x</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Tombstones &amp; deletes:</strong> You cannot erase inside immutable files. Deleting writes a <strong>tombstone</strong> marker; compaction discards older values once merged past them.</li>
+        <li><strong>Object-storage LSM &amp; embedded engines:</strong> Immutable SSTables fit cloud object storage naturally (SlateDB, Delta Lake). Embedded libraries (no network server) like RocksDB, SQLite, LMDB, DuckDB, and KuzuDB run directly inside your app process (great for mobile apps or single-tenant shards).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Compaction Strategy</th><th>How Segments Merge</th><th>Best For</th><th>Trade-Off</th></tr>
+        <tr><td><strong>Size-tiered</strong></td><td>Merges several smaller SSTables into one larger one</td><td>Write-heavy bursts</td><td>Needs lots of temp disk space; slower reads</td></tr>
+        <tr><td><strong>Leveled</strong></td><td>Fixed-size key-range SSTables grouped in L0, L1, L2...</td><td>Read-heavy or hot-key updates</td><td>Lower space overhead; more background rewrites</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (GDPR Deletes &amp; Bloom Filters):</strong> Deleted rows can linger in older SSTables until tombstones compact all the way down. Also, Bloom filters speed up <em>missing point lookups</em>, never <em>range queries</em> (you cannot hash every key in an interval).</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># In RocksDB / Cassandra ops metrics, watch:
+# 1) bloom filter useful vs false-positive counters
+# 2) L0 file count (rising L0 = compaction falling behind, latency stalls coming!)</code></pre>
+    `,
+    tip: "Choose size-tiered compaction when writes dominate and disk headroom is generous; choose leveled compaction when predictable reads and tighter disk space matter.",
+    selfCheck: [
+      { q: "Why does an LSM-tree still write an unsorted WAL to disk if writes go into a RAM memtable?", a: "To survive crashes without losing buffered memtable data; once the memtable flushes to an SSTable on disk, that WAL slice can be discarded." },
+      { q: "Can a Bloom filter ever produce a false negative (claiming a key is absent when it actually exists)?", a: "No. If any hashed bit is 0, the key was definitely never inserted into that SSTable. Only false positives (all bits 1 by coincidence) can occur." },
+      { q: "Why do embedded databases like SQLite or DuckDB differ from client/server databases like Postgres?", a: "They run as in-process libraries reading local files directly via function calls with no network API, trading multi-writer server features for zero network overhead." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.3 B-Trees, Page Splits, WAL & Copy-on-Write Variants",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> B-trees divide disk space into fixed-size pages (8 KiB in Postgres, 16 KiB in MySQL) that are updated in place, keeping a balanced 3-to-4-level tree where almost any lookup finishes in just a handful of page reads.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>B-tree / B+ tree</strong> (balanced page-based ordered index tree)</span>
+        <span class="term-chip">&middot; <strong>Branching factor</strong> (number of child page pointers inside one page, often ~500)</span>
+        <span class="term-chip">&middot; <strong>Torn page</strong> (half-written page corrupted by power loss mid-write)</span>
+        <span class="term-chip">&middot; <strong>fsync</strong> (OS syscall forcing buffered writes safely onto physical disk)</span>
+        <span class="term-chip">&middot; <strong>CoW</strong> (Copy-on-Write: write modified pages to new locations instead of overwriting)</span>
+      </div>
+
+      <h4>B-Tree Lookup &amp; Page Split</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="B-tree root to leaf lookup for key 251 and page split on overflow">
+          <defs>
+            <marker id="c4btArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <!-- Root -->
+          <rect x="200" y="10" width="240" height="28" rx="4" fill="#003366"/>
+          <text x="320" y="28" text-anchor="middle" font-size="8.2" font-weight="700" fill="#fcba19">Root Page: [ 100 | 200 | 300 | 400 ]</text>
+
+          <line class="anim-flow" x1="286" y1="38" x2="210" y2="62" stroke="#003366" stroke-width="1.5" marker-end="url(#c4btArr)"/>
+          <line x1="360" y1="38" x2="452" y2="62" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>
+
+          <!-- Internal -->
+          <rect x="92" y="62" width="236" height="28" rx="4" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="210" y="80" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">Internal (200-300): [ 220 | 250 | 270 ]</text>
+
+          <rect x="358" y="62" width="268" height="28" rx="4" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="492" y="80" text-anchor="middle" font-size="7.8" font-weight="700" fill="#8f5600">Split Case (333-345 full, insert 334)</text>
+
+          <line class="anim-flow" x1="210" y1="90" x2="176" y2="112" stroke="#1c5b2a" stroke-width="1.5" marker-end="url(#c4btArr)"/>
+
+          <!-- Leaf -->
+          <rect x="44" y="114" width="264" height="32" rx="4" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.4"/>
+          <text x="176" y="129" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">Leaf (250-270): [ 250 | <tspan fill="#003366">251 &larr; FOUND!</tspan> | 264 ]</text>
+          <text x="176" y="141" text-anchor="middle" font-size="6.8" fill="#475569">4 levels &times; 500 branching factor &asymp; 250 TB addressable</text>
+
+          <!-- Split result -->
+          <rect x="358" y="114" width="128" height="32" rx="4" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="422" y="133" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61b1b">333-337 (incl. 334)</text>
+          <rect x="498" y="114" width="128" height="32" rx="4" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="562" y="133" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61b1b">337-345 (half full)</text>
+          <line x1="452" y1="90" x2="422" y2="114" stroke="#b45309" stroke-width="1.2"/>
+          <line x1="532" y1="90" x2="562" y2="114" stroke="#b45309" stroke-width="1.2"/>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Depth stays tiny:</strong> B-trees stay balanced at <code>O(log n)</code> depth. Even huge multi-terabyte tables usually need only 3 or 4 page reads per lookup.</li>
+        <li><strong>Crash safety via WAL:</strong> Page splits overwrite multiple pages in place. To prevent orphan or <strong>torn pages</strong> after a power cut, every change hits an append-only <strong>WAL</strong> and flushes with <code>fsync</code> before modifying tree pages (similar to filesystem journaling).</li>
+        <li><strong>Useful B-tree variants:</strong> <strong>Copy-on-write</strong> (LMDB writes new pages elsewhere instead of overwriting in place, great for snapshot isolation), abbreviated interior boundary keys (higher branching factor), sibling leaf pointers (fast ordered scans without climbing back up), and sequential leaf layout.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Database</th><th>Default Page Size</th><th>Crash Recovery Mechanism</th></tr>
+        <tr><td>Classic / textbooks</td><td><code>4 KiB</code></td><td>WAL (or journaling)</td></tr>
+        <tr><td><strong>PostgreSQL</strong></td><td><code>8 KiB</code></td><td>WAL + full-page writes after checkpoint</td></tr>
+        <tr><td><strong>MySQL InnoDB</strong></td><td><code>16 KiB</code></td><td>Redo log + doublewrite buffer</td></tr>
+        <tr><td><strong>LMDB</strong></td><td>OS page</td><td>Copy-on-write (no WAL needed)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting WAL Durability):</strong> Buffering B-tree pages in RAM without flushing the WAL via <code>fsync</code> means a sudden power loss can silently lose acknowledged commits or corrupt a multi-page split.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>-- Inspect PostgreSQL's configured page size &amp; WAL mode:
+SHOW block_size;      -- 8192 (8 KiB)
+SHOW wal_level;</code></pre>
+    `,
+    tip: "With a branching factor of ~500, a 4-level B-tree can index ~250 TB of data; most index lookups cost just 3 to 4 page reads (and the top levels stay hot in RAM).",
+    selfCheck: [
+      { q: "Why can a page split corrupt a B-tree if the server crashes halfway through?", a: "Updating the parent pointer and writing two new half-full child pages requires multiple disk writes; crashing mid-way can leave an orphan page or a half-written torn page." },
+      { q: "How does LMDB avoid needing a WAL for crash recovery?", a: "It uses copy-on-write: modified pages and their ancestors are written to new disk locations, leaving the previous valid tree completely intact until the new root pointer switches atomically." },
+      { q: "How does abbreviating keys in interior B-tree pages improve read speed?", a: "More boundary keys fit inside one fixed-size page, raising the branching factor and keeping the overall tree shallower." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "advanced",
+    title: "4.4 B-Trees vs. LSM-Trees: SSD GC, Write Amplification & Bloat",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> LSM-trees usually win write-heavy workloads via big sequential flushes, while B-trees usually win predictable reads and range scans, and on modern SSDs random writes trigger extra erase-block garbage collection and flash wear.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>NVMe SSD</strong> (fast flash drive on the PCIe bus, replacing slower SATA/HDD)</span>
+        <span class="term-chip">&middot; <strong>SSD GC</strong> (Garbage Collection: copying live 4 KiB pages before erasing a 512 KiB block)</span>
+        <span class="term-chip">&middot; <strong>Write Amplification</strong> (bytes actually written to disk &divide; logical bytes from app)</span>
+        <span class="term-chip">&middot; <strong>Backpressure</strong> (pausing writes/reads when compaction falls behind)</span>
+        <span class="term-chip">&middot; <strong>VACUUM</strong> (Postgres cleanup reclaiming dead tuples left by updates/deletes)</span>
+      </div>
+
+      <h4>Why Sequential Writes Beat Random Writes Even on SSDs</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 144" width="640" height="144" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SSD 4 KiB page write versus 512 KiB erase block garbage collection for sequential versus random writes">
+          <!-- Sequential -->
+          <rect x="12" y="14" width="300" height="116" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="162" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="#1c5b2a">Sequential Writes (LSM SSTable)</text>
+          <text x="162" y="48" text-anchor="middle" font-size="7.3" fill="#334155">512 KiB Erase Block belongs to ONE file:</text>
+          <rect x="28" y="56" width="30" height="28" rx="2" fill="#bbf7d0" stroke="#1c5b2a"/><text x="43" y="73" text-anchor="middle" font-size="6.4" fill="#1c5b2a">dead</text>
+          <rect x="62" y="56" width="30" height="28" rx="2" fill="#bbf7d0" stroke="#1c5b2a"/><text x="77" y="73" text-anchor="middle" font-size="6.4" fill="#1c5b2a">dead</text>
+          <rect x="96" y="56" width="30" height="28" rx="2" fill="#bbf7d0" stroke="#1c5b2a"/><text x="111" y="73" text-anchor="middle" font-size="6.4" fill="#1c5b2a">dead</text>
+          <rect x="130" y="56" width="30" height="28" rx="2" fill="#bbf7d0" stroke="#1c5b2a"/><text x="145" y="73" text-anchor="middle" font-size="6.4" fill="#1c5b2a">dead</text>
+          <rect x="164" y="56" width="30" height="28" rx="2" fill="#bbf7d0" stroke="#1c5b2a"/><text x="179" y="73" text-anchor="middle" font-size="6.4" fill="#1c5b2a">dead</text>
+          <rect x="198" y="56" width="30" height="28" rx="2" fill="#bbf7d0" stroke="#1c5b2a"/><text x="213" y="73" text-anchor="middle" font-size="6.4" fill="#1c5b2a">dead</text>
+          <rect x="232" y="56" width="64" height="28" rx="2" fill="#1c5b2a"/><text x="264" y="73" text-anchor="middle" font-size="6.8" font-weight="700" fill="#fff">ERASE 1x!</text>
+          <text x="162" y="103" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">Whole block drops together &rarr; zero GC copying</text>
+          <text x="162" y="117" text-anchor="middle" font-size="7.1" fill="#334155">Lower write amplification &amp; less SSD wear</text>
+
+          <!-- Random -->
+          <rect x="328" y="14" width="300" height="116" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+          <text x="478" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="#a61b1b">Random Writes (In-Place B-Tree)</text>
+          <text x="478" y="48" text-anchor="middle" font-size="7.3" fill="#334155">512 KiB Block mixes live &amp; stale 4 KiB pages:</text>
+          <rect x="344" y="56" width="30" height="28" rx="2" fill="#fee2e2" stroke="#dc2626"/><text x="359" y="73" text-anchor="middle" font-size="6.4" fill="#a61b1b">dead</text>
+          <rect x="378" y="56" width="30" height="28" rx="2" fill="#dbeafe" stroke="#003366"/><text x="393" y="73" text-anchor="middle" font-size="6.4" font-weight="700" fill="#003366">LIVE</text>
+          <rect x="412" y="56" width="30" height="28" rx="2" fill="#fee2e2" stroke="#dc2626"/><text x="427" y="73" text-anchor="middle" font-size="6.4" fill="#a61b1b">dead</text>
+          <rect x="446" y="56" width="30" height="28" rx="2" fill="#dbeafe" stroke="#003366"/><text x="461" y="73" text-anchor="middle" font-size="6.4" font-weight="700" fill="#003366">LIVE</text>
+          <rect x="480" y="56" width="30" height="28" rx="2" fill="#fee2e2" stroke="#dc2626"/><text x="495" y="73" text-anchor="middle" font-size="6.4" fill="#a61b1b">dead</text>
+          <rect x="514" y="56" width="98" height="28" rx="2" fill="#a61b1b"/><text x="563" y="73" text-anchor="middle" font-size="6.8" font-weight="700" fill="#fff">COPY LIVE + ERASE</text>
+          <text x="478" y="103" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61b1b">Extra GC writes steal bandwidth &amp; wear flash</text>
+          <text x="478" y="117" text-anchor="middle" font-size="7.1" fill="#7f1d1d">Each write hits WAL + full tree page (2x+)</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Write amplification:</strong> LSM-trees write to WAL, memtable flush, and compactions (large values can be stored separately to cut compaction cost, e.g., WiscKey). B-trees write to WAL plus an entire modified page. Lower write amplification extends SSD life and boosts max write throughput.</li>
+        <li><strong>Snapshots &amp; fragmentation:</strong> Immutable SSTables make point-in-time snapshots trivial (just keep old files from deletion). B-trees can fragment with unused middle pages after mass deletes until a background <code>VACUUM</code> cleans them up.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Metric / Behavior</th><th>B-Tree (e.g., Postgres, InnoDB)</th><th>LSM-Tree (e.g., RocksDB, Cassandra)</th></tr>
+        <tr><td><strong>Point read latency</strong></td><td>Predictable (1 tree path)</td><td>May check several SSTables (Bloom helps)</td></tr>
+        <tr><td><strong>Range scans</strong></td><td>Fast &amp; simple on leaf pages</td><td>Must merge segments (Bloom cannot help)</td></tr>
+        <tr><td><strong>Write throughput</strong></td><td>Lower (random page overwrites)</td><td>Higher (sequential segment flushes)</td></tr>
+        <tr><td><strong>Tail latency spikes</strong></td><td>Checkpoint / lock pressure</td><td>Compaction backpressure stalls</td></tr>
+        <tr><td><strong>Disk compression</strong></td><td>Moderate (page fragmentation)</td><td>Strong (compressed immutable blocks)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Too-Short LSM Benchmarks):</strong> Benchmarking an empty LSM-tree makes writes look artificially fast because compaction has not started yet. Run load tests long enough for compaction to compete with live writes for disk bandwidth.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>-- Check physical heap bloat vs live rows in Postgres:
+SELECT relname, pg_size_pretty(pg_relation_size(oid)) AS heap_size
+FROM pg_class WHERE relname = 'ch04_bloat';</code></pre>
+    `,
+    tip: "Do not guess B-tree vs. LSM from rules of thumb alone: benchmark your exact key size, overwrite ratio, and range-scan share long enough for steady-state compaction or checkpoints to kick in.",
+    selfCheck: [
+      { q: "Why are sequential writes still faster than random writes on NVMe SSDs with no moving parts?", a: "Flash reads/writes 4 KiB pages but erases 512 KiB blocks. Random writes mix live and dead pages in one block, forcing SSD garbage collection to copy live pages before erasing." },
+      { q: "Why can RocksDB experience sudden latency spikes under heavy sustained writes?", a: "When compaction falls behind incoming writes and the memtable fills up, the engine applies backpressure by stalling reads and writes until flushing catches up." },
+      { q: "Why do short benchmarks flatter LSM-trees unfairly?", a: "An empty LSM-tree runs zero background compactions, letting live writes use 100% of disk bandwidth instead of sharing it with merge threads." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.5 Secondary Indexes, Clustered vs. Heap, Covering & In-Memory DBs",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> A clustered index stores the full row right inside the B-tree leaves, a heap file keeps rows in a separate pile, and a covering index packs extra columns into the index itself so queries skip the heap completely.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Clustered Index</strong> (row stored directly inside index leaves: MySQL InnoDB PK)</span>
+        <span class="term-chip">&middot; <strong>Heap File</strong> (unordered row storage referenced by pointer: Postgres)</span>
+        <span class="term-chip">&middot; <strong>Covering Index / INCLUDE</strong> (index holding extra columns to answer queries alone)</span>
+        <span class="term-chip">&middot; <strong>Visibility Map</strong> (Postgres bitmap marking pages safe for Index-Only Scans)</span>
+      </div>
+
+      <h4>Where the Actual Row Lives</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 132" width="640" height="132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing clustered index, heap file secondary index lookup, and covering index-only scan">
+          <defs>
+            <marker id="c4idxArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <!-- Clustered -->
+          <rect x="10" y="12" width="198" height="108" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="109" y="30" text-anchor="middle" font-size="8.6" font-weight="700" fill="#003366">1. Clustered (InnoDB PK)</text>
+          <rect x="24" y="42" width="170" height="44" rx="4" fill="#dbeafe" stroke="#003366"/>
+          <text x="109" y="59" text-anchor="middle" font-size="7.6" font-weight="700" fill="#003366">Index Leaf Page</text>
+          <text x="109" y="74" text-anchor="middle" font-size="7.2" fill="#334155">id=42 | full row inline!</text>
+          <text x="109" y="106" text-anchor="middle" font-size="7.1" fill="#475569">No heap hop for PK lookup</text>
+
+          <!-- Heap -->
+          <rect x="220" y="12" width="200" height="108" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="320" y="30" text-anchor="middle" font-size="8.6" font-weight="700" fill="#8f5600">2. Heap File (Postgres)</text>
+          <rect x="232" y="42" width="76" height="44" rx="4" fill="#fff" stroke="#b45309"/>
+          <text x="270" y="59" text-anchor="middle" font-size="7.2" font-weight="700" fill="#8f5600">Index Leaf</text>
+          <text x="270" y="74" text-anchor="middle" font-size="6.8" fill="#475569">key &rarr; ctid</text>
+          <line class="anim-flow" x1="308" y1="64" x2="332" y2="64" stroke="#b45309" stroke-width="1.4" marker-end="url(#c4idxArr)"/>
+          <rect x="334" y="42" width="74" height="44" rx="4" fill="#fef3c7" stroke="#b45309"/>
+          <text x="371" y="59" text-anchor="middle" font-size="7.2" font-weight="700" fill="#8f5600">Heap Page</text>
+          <text x="371" y="74" text-anchor="middle" font-size="6.8" fill="#475569">extra read!</text>
+          <text x="320" y="106" text-anchor="middle" font-size="7.1" fill="#78350f">200 rows &rarr; up to 200 heap hits</text>
+
+          <!-- Covering -->
+          <rect x="432" y="12" width="198" height="108" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="531" y="30" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1c5b2a">3. Covering (INCLUDE)</text>
+          <rect x="446" y="42" width="170" height="44" rx="4" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="531" y="59" text-anchor="middle" font-size="7.6" font-weight="700" fill="#1c5b2a">Index Leaf + Included Cols</text>
+          <text x="531" y="74" text-anchor="middle" font-size="7.1" fill="#1c5b2a">key | sev, type (skip heap!)</text>
+          <text x="531" y="106" text-anchor="middle" font-size="7.1" font-weight="700" fill="#1c5b2a">Heap Fetches: 0 (after VACUUM)</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Secondary indexes:</strong> Unlike PKs, secondary keys can match multiple rows. Engines solve this either with a postings list of row IDs or by appending each row's unique ID to make index entries unique.</li>
+        <li><strong>In-memory databases (counterintuitive truth):</strong> RAM-first DBs (VoltDB, SingleStore, TimesTen, RAMCloud, Redis, Memcached) are often faster <strong>not</strong> because disk-based DBs hit SSDs (the OS page cache already keeps hot data in RAM!), but because they skip the overhead of encoding in-memory structures into disk-friendly byte layouts. Durable in-memory DBs still append changes to disk logs or snapshots so restarts reload state.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Index / Store Type</th><th>Speed Benefit</th><th>Storage / Write Cost</th></tr>
+        <tr><td><strong>Clustered (InnoDB PK)</strong></td><td>1 lookup yields full row</td><td>Secondary indexes store PK &amp; pay double lookup</td></tr>
+        <tr><td><strong>Heap + Secondary (Postgres)</strong></td><td>Fast writes if row fits in place</td><td>Extra heap read per row match</td></tr>
+        <tr><td><strong>Covering (<code>INCLUDE</code>)</strong></td><td><code>Index Only Scan</code> (no heap hop)</td><td>Bigger index + slower updates</td></tr>
+        <tr><td><strong>In-memory DB</strong></td><td>Zero disk-encoding overhead; rich types (queues/sets)</td><td>RAM cost per GB; async disk log (Redis) may lose recent writes</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Expecting Index-Only Scans Without VACUUM):</strong> In Postgres, an index does not carry MVCC transaction visibility. Until <code>VACUUM</code> updates the visibility map, even a covering index still triggers heap fetches to check if rows are still visible!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>EXPLAIN (ANALYZE, BUFFERS)
+SELECT severity, alert_type FROM ch04_alerts WHERE patient_id = 42 LIMIT 200;
+-- Look for: "Index Only Scan" and "Heap Fetches: 0"</code></pre>
+    `,
+    tip: "Use INCLUDE covering indexes only on your hottest read queries; every included column inflates index size and slows writes.",
+    selfCheck: [
+      { q: "What is the surprising main reason in-memory databases outperform disk-based databases on hot datasets?", a: "Not avoiding disk reads (OS caches already keep hot pages in RAM), but avoiding the CPU overhead of encoding in-memory structures into on-disk formats." },
+      { q: "Why does Postgres sometimes still report Heap Fetches > 0 during an Index Only Scan?", a: "Postgres stores MVCC visibility in heap pages, not indexes. Recently modified pages not yet marked all-visible by VACUUM must still be checked on the heap." },
+      { q: "What happens in a heap file when an UPDATE makes a row larger than its old slot?", a: "It must move to a new heap location with enough space, requiring either updating all index pointers or leaving behind a forwarding pointer." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.6 Cloud Data Warehouses, Columnar Storage & Bitmap Compression",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Analytics queries scan billions of rows but usually touch only 3 to 5 of 100+ columns, so columnar engines store each column separately and compress repeated values with bitmaps and run-length encoding.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Parquet / ORC / Lance</strong> (immutable columnar file formats on object storage)</span>
+        <span class="term-chip">&middot; <strong>Iceberg / Delta</strong> (table formats tracking files, schemas, ACID &amp; time travel)</span>
+        <span class="term-chip">&middot; <strong>Data Catalog</strong> (REST service listing tables: Polaris, Unity Catalog)</span>
+        <span class="term-chip">&middot; <strong>RLE</strong> (Run-Length Encoding: store repeated runs as count+value)</span>
+        <span class="term-chip">&middot; <strong>Roaring Bitmap</strong> (hybrid bitmap switching between raw bits &amp; RLE)</span>
+      </div>
+
+      <h4>Row-Oriented vs. Column-Oriented Storage</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 156" width="640" height="156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Row-oriented layout loading all columns versus column-oriented layout reading only needed columns and compressing with bitmaps">
+          <!-- Row -->
+          <rect x="12" y="12" width="300" height="90" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="162" y="30" text-anchor="middle" font-size="8.8" font-weight="700" fill="#a61b1b">Row-Oriented (OLTP / Wide-Column)</text>
+          <rect x="26" y="40" width="272" height="18" rx="2" fill="#fee2e2" stroke="#dc2626"/>
+          <text x="162" y="52" text-anchor="middle" font-size="7" fill="#7f1d1d">row 1: date | prod | qty | price | store | ... (100 cols)</text>
+          <rect x="26" y="62" width="272" height="18" rx="2" fill="#fee2e2" stroke="#dc2626"/>
+          <text x="162" y="74" text-anchor="middle" font-size="7" fill="#7f1d1d">row 2: date | prod | qty | price | store | ... (100 cols)</text>
+          <text x="162" y="94" text-anchor="middle" font-size="7.1" font-weight="700" fill="#a61b1b">Querying 3 cols still loads &amp; parses all 100!</text>
+
+          <!-- Columnar -->
+          <rect x="328" y="12" width="300" height="90" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="478" y="30" text-anchor="middle" font-size="8.8" font-weight="700" fill="#1c5b2a">Column-Oriented (Parquet / Snowflake / DuckDB)</text>
+          <rect x="342" y="40" width="60" height="42" rx="3" fill="#dcfce7" stroke="#1c5b2a" stroke-width="1.4"/>
+          <text x="372" y="55" text-anchor="middle" font-size="7.2" font-weight="700" fill="#1c5b2a">date</text>
+          <text x="372" y="69" text-anchor="middle" font-size="6.4" fill="#1c5b2a">RLE: 2&times;Jan1</text>
+          <rect x="410" y="40" width="60" height="42" rx="3" fill="#dcfce7" stroke="#1c5b2a" stroke-width="1.4"/>
+          <text x="440" y="55" text-anchor="middle" font-size="7.2" font-weight="700" fill="#1c5b2a">prod</text>
+          <text x="440" y="69" text-anchor="middle" font-size="6.4" fill="#1c5b2a">bitmap</text>
+          <rect x="478" y="40" width="60" height="42" rx="3" fill="#dcfce7" stroke="#1c5b2a" stroke-width="1.4"/>
+          <text x="508" y="55" text-anchor="middle" font-size="7.2" font-weight="700" fill="#1c5b2a">qty</text>
+          <text x="508" y="69" text-anchor="middle" font-size="6.4" fill="#1c5b2a">loaded!</text>
+          <rect x="546" y="40" width="68" height="42" rx="3" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="3 2"/>
+          <text x="580" y="55" text-anchor="middle" font-size="6.9" fill="#64748b">97 other</text>
+          <text x="580" y="69" text-anchor="middle" font-size="6.6" fill="#64748b">SKIPPED!</text>
+          <text x="478" y="94" text-anchor="middle" font-size="7.1" font-weight="700" fill="#1c5b2a">Rows share index k across columns (reassemble safely)</text>
+
+          <!-- Decoupled Lakehouse bar -->
+          <rect x="12" y="112" width="616" height="34" rx="5" fill="#eef3f8" stroke="#003366"/>
+          <text x="320" y="127" text-anchor="middle" font-size="7.8" font-weight="700" fill="#003366">Modern Cloud Warehouse Stack (decoupled compute &amp; storage):</text>
+          <text x="320" y="139" text-anchor="middle" font-size="7.3" fill="#334155">Query Engine (Trino/DataFusion) &rarr; Data Catalog (Polaris/Unity) &rarr; Table Format (Iceberg/Delta) &rarr; Storage Format (Parquet on S3)</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Sort order (whole rows together!):</strong> Never sort columns independently, or row 23 would scramble! Sort entire rows by primary query keys (e.g., <code>date_key</code>, then <code>product_sk</code>). The 1st sort key compresses dramatically with RLE.</li>
+        <li><strong>Fast bitwise filters:</strong> Bitmap encoding turns low-cardinality columns into 1 bitmap per distinct value. <code>WHERE prod IN (31, 68)</code> becomes a fast CPU <strong>bitwise OR</strong>; <code>AND store = 3</code> becomes a <strong>bitwise AND</strong>.</li>
+        <li><strong>Bulk writes:</strong> Updating 1 row in the middle of a compressed column file is slow, so warehouses buffer recent writes in a row-oriented RAM store and merge them into immutable columnar files in bulk.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>System / Term</th><th>Storage Layout</th><th>Primary Use Case</th></tr>
+        <tr><td><strong>Snowflake / BigQuery / DuckDB</strong></td><td>Column-oriented</td><td>Analytical rollups scanning few columns across billions of rows</td></tr>
+        <tr><td><strong>Bigtable / HBase / Accumulo</strong></td><td>Row-oriented (<em>wide-column!</em>)</td><td>Sparse key-value/OLTP rows (do NOT confuse with columnar!)</td></tr>
+        <tr><td><strong>HTAP (e.g., SingleStore, HANA)</strong></td><td>Row + Column dual engines</td><td>OLTP + analytics behind one SQL interface</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap ("Wide-Column" &ne; "Column-Oriented"):</strong> Despite the similar name, wide-column databases (Bigtable, HBase, Accumulo) store all values of a row together (row-oriented). Only true columnar stores (Parquet, Snowflake, DuckDB, Arrow) separate columns physically.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Inspect column counts &amp; row groups inside any Parquet file with DuckDB:
+duckdb -c "SELECT file_name, row_group_id, path_in_schema, total_compressed_size FROM parquet_metadata('sales.parquet') LIMIT 10;"</code></pre>
+    `,
+    tip: "Sort columnar tables by your most common time/filter key first: you get both block skipping AND massive run-length compression on the first sort column.",
+    selfCheck: [
+      { q: "Why would sorting each column independently inside a columnar store completely break the database?", a: "Because row reconstruction relies on the kth item in every column belonging to the exact same row; independent sorting scrambles row alignment." },
+      { q: "What job does a table format like Apache Iceberg or Delta Lake do on top of Parquet?", a: "Parquet files are immutable, so table formats track which files belong to a table, schema versions, ACID transactions, garbage collection, and time-travel snapshots." },
+      { q: "Why is 'wide-column' (Bigtable/HBase) easy to confuse with 'column-oriented' (Parquet/Snowflake)?", a: "Wide-column describes the logical data model (many optional columns per row), while storing rows contiguously; column-oriented describes physical column-by-column storage for analytics." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "advanced",
+    title: "4.7 Vectorized Execution, Data Cubes, Spatial, Full-Text & Vector Indexes",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Standard B-trees only sort one dimension cleanly, so databases add SIMD/compiled engines for CPU speed, data cubes for precomputed totals, R-trees for maps, inverted indexes for text search, and HNSW/IVF graphs for AI semantic search.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>SIMD</strong> (Single Instruction, Multiple Data: CPU processes batches in 1 cycle)</span>
+        <span class="term-chip">&middot; <strong>R-tree / GiST</strong> (2D/3D spatial bounding-box index, e.g., PostGIS)</span>
+        <span class="term-chip">&middot; <strong>Inverted Index</strong> (term &rarr; postings list of doc IDs: Lucene, Postgres GIN)</span>
+        <span class="term-chip">&middot; <strong>RAG</strong> (Retrieval-Augmented Generation: grounding LLM answers with search)</span>
+        <span class="term-chip">&middot; <strong>IVF / HNSW</strong> (approximate vector indexes trading tiny recall loss for speed)</span>
+      </div>
+
+      <h4>Three Specialized Multi-Dimensional Indexes</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 132" width="640" height="132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing 2D spatial R-tree boxes, inverted full-text postings list, and HNSW multi-layer vector graph">
+          <!-- Spatial -->
+          <rect x="10" y="12" width="198" height="108" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="109" y="29" text-anchor="middle" font-size="8.4" font-weight="700" fill="#003366">1. Spatial (R-tree / PostGIS)</text>
+          <rect x="26" y="40" width="166" height="60" rx="3" fill="#fff" stroke="#cbd5e1"/>
+          <rect x="38" y="48" width="54" height="36" fill="#dbeafe" stroke="#003366" stroke-dasharray="3 2"/>
+          <rect x="106" y="56" width="66" height="36" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <circle cx="52" cy="60" r="3" fill="#003366"/><circle cx="72" cy="70" r="3" fill="#003366"/>
+          <circle cx="122" cy="68" r="3" fill="#1c5b2a"/><circle cx="148" cy="78" r="3" fill="#1c5b2a"/>
+          <text x="109" y="112" text-anchor="middle" font-size="6.9" fill="#475569">Filters lat &amp; lon box at once</text>
+
+          <!-- Full-Text -->
+          <rect x="220" y="12" width="200" height="108" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="320" y="29" text-anchor="middle" font-size="8.4" font-weight="700" fill="#8f5600">2. Inverted Index (Lucene/GIN)</text>
+          <rect x="234" y="42" width="172" height="22" rx="3" fill="#fff" stroke="#b45309"/>
+          <text x="244" y="56" font-size="7.2" fill="#334155"><tspan font-weight="700" fill="#8f5600">"cardiac"</tspan> &rarr; [2000, 4000, 6000]</text>
+          <rect x="234" y="70" width="172" height="22" rx="3" fill="#fff" stroke="#b45309"/>
+          <text x="244" y="84" font-size="7.2" fill="#334155"><tspan font-weight="700" fill="#8f5600">"oncolog"</tspan> &rarr; [2000, 4000, 9100]</text>
+          <text x="320" y="112" text-anchor="middle" font-size="6.9" fill="#78350f">Bitwise AND + trigrams / edit dist</text>
+
+          <!-- Vector HNSW -->
+          <rect x="432" y="12" width="198" height="108" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="531" y="29" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1c5b2a">3. Vector HNSW (pgvector/Faiss)</text>
+          <rect x="448" y="40" width="166" height="20" rx="3" fill="#fff" stroke="#1c5b2a"/>
+          <text x="531" y="53" text-anchor="middle" font-size="6.8" fill="#1c5b2a">Top layer: sparse long hops</text>
+          <line class="anim-flow" x1="531" y1="60" x2="531" y2="70" stroke="#1c5b2a" stroke-width="1.3"/>
+          <rect x="448" y="70" width="166" height="26" rx="3" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="531" y="86" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">Bottom layer: dense local zoom</text>
+          <text x="531" y="112" text-anchor="middle" font-size="6.9" fill="#1c5b2a">Cosine / Euclidean · approx. fast</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Fast OLAP CPU execution:</strong> <strong>Query compilation</strong> generates native machine code (LLVM / JIT); <strong>vectorized processing</strong> processes column batches in tight loops with <strong>SIMD</strong> instructions, sequential memory access, and operations directly on compressed bitmaps.</li>
+        <li><strong>Materialized views &amp; OLAP data cubes:</strong> Virtual views just expand SQL; materialized views persist results on disk (updated on write or via systems like Materialize). Data cubes precompute grids of aggregates (<code>SUM</code>/<code>COUNT</code>) across chosen dimensions for instant rollups, but cannot slice by unincluded columns (like price &gt; $100).</li>
+        <li><strong>Two meanings of "vector":</strong> In vectorized query execution, a vector is a <em>batch of bits/values</em> for CPU speed. In semantic search, a <strong>vector embedding</strong> is an array of 1,000+ floating-point numbers representing meaning (e.g., "cancel subscription" sits near "close account").</li>
+        <li><strong>Full-text extras:</strong> Lucene (used by Elasticsearch/Solr) merges SSTable-like inverted index segments. <strong>Trigrams</strong> (3-char substrings) enable arbitrary substring/regex search; <strong>Levenshtein automata</strong> find fuzzy matches within edit distance 1-2.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Vector Index Type</th><th>How It Searches</th><th>Accuracy vs. Speed</th></tr>
+        <tr><td><strong>Flat</strong></td><td>Compares query vector against every vector</td><td>100% exact · slow at scale</td></tr>
+        <tr><td><strong>IVF</strong> (Inverted File)</td><td>Clusters space into centroids; checks <code>probes</code> nearest</td><td>Approximate · tunable via probes</td></tr>
+        <tr><td><strong>HNSW</strong></td><td>Multi-layer proximity graph zooming top &rarr; bottom</td><td>Approximate · very fast, higher RAM</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Concatenated B-Tree for Map Bounding Boxes):</strong> A B-tree on <code>(latitude, longitude)</code> cannot filter both coordinates at once: it scans all longitudes within the latitude band (or vice versa). Use PostGIS R-tree/GiST, Bkd-trees, space-filling curves, or H3 hexagonal grids.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>-- Compare Postgres full-text GIN index vs leading-wildcard LIKE:
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id FROM ch04_search WHERE tsv @@ to_tsquery('english', 'cardiac &amp; oncology');</code></pre>
+    `,
+    tip: "Do not confuse SIMD 'vectorized execution' with LLM 'vector embeddings': one batches CPU bits, the other maps text/images into high-dimensional meaning space.",
+    selfCheck: [
+      { q: "Why can't a concatenated B-tree index on (latitude, longitude) efficiently answer a rectangular map search?", a: "It sorts first by latitude, so once you restrict latitude you still have to filter longitudes anywhere from pole to pole (no simultaneous 2D pruning)." },
+      { q: "Why can't an OLAP data cube answer 'share of sales from items over $100' if price is not a cube dimension?", a: "Data cubes only precompute aggregates along their chosen dimensions; slicing by anything omitted requires falling back to raw fact rows." },
+      { q: "What trade-off do IVF and HNSW vector indexes make compared to a Flat index?", a: "They return approximate nearest neighbors much faster by searching only promising partitions or graph neighborhoods instead of comparing every vector." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.8 Hands-On Lab: Index-Only Scans, Bloat & GIN (Postgres 18)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Running Chapter 4's core storage ideas on our local Apple Silicon Mac mini (PostgreSQL 18.4) turned theory into hard numbers: covering indexes cut buffers 41x, 4 extra B-tree indexes slowed inserts 4.6x, plain VACUUM left a 75%-deleted table at 38 MB, and GIN full-text search beat LIKE by 135x.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>INCLUDE</strong> (Postgres covering-index syntax storing non-search columns in leaves)</span>
+        <span class="term-chip">&middot; <strong>VACUUM FULL</strong> (rewrites entire table with exclusive lock to return disk to OS)</span>
+        <span class="term-chip">&middot; <strong>tsvector / tsquery</strong> (Postgres built-in stemmed full-text tokens &amp; queries)</span>
+      </div>
+
+      <h4>Real PostgreSQL 18.4 Scoreboard (Local Mac Mini)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 168" width="640" height="168" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Measured PostgreSQL 18.4 results for Index Only Scan, write overhead, VACUUM bloat, and GIN full-text search">
+          <!-- Exp 1 -->
+          <rect x="10" y="10" width="304" height="72" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="22" y="27" font-size="8.2" font-weight="700" fill="#003366">Exp 1: 500K rows &rarr; Latest 200 alerts</text>
+          <rect x="22" y="34" width="218" height="17" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="28" y="46" font-size="7" font-weight="700" fill="#8f5600">Regular Index Scan: 204 buf · 0.319 ms</text>
+          <rect x="22" y="56" width="16" height="17" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="44" y="68" font-size="7.1" font-weight="700" fill="#1c5b2a">Covering + VACUUM: 5 buf · 0.079 ms (Heap: 0)</text>
+
+          <!-- Exp 2 -->
+          <rect x="326" y="10" width="304" height="72" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="338" y="27" font-size="8.2" font-weight="700" fill="#003366">Exp 2: 200K random inserts (write cost)</text>
+          <rect x="338" y="34" width="52" height="17" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="396" y="46" font-size="7.1" font-weight="700" fill="#1c5b2a">0 indexes: 254 ms · 12 MB</text>
+          <rect x="338" y="56" width="234" height="17" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="344" y="68" font-size="7" font-weight="700" fill="#991b1b">4 B-trees: 1,174 ms (4.6x slower!) · 21 MB</text>
+
+          <!-- Exp 3 -->
+          <rect x="10" y="90" width="304" height="68" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="22" y="107" font-size="8.2" font-weight="700" fill="#003366">Exp 3: Delete 75% of 200K rows</text>
+          <rect x="22" y="114" width="218" height="16" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="28" y="125" font-size="6.9" font-weight="700" fill="#8f5600">Plain VACUUM (12.6 ms): still 38 MB on OS!</text>
+          <rect x="22" y="135" width="54" height="16" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="82" y="146" font-size="7" font-weight="700" fill="#1c5b2a">VACUUM FULL (57.6 ms): 9.5 MB (4x smaller)</text>
+
+          <!-- Exp 4 -->
+          <rect x="326" y="90" width="304" height="68" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="338" y="107" font-size="8.2" font-weight="700" fill="#003366">Exp 4: 200K clinical notes text search</text>
+          <rect x="338" y="114" width="234" height="16" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="344" y="125" font-size="6.9" font-weight="700" fill="#991b1b">LIKE '%cardiac%': 15.402 ms · 6,061 buf</text>
+          <rect x="338" y="135" width="14" height="16" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="358" y="146" font-size="7" font-weight="700" fill="#1c5b2a">GIN tsvector: 0.114 ms (135x!) · 107 buf</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Experiment</th><th>Baseline</th><th>Optimized / Alternate</th><th>Disk Cost</th></tr>
+        <tr><td><strong>1. Index-Only Scan</strong></td><td><code>0.319 ms</code> · <code>204</code> buf</td><td><code>0.079 ms</code> · <code>5</code> buf (<strong>4.0x</strong>)</td><td>Covering idx <code>24 MB</code> vs PK <code>11 MB</code></td></tr>
+        <tr><td><strong>2. 4 extra B-trees</strong></td><td><code>254 ms</code> (0 indexes)</td><td><code>1,174 ms</code> (<strong>4.6x slower</strong>)</td><td><code>12 MB &rarr; 21 MB</code></td></tr>
+        <tr><td><strong>3. 75% delete bloat</strong></td><td>Plain <code>VACUUM</code>: <code>38 MB</code></td><td><code>VACUUM FULL</code>: <code>9.5 MB</code></td><td><code>VACUUM FULL</code> takes exclusive lock!</td></tr>
+        <tr><td><strong>4. Full-text search</strong></td><td><code>LIKE</code>: <code>15.402 ms</code></td><td><code>GIN</code>: <code>0.114 ms</code> (<strong>135x</strong>)</td><td>GIN idx <code>17 MB</code> (<code>598 ms</code> build)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Running VACUUM FULL in Production Peak Hours):</strong> <code>VACUUM FULL</code> rewrites the entire table and holds an <code>ACCESS EXCLUSIVE</code> lock, blocking all reads and writes. Use plain <code>VACUUM</code>/autovacuum for routine maintenance, or tools like <code>pg_repack</code> if you must shrink disk space online.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>psql -h localhost -p 5432 -d alertfeed -v ON_ERROR_STOP=1 -f notes/ch04-lab.sql</code></pre>
+    `,
+    tip: "Measure storage trade-offs directly in Postgres with EXPLAIN (ANALYZE, BUFFERS) and pg_size_pretty: buffer counts stay rock-steady even when OS caching makes millisecond timings noisy.",
+    selfCheck: [
+      { q: "Why did deleting 75% of rows followed by plain VACUUM keep ch04_bloat at 38 MB on disk?", a: "Plain VACUUM marks dead tuples reusable for future inserts inside Postgres, but usually cannot truncate empty space out of the middle of an OS file." },
+      { q: "Why did 4 extra B-tree indexes slow 200K random inserts down 4.6x?", a: "Every single INSERT had to update 4 separate sorted B-tree index structures on scattered pages in addition to appending to the heap." },
+      { q: "Why was GIN full-text search 135x faster than LIKE '%cardiac%'?", a: "A leading wildcard prevents B-tree use so Postgres scanned all 200,000 rows (6,061 buffers). GIN jumped straight to the inverted postings list for cardiac & oncology." }
+    ]
   }
 ];

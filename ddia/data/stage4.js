@@ -449,5 +449,146 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 3,
     "explanation": "<p><code>UNION</code> deduplicates visited rows so cycles terminate, while <code>UNION ALL</code> keeps revisiting them forever unless you add an explicit <code>CYCLE</code> clause or track a visited-path array. Graph query engines track traversal semantics natively.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Whenever writing recursive SQL against real-world data, assume cycles exist and guard against them explicitly.</p>"
+  },
+  {
+    "id": "ddia_c4_v1",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "Under GDPR erasure requirements, why can physically guaranteeing immediate deletion of a row be harder in an LSM-tree than updating a row in place?",
+    "options": [
+      "Old copies stay in SSTables until tombstones compact down.",
+      "LSM-trees prohibit compaction whenever any user row holds personal text fields.",
+      "Bloom filters permanently expose the plaintext value of every deleted key.",
+      "SSTables cannot store encryption keys, blocking any crypto-shredding approach."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Deleting in an LSM-tree appends a tombstone, leaving older values sitting on disk across upper/lower immutable levels until full compaction reaches them. Timely deletion requires specialized compaction policies or encryption keys.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Logical deletion via tombstone is instant; physical removal waits for compaction unless designed for it.</p>"
+  },
+  {
+    "id": "ddia_c4_v2",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "How does a <em>copy-on-write</em> B-tree engine like LMDB achieve crash recovery without maintaining a classic WAL?",
+    "options": [
+      "It buffers all tree modifications exclusively in battery-backed CPU registers.",
+      "New pages write elsewhere; the root swaps atomically.",
+      "It appends unsorted CSV rows to disk and rebuilds the whole tree on restart.",
+      "It disables OS caching completely so partial page writes cannot happen."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Because existing pages are never overwritten in place, a crash halfway through leaves the previous tree snapshot untouched and valid. Once all new pages flush, one atomic root update switches readers cleanly (also helping snapshot isolation).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Copy-on-write trades extra page allocation for lock-free snapshots and crash-safe root swaps.</p>"
+  },
+  {
+    "id": "ddia_c4_v3",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "An application stores 100 KB blobs keyed by 16-byte IDs inside a standard LSM-tree and suffers brutal write amplification during compaction. What architectural refinement (used by WiscKey) fixes this?",
+    "options": [
+      "Raise the Bloom filter allocation from 10 bits/key to 1,000 bits/key.",
+      "Disable background compaction entirely and rely on unbounded L0 segments.",
+      "Separate large values into a log file; compact only small keys and pointers.",
+      "Switch compaction from sequential mergesort to random 4 KiB page overwrites."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Compacting tiny keys alongside huge 100 KB values rewrites massive blobs repeatedly for no sorting benefit. Key-value separation keeps SSTables tiny and leaves large values in an append-only value log.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> When values dwarf keys, compacting keys separately slashes write amplification dramatically.</p>"
+  },
+  {
+    "id": "ddia_c4_v4",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "A RocksDB service exhibits rock-steady 2 ms p95 latency normally, then suddenly spikes to 800 ms stalls during peak traffic despite low CPU. Which LSM failure mode fits best?",
+    "options": [
+      "Postgres visibility-map corruption forcing Heap Fetches on every read.",
+      "A 500-level B-tree depth explosion from overly long interior boundary keys.",
+      "Hash collision inside an in-memory map scanning unindexed 500-byte values.",
+      "Compaction lagged writes, filling the memtable (backpressure)."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>When flush/compaction cannot keep pace with incoming writes, LSM engines apply backpressure, stalling incoming writes (and sometimes reads) until segments drain. Monitoring L0 file count catches this early.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Flat average latency can hide LSM compaction stalls; alert on L0 backlog and p99 spikes.</p>"
+  },
+  {
+    "id": "ddia_c4_v5",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "Look at the two 4-level storage designs below. Why does abbreviating boundary keys in <em>interior</em> B-tree pages boost read performance?",
+    "options": [
+      "More keys fit per page, raising fan-out and cutting depth.",
+      "Shorter keys let interior pages skip fsync and bypass the WAL completely.",
+      "Abbreviating keys converts random B-tree writes into sequential LSM flushes.",
+      "Interior pages become Bloom filters able to answer range queries in 1 hop."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Interior pages only need enough prefix bytes to distinguish child ranges. Packing more boundaries into a fixed 8 KiB or 16 KiB page raises branching factor, shrinking tree height and reducing page reads.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Higher branching factor = flatter tree = fewer page reads on every lookup.</p>",
+    "svg": "<svg viewBox=\"0 0 560 80\" width=\"560\" height=\"80\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"12\" y=\"12\" width=\"260\" height=\"56\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/><text x=\"142\" y=\"31\" text-anchor=\"middle\" font-size=\"8.1\" font-weight=\"700\" fill=\"#8f5600\">Full Keys (low branching)</text><text x=\"142\" y=\"48\" text-anchor=\"middle\" font-size=\"7.3\" fill=\"#334155\">8 KiB page fits ~80 keys &rarr; deeper tree</text><rect x=\"288\" y=\"12\" width=\"260\" height=\"56\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"418\" y=\"31\" text-anchor=\"middle\" font-size=\"8.1\" font-weight=\"700\" fill=\"#1c5b2a\">Abbreviated Keys (high branching)</text><text x=\"418\" y=\"48\" text-anchor=\"middle\" font-size=\"7.3\" fill=\"#1c5b2a\">8 KiB page fits ~500 keys &rarr; 3-4 levels</text></svg>"
+  },
+  {
+    "id": "ddia_c4_v6",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "A cloud analytics pipeline stores 10 TB of Parquet files in S3. Users ask to add row-level updates/deletes, zero-copy snapshots, and a shared governance catalog for Trino and Spark. Which components complete the architecture?",
+    "options": [
+      "Replace Parquet with InnoDB heap files and mount S3 over NFSv3.",
+      "Add a table format (Iceberg/Delta) plus a REST data catalog (Polaris/Unity).",
+      "Put a single PostgreSQL B-tree primary key in front of every S3 byte range.",
+      "Move all 10 TB into Redis hashes with async RDB disk snapshots nightly."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Modern decoupled analytics splits cleanly: query engines (Trino/Spark) read table metadata from a catalog (Polaris/Unity), resolve valid immutable Parquet files via a table format (Iceberg/Delta), and scan compressed columns from object storage.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Know the four decoupled warehouse layers: engine, catalog, table format, storage format.</p>"
+  },
+  {
+    "id": "ddia_c4_v7",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "An engineer creates an <code>INCLUDE</code> covering index on a rapidly updated Postgres table and adds 6 large <code>TEXT</code> columns to eliminate heap fetches. What unintended downside is most likely?",
+    "options": [
+      "B-tree depth shrinks below 1, disabling all range queries on the primary key.",
+      "Autovacuum refuses to mark covering index pages inside the visibility map.",
+      "Lower branching factor, huge index bloat, and slower HOT/normal updates.",
+      "Postgres silently drops the table's heap file and clusters rows on the index."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Packing wide columns into B-tree leaves reduces keys per page, inflates disk/RAM footprint, increases WAL traffic, and can disable Postgres HOT (Heap-Only Tuple) updates when indexed columns change.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Keep covering indexes lean; include only small, stable columns needed on the hottest read.</p>"
+  },
+  {
+    "id": "ddia_c4_v8",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "Why does deleting a huge batch of historical rows from a 500 GB production Postgres table rarely warrant running <code>VACUUM FULL</code> during business hours?",
+    "options": [
+      "<code>VACUUM FULL</code> leaves table bloat unchanged unless run three times in a row.",
+      "<code>VACUUM FULL</code> disables WAL logging, risking silent corruption on failover.",
+      "<code>VACUUM FULL</code> converts B-tree indexes permanently into unsorted heap files.",
+      "It takes an <code>ACCESS EXCLUSIVE</code> lock, blocking all live reads and writes."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>VACUUM FULL</code> rebuilds the entire table file under an exclusive lock, causing downtime on busy production tables. Use regular <code>VACUUM</code>/autovacuum for reuse, or online repack tools (e.g., <code>pg_repack</code>) if you must shrink disk.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Reserve <code>VACUUM FULL</code> for maintenance windows or dev labs; never fire it casually in prod.</p>"
+  },
+  {
+    "id": "ddia_c4_v9",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "A multi-tenant SaaS serves 10,000 tiny, strictly isolated customers with low concurrency and no cross-tenant joins. Which storage deployment idea from Chapter 4 fits surprisingly well?",
+    "options": [
+      "An embedded DB instance per tenant (e.g., SQLite) avoiding network hops.",
+      "One giant global HNSW vector graph holding all tenants' SQL rows inline.",
+      "A single wide-column HBase table sorted by random JSON payload strings.",
+      "One shared memory-only Memcached cluster serving as the system of record."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Embedded databases like SQLite or DuckDB run inside your app process against local files with zero network overhead. For tiny, strictly isolated tenants, one embedded DB per tenant simplifies isolation, backups, and migration.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Embedded DBs aren't just for phones; they shine for isolated single-tenant workloads too.</p>"
+  },
+  {
+    "id": "ddia_c4_v10",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Very Hard",
+    "question": "A team builds a hybrid search engine for customer help docs needing (a) exact error-code matches like <code>ERR_504</code> and (b) conceptual matches like 'close account' finding 'cancel subscription'. Which combination fits cleanly?",
+    "options": [
+      "Only a B-tree primary key on document ID and a leading-wildcard LIKE query.",
+      "Inverted index (Lucene/GIN) for exact terms + vector index (HNSW/IVF) for meaning.",
+      "Only an OLAP data cube precomputing word counts grouped by calendar month.",
+      "A single 10-bit Bloom filter replacing both keyword and semantic indexes."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Exact codes/typos shine with inverted indexes (and trigrams/fuzzy automata), while paraphrased intent shines with dense floating-point vector embeddings searched via HNSW/IVF. Modern RAG pipelines combine both.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Hybrid search pairs lexical precision (inverted index) with semantic recall (vector index).</p>"
   }
 ];

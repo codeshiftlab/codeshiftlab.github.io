@@ -462,5 +462,146 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Despite the name, GraphQL is a client-driven API layer, not a graph DB engine. Its intentional restrictions protect backend OLTP services from expensive client-supplied queries, and duplicating nested fields in a JSON response is fine for UI convenience.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> GraphQL shapes API payloads safely; use Cypher, GQL, or recursive SQL for graph traversals.</p>"
+  },
+  {
+    "id": "ddia_c4_m1",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "In an LSM-tree, how does <em>leveled compaction</em> differ from <em>size-tiered compaction</em>?",
+    "options": [
+      "Leveled keeps fixed-size key-range SSTables per level, aiding reads and space.",
+      "Leveled skips background merges entirely and keeps one growing WAL file forever.",
+      "Size-tiered partitions keys alphabetically at L1 to eliminate duplicate lookups.",
+      "Size-tiered always uses less temporary disk headroom during large compactions."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Size-tiered compaction merges small segments into huge ones (great for write bursts, bigger temp disk cost). Leveled compaction partitions each level (L1, L2...) into non-overlapping key ranges for tighter space and faster reads.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Write-heavy &rarr; size-tiered; read-heavy or tight disk &rarr; leveled compaction.</p>"
+  },
+  {
+    "id": "ddia_c4_m2",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "Why does a B-tree write every modification to a Write-Ahead Log (WAL) and call <code>fsync</code> before modifying tree pages in place?",
+    "options": [
+      "To convert B-tree random reads into sequential disk scans during analytics.",
+      "To recover from crashes, partial splits, or torn pages.",
+      "To let Bloom filters skip unused leaf pages during ordered range scans.",
+      "To shrink the B-tree page size from 16 KiB down to 4 KiB dynamically."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Splitting a B-tree page updates multiple pages on disk. Recording intent in an append-only WAL flushed via <code>fsync</code> lets the database replay and restore consistency after any crash.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> WAL is the insurance policy that makes in-place page overwrites crash-safe.</p>"
+  },
+  {
+    "id": "ddia_c4_m3",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "Why does our local Postgres 18.4 lab report <code>Heap Fetches: 0</code> on a covering index <em>only after</em> running <code>VACUUM</code>?",
+    "options": [
+      "Covering indexes stay completely empty until VACUUM sorts their leaf pages.",
+      "Postgres forbids Index Only Scans unless the table uses MySQL InnoDB clustering.",
+      "Indexes lack MVCC visibility bits; VACUUM updates the visibility map for pages.",
+      "VACUUM copies every table column into RAM, bypassing the B-tree entirely."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>In Postgres, transaction visibility lives on heap pages, not inside indexes. <code>VACUUM</code> marks unchanged pages all-visible in the visibility map so Index-Only Scans know they can skip heap checks.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fast Index-Only Scans depend on healthy autovacuum keeping the visibility map fresh.</p>"
+  },
+  {
+    "id": "ddia_c4_m4",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "In the Postgres bloat lab below, 75% of 200K rows were deleted and plain <code>VACUUM</code> ran. Why did the table stay <code>38 MB</code> until <code>VACUUM FULL</code>?",
+    "options": [
+      "Plain VACUUM never touches deleted rows until autovacuum runs ten times.",
+      "Postgres stores deleted rows permanently as immutable LSM tombstones on disk.",
+      "Deleting 75% of rows doubles B-tree branching factor, locking OS file size.",
+      "Plain VACUUM marks gaps reusable internally without shrinking the OS file."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Free space left inside the middle of a heap file cannot easily be returned to the OS. Plain <code>VACUUM</code> frees slots for future inserts; <code>VACUUM FULL</code> rewrites the whole file (holding an exclusive lock) to shrink it back to <code>9.5 MB</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Routine <code>VACUUM</code> prevents runaway growth; <code>VACUUM FULL</code> reclaims disk at the cost of an exclusive lock.</p>",
+    "svg": "<svg viewBox=\"0 0 560 76\" width=\"560\" height=\"76\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"12\" y=\"14\" width=\"164\" height=\"48\" rx=\"5\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"94\" y=\"34\" text-anchor=\"middle\" font-size=\"8.2\" font-weight=\"700\" fill=\"#003366\">Before Delete (200K)</text><text x=\"94\" y=\"49\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#003366\">38 MB</text><rect x=\"198\" y=\"14\" width=\"164\" height=\"48\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/><text x=\"280\" y=\"34\" text-anchor=\"middle\" font-size=\"8.2\" font-weight=\"700\" fill=\"#8f5600\">Plain VACUUM (50K)</text><text x=\"280\" y=\"49\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#8f5600\">Still 38 MB</text><rect x=\"384\" y=\"14\" width=\"164\" height=\"48\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"466\" y=\"34\" text-anchor=\"middle\" font-size=\"8.2\" font-weight=\"700\" fill=\"#1c5b2a\">VACUUM FULL (50K)</text><text x=\"466\" y=\"49\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#1c5b2a\">9.5 MB (-75%)</text></svg>"
+  },
+  {
+    "id": "ddia_c4_m5",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "Why do <em>wide-column</em> databases like Google Bigtable and Apache HBase differ from <em>column-oriented</em> warehouses like Parquet or Snowflake?",
+    "options": [
+      "Wide-column keeps rows together; columnar separates columns.",
+      "Wide-column stores forbid secondary indexes; columnar requires B-tree heaps.",
+      "Wide-column stores run only in RAM; columnar stores run only on tape/HDD.",
+      "Wide-column and columnar are exact synonyms using identical byte layouts."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><em>Wide-column</em> describes a flexible data model (many optional columns per row) stored row-by-row inside SSTables/column families. <em>Column-oriented</em> describes physical storage separating each column for analytical scans and compression.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never confuse 'wide-column' (row layout) with 'columnar' (column layout).</p>"
+  },
+  {
+    "id": "ddia_c4_m6",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "What is the <em>main</em> counterintuitive reason in-memory databases (like VoltDB or SingleStore) outperform disk-based engines on hot working sets?",
+    "options": [
+      "They skip CPU instruction caches and read RAM straight over the PCIe bus.",
+      "They avoid encoding in-memory structures into disk-oriented byte formats.",
+      "Disk-based engines cannot cache frequently read pages inside OS memory.",
+      "In-memory engines eliminate all network serialization between clients and DB."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>With enough RAM, disk-based engines already serve hot reads from OS page cache. In-memory DBs win primarily by stripping out disk-format marshaling, page-buffer locks, and on-disk index bookkeeping.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> The in-memory speed edge comes from simpler memory layouts, not just skipping SSD reads.</p>"
+  },
+  {
+    "id": "ddia_c4_m7",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "In a modern decoupled cloud data lakehouse, what role does a <em>table format</em> (Apache Iceberg or Delta Lake) perform on top of Parquet files?",
+    "options": [
+      "It compiles SQL queries into SIMD machine code inside browser clients.",
+      "It converts columnar files back into MySQL InnoDB clustered B-tree pages.",
+      "It tracks table files, schemas, ACID, and time travel.",
+      "It replaces cloud object storage with a local embedded SQLite instance."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Parquet defines bytes inside a single immutable file. Table formats sit one layer higher, tracking table snapshots, inserts/deletes, schema evolution, GC, and concurrent transactions across thousands of files.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Storage format (Parquet) = bytes per file; table format (Iceberg/Delta) = table metadata &amp; ACID.</p>"
+  },
+  {
+    "id": "ddia_c4_m8",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "Why must a columnar database sort <em>entire rows together</em> (by e.g. <code>date_key, product_sk</code>) rather than sorting each column independently?",
+    "options": [
+      "Independent sorting prevents RLE compression from finding repeated values.",
+      "Object stores reject Parquet files whose columns share differing lengths.",
+      "Vectorized SIMD operators require every column to hold identical numbers.",
+      "It breaks row alignment so entry k drifts across columns."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Column stores reconstruct a row by picking position <code>k</code> from every column. Sorting columns independently destroys that mapping. Whole-row sorting keeps alignment intact while unlocking huge RLE compression on the leading sort key.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always sort rows as a tuple across all columns, leading with your hottest range filter.</p>"
+  },
+  {
+    "id": "ddia_c4_m9",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "Why does a standard concatenated B-tree index on <code>(latitude, longitude)</code> perform poorly for rectangular map viewport queries?",
+    "options": [
+      "It can narrow latitude OR longitude, not prune both dimensions simultaneously.",
+      "B-trees cannot index negative floating-point numbers like west longitudes.",
+      "PostgreSQL disallows two-column indexes on geographic coordinate columns.",
+      "Rectangular map queries require full-text trigram tokenization on floats."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>A concatenated B-tree sorts by latitude first, so any latitude slice still holds longitudes spanning the whole globe. Spatial indexes like R-trees / PostGIS GiST or Bkd-trees partition 2D space together.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Multi-column B-trees filter left-to-right; simultaneous 2D/3D boxes need spatial indexes.</p>"
+  },
+  {
+    "id": "ddia_c4_m10",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Medium",
+    "question": "How does a <em>clustered index</em> (MySQL InnoDB PK) differ from PostgreSQL's <em>heap file</em> layout?",
+    "options": [
+      "Clustered indexes store rows in random order; heaps keep rows globally sorted.",
+      "Clustered indexes put full rows inside index leaves; heaps store rows separately.",
+      "Heap files require one global lock on reads; clustered indexes forbid updates.",
+      "Heap files forbid secondary indexes; clustered indexes forbid foreign keys."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Clustered indexes embed row data right inside the B-tree leaves (zero extra hop for PK reads, though secondary indexes store the PK and do a second lookup). Heap files keep rows separately and indexes point to row slots.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Clustered PKs shine for PK range reads; heaps avoid duplicating wide PKs inside every secondary index.</p>"
   }
 ];

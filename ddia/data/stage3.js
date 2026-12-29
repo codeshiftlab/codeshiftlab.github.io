@@ -464,5 +464,146 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 0,
     "explanation": "<p>MongoDB's aggregation pipeline transforms documents stage by stage: <code>$match</code> filters rows early (like <code>WHERE</code>), and <code>$group</code> aggregates buckets (like <code>GROUP BY</code>). Both engines converge toward the same declarative relational concepts.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Put <code>$match</code> before <code>$group</code> in pipelines so indexes shrink the working set early.</p>"
+  },
+  {
+    "id": "ddia_c4_h1",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "NVMe SSDs have no moving read/write heads. Why do sequential writes (LSM-trees) still achieve higher throughput and longer drive life than random writes (B-trees)?",
+    "options": [
+      "Flash writes 4 KiB pages; erasing 512 KiB blocks forces GC.",
+      "NVMe controllers spin flash platters faster whenever sequential offsets arrive.",
+      "B-trees disable SSD write caches automatically unless mounted with tmpfs.",
+      "Random writes bypass PCIe lanes and fall back to slower legacy SATA links."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>SSD garbage collection must copy surviving valid 4 KiB pages before erasing a 512 KiB block. Random writes mix live and dead pages in every block, multiplying background GC writes and flash wear.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Flash erase-block physics still reward big sequential writes over scattered 4 KiB updates.</p>"
+  },
+  {
+    "id": "ddia_c4_h2",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "A team benchmarks an empty RocksDB instance for 60 seconds and concludes LSM-trees deliver 5x higher write throughput than Postgres. What benchmarking flaw could skew this result?",
+    "options": [
+      "Empty LSM-trees force synchronous fsync on every single Bloom filter bit.",
+      "An empty LSM-tree has zero compaction fighting live writes.",
+      "RocksDB disables its WAL automatically until the database exceeds 100 GB.",
+      "Postgres runs VACUUM FULL continuously during the first 60 seconds of inserts."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>During initial load, no SSTables exist to compact yet, so 100% of disk bandwidth serves new writes. Once the DB fills, compaction competes for I/O and write amplification shows its real steady-state cost.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never trust a short, empty-database storage benchmark; measure steady-state compaction.</p>"
+  },
+  {
+    "id": "ddia_c4_h3",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "Why do Bloom filters provide <em>zero</em> speedup for LSM-tree range queries like <code>SELECT * FROM logs WHERE ts BETWEEN '10:00' AND '10:05'</code>?",
+    "options": [
+      "Bloom filters only index integer keys and ignore all timestamp columns.",
+      "SSTables discard Bloom filters immediately after the first level L1 merge.",
+      "Filters check exact hashed keys, not values in a range.",
+      "Range scans bypass RAM memtables and read strictly from cold archive tape."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>You cannot hash every possible timestamp/key in a continuous interval. Therefore, LSM range queries must inspect overlapping SSTables and merge their sorted streams in parallel.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Bloom filters rescue missing point lookups; B-trees still shine for predictable range scans.</p>"
+  },
+  {
+    "id": "ddia_c4_h4",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "Look at the two compressed bitmaps below for a columnar warehouse. How does the engine evaluate <code>WHERE product_sk = 30 AND store_sk = 3</code>?",
+    "options": [
+      "Decompress both full rows into JSON and compare field strings sequentially.",
+      "Sort each bitmap independently before intersecting matching row counts.",
+      "Run a B-tree nested loop join probing every distinct product key on disk.",
+      "Compute a fast vectorized bitwise AND directly across the aligned bitmaps."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Because row <code>k</code> occupies position <code>k</code> in every column, bitmap indexes answer multi-column filters with ultra-fast CPU bitwise <code>AND</code>/<code>OR</code> instructions directly on compact (often RLE/Roaring) bitmaps.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Aligned bitmaps + SIMD turn multi-filter warehouse predicates into blazing bitwise math.</p>",
+    "svg": "<svg viewBox=\"0 0 560 88\" width=\"560\" height=\"88\" xmlns=\"http://www.w3.org/2000/svg\"><text x=\"16\" y=\"25\" font-size=\"8.2\" font-weight=\"700\" fill=\"#003366\">product_sk = 30:</text><text x=\"132\" y=\"25\" font-size=\"9\" font-family=\"monospace\" fill=\"#003366\">0 1 0 1 1 0 0 1</text><text x=\"16\" y=\"48\" font-size=\"8.2\" font-weight=\"700\" fill=\"#8f5600\">store_sk = 3:</text><text x=\"132\" y=\"48\" font-size=\"9\" font-family=\"monospace\" fill=\"#8f5600\">1 1 0 0 1 0 1 0</text><line x1=\"16\" y1=\"56\" x2=\"290\" y2=\"56\" stroke=\"#003366\" stroke-width=\"1.2\"/><text x=\"16\" y=\"73\" font-size=\"8.2\" font-weight=\"700\" fill=\"#1c5b2a\">Bitwise AND:</text><text x=\"132\" y=\"73\" font-size=\"9\" font-family=\"monospace\" font-weight=\"700\" fill=\"#1c5b2a\">0 1 0 0 1 0 0 0</text><rect x=\"308\" y=\"20\" width=\"238\" height=\"52\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"427\" y=\"42\" text-anchor=\"middle\" font-size=\"8.1\" font-weight=\"700\" fill=\"#1c5b2a\">Matches rows 1 &amp; 4 in 1 CPU op!</text><text x=\"427\" y=\"57\" text-anchor=\"middle\" font-size=\"7.3\" fill=\"#334155\">Works because row order aligns</text></svg>"
+  },
+  {
+    "id": "ddia_c4_h5",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "How does an <em>HNSW</em> vector index achieve far faster semantic similarity searches than a <em>Flat</em> index on 10M 1,000-dimensional embeddings?",
+    "options": [
+      "It searches sparse upper graph layers first, zooming down to dense local layers.",
+      "It rounds every float to 0 or 1 so embeddings fit inside a 10-bit Bloom filter.",
+      "It splits embeddings across R-tree bounding boxes using latitude and longitude.",
+      "It compares every single vector sequentially using slightly larger SIMD batches."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Hierarchical Navigable Small World (HNSW) indexes organize vectors into stacked proximity graphs. Jumping across sparse top links lands quickly near the target before exploring dense bottom links, trading tiny recall loss for huge speedups.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Flat = exact/slow; IVF/HNSW = approximate nearest-neighbor graphs for fast RAG search.</p>"
+  },
+  {
+    "id": "ddia_c4_h6",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "When tuning an <em>IVF (Inverted File)</em> vector index in <code>pgvector</code> or Faiss, what happens if you increase the query-time <code>probes</code> parameter?",
+    "options": [
+      "Queries run faster with less RAM because fewer cluster centroids are checked.",
+      "Recall improves because more clusters are checked, at higher query latency.",
+      "The index rebuilds its embedding model to output higher-dimensional vectors.",
+      "IVF converts into an exact R-tree guaranteeing zero approximate misses."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>IVF partitions vector space around cluster centroids. Raising <code>probes</code> inspects more nearby centroids, reducing missed neighbors across partition boundaries at the cost of extra distance computations.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Tune <code>probes</code> to balance recall accuracy against your p95 latency budget.</p>"
+  },
+  {
+    "id": "ddia_c4_h7",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "Why does an OLAP <em>data cube</em> answer precomputed dashboard queries instantaneously yet fail an ad-hoc query filtering <code>unit_price &gt; $100</code>?",
+    "options": [
+      "Data cubes store aggregates as immutable XML strings that forbid numeric filters.",
+      "Bitmap indexes cannot encode dollar amounts greater than 255 in RLE blocks.",
+      "Cubes only precompute grouped axes; omitted attributes need raw fact rows.",
+      "SQL engines drop support for WHERE clauses whenever reading materialized views."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>If <code>price</code> was not included as a dimension of the cube, the precomputed sums discard individual item prices. Warehouses keep raw fact rows alongside cubes for flexible ad-hoc slicing.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use data cubes to accelerate known dashboards, never as a replacement for raw facts.</p>"
+  },
+  {
+    "id": "ddia_c4_h8",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "How do <em>trigram</em> indexes and <em>Levenshtein automata</em> complement standard word-based inverted indexes in full-text search?",
+    "options": [
+      "They replace inverted indexes with B-trees to cut index disk size in half.",
+      "They convert documents into dense 1,000-dim LLM vectors for synonym search.",
+      "They disable stemming so queries only match exact case-sensitive prefixes.",
+      "Trigrams enable arbitrary substrings/regex; automata match typos by edit distance."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Word-based inverted indexes miss mid-word substrings and misspellings. Indexing 3-character n-grams enables substring/regex queries (at higher disk cost), while Levenshtein automata catch words within edit distance 1-2.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pair exact tokens with trigrams or fuzzy automata when users mistype or search substrings.</p>"
+  },
+  {
+    "id": "ddia_c4_h9",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "Compare <em>query compilation (JIT/LLVM)</em> and <em>vectorized processing</em> inside analytical SQL engines. What do both optimize to avoid interpreter overhead?",
+    "options": [
+      "Tight CPU loops, sequential RAM, SIMD, and compressed ops.",
+      "Random SSD seeks across scattered 8 KiB heap pages during point lookups.",
+      "Aggressive network compression between REST clients and Spring Boot pods.",
+      "Writing full-page WAL logs to guarantee durability during SELECT queries."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Row-by-row interpreters burn CPU on branch mispredictions and function calls. Both compiled codegen and SIMD batch-vectorization keep tight loops inside CPU caches and avoid decompressing whole columns needlessly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> In OLAP, once column I/O shrinks, CPU cache efficiency and SIMD become the next bottleneck.</p>"
+  },
+  {
+    "id": "ddia_c4_h10",
+    "topic": "Ch. 4: Storage & Retrieval",
+    "grade": "Ch. 4 • Hard",
+    "question": "In our Postgres 18.4 full-text lab, <code>LIKE '%cardiac%'</code> took <code>15.4 ms</code> (<code>6,061</code> buffers) while <code>GIN</code> took <code>0.114 ms</code> (<code>107</code> buffers). Why couldn't a regular B-tree fix <code>LIKE '%cardiac%'</code>?",
+    "options": [
+      "B-trees sort strictly by numeric hashes and reject alphabetical TEXT columns.",
+      "A leading wildcard breaks prefix sort order, forcing a full sequential scan.",
+      "Postgres B-trees only work on tables with fewer than 50,000 inserted rows.",
+      "B-trees cannot return more than 100 matching rows per single query plan."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>A B-tree can accelerate prefix matches (<code>'cardiac%'</code>), because strings starting with the same prefix sit contiguously. A leading <code>%</code> means the word can appear anywhere, requiring a full scan or an inverted/trigram index.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Leading-wildcard <code>LIKE</code> defeats B-trees; reach for GIN full-text or <code>pg_trgm</code>.</p>"
   }
 ];
