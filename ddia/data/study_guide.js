@@ -1459,6 +1459,14 @@ window.QUIZ_STUDY_GUIDE = [
     title: "3.1 Layered Data Models, Declarative Queries & Relational vs. Document",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Every data system stacks translation layers so your code can think in people, orders, or clinics instead of raw bytes on disk, and the model you pick shapes which questions feel effortless versus painful.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>JSON / JSONB</strong> (text JSON vs. Postgres binary-indexed JSON)</span>
+        <span class="term-chip">&middot; <strong>CMS</strong> (Content Management System)</span>
+        <span class="term-chip">&middot; <strong>ERP</strong> (Enterprise Resource Planning)</span>
+        <span class="term-chip">&middot; <strong>XML</strong> (tag-based markup format)</span>
+        <span class="term-chip">&middot; <strong>SPARQL</strong> (query language for RDF graphs)</span>
+      </div>
 
       <h4>Abstraction Layers: From App Objects to Physics</h4>
       <div class="svg-wrap">
@@ -1521,6 +1529,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Schema change</strong></td><td>Explicit migrations enforced on write</td><td>Flexible fields, validated by app on read</td></tr>
         <tr><td><strong>Ecosystem fit</strong></td><td>Finance, ERP, reporting, multi-entity OLTP</td><td>Catalogs, user profiles, CMS, event payloads</td></tr>
       </table>
+    
+      <div class="callout-watchout"><strong>Common Trap (Document DB for Connected Data):</strong> Nesting data into one big document works great when you always load the whole record by ID. The moment you need many-to-many joins or cross-document updates, you end up reimplementing joins slowly in application code.</div>
     `,
     tip: "Choose the data model around your dominant read and update patterns first, and remember that Postgres JSONB lets you mix strict columns with flexible sub-documents inside one system.",
     selfCheck: [
@@ -1535,6 +1545,13 @@ window.QUIZ_STUDY_GUIDE = [
     title: "3.2 Impedance Mismatch, ORMs, N+1 & Normalization Trade-Offs",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Converting nested in-memory objects into flat SQL tables creates friction ("impedance mismatch"), and hiding it behind an ORM can accidentally trigger dozens of tiny round-trip queries for a single screen.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>ORM</strong> (Object-Relational Mapper, e.g., Hibernate / JPA)</span>
+        <span class="term-chip">&middot; <strong>JPA</strong> (Java Persistence API)</span>
+        <span class="term-chip">&middot; <strong>CRUD</strong> (Create, Read, Update, Delete)</span>
+        <span class="term-chip">&middot; <strong>N+1 Query</strong> (1 query for N parents + N separate queries for each child)</span>
+      </div>
 
       <h4>ORMs: Help vs. Hidden Cost</h4>
       <ul>
@@ -1602,6 +1619,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Write amplification</strong></td><td>Tiny single-row update</td><td>Potentially thousands of stale copies to fan out</td></tr>
         <tr><td><strong>System sweet spot</strong></td><td>OLTP &amp; small-to-moderate scale</td><td>Analytics &amp; read-heavy derived views</td></tr>
       </table>
+    
+      <div class="callout-watchout"><strong>Common Trap (Silent N+1 Queries):</strong> Lazy-loaded ORM relationships look clean in Java loops, but silently fire 101 database queries for 100 rows. Always log SQL counts in tests or use explicit <code>JOIN FETCH</code> / batch queries on hot paths.</div>
     `,
     tip: "Store human-meaningless IDs for any entity that changes or repeats across records. Only duplicate display text when read latency truly justifies keeping copies in sync.",
     selfCheck: [
@@ -1616,6 +1635,12 @@ window.QUIZ_STUDY_GUIDE = [
     title: "3.3 Relationships, ID Hydration & Star / Snowflake / OBT Schemas",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> When facts share lots of moving parts, you can join IDs at read time ("hydration") for OLTP feeds, or arrange wide event logs into Star, Snowflake, or One Big Table schemas for analytics.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>ID Hydration</strong> (fetching full names/objects in batch from IDs)</span>
+        <span class="term-chip">&middot; <strong>Star / Snowflake</strong> (fact table linked to dimension tables for analytics)</span>
+        <span class="term-chip">&middot; <strong>OBT</strong> (One Big Table: pre-joined wide analytics table)</span>
+      </div>
 
       <h4>Many-to-One, Many-to-Many &amp; Direct Referencing</h4>
       <ul>
@@ -1729,6 +1754,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Snowflake</strong></td><td>Dimensions split into sub-dimensions</td><td>Strict governance &amp; less dim bloat</td><td>More JOINs per query</td></tr>
         <tr><td><strong>One Big Table</strong></td><td>Dims pre-joined into the fact table</td><td>Columnar scan speed (zero JOINs)</td><td>Rewriting history if a dim changes</td></tr>
       </table>
+    
+      <div class="callout-watchout"><strong>Common Trap (Duplicating Mutable Names Everywhere):</strong> Copying a display name (like a clinician or unit name) into millions of feed rows makes reads fast, but a single rename turns into a massive bulk <code>UPDATE</code> across old rows. Decide upfront whether history should freeze old names or update them.</div>
     `,
     tip: "In analytics, even a date dimension table earns its keep: pre-computing fiscal quarters, weekends, and regional holidays prevents subtle SQL bugs across dashboards.",
     selfCheck: [
@@ -1743,6 +1770,12 @@ window.QUIZ_STUDY_GUIDE = [
     title: "3.4 Schema-on-Read vs. Schema-on-Write, Migrations & Data Locality",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> "Schemaless" really means your database does not check the shape on write, so your application code has to handle missing or renamed fields when reading it later.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Schema-on-Read</strong> (app interprets flexible data at read time)</span>
+        <span class="term-chip">&middot; <strong>Schema-on-Write</strong> (DB enforces column types/constraints before saving)</span>
+        <span class="term-chip">&middot; <strong>BSON</strong> (MongoDB&rsquo;s Binary JSON format)</span>
+      </div>
 
       <h4>Schema-on-Write vs. Schema-on-Read</h4>
       <table class="guide-table">
@@ -1802,6 +1835,8 @@ db.sightings.aggregate([
   } }
 ]);</code></pre>
       <p>XML databases use XPath and XQuery for similar queries; JSON equivalents are <strong>JSON Pointer</strong> and <strong>JSONPath</strong>.</p>
+    
+      <div class="callout-watchout"><strong>Common Trap ("Schemaless = No Schema"):</strong> Even with <code>JSONB</code> or document DBs, your <em>code</em> still expects a shape. Instead of checking at write time, old/weird records blow up later at 2 AM during reads. Always version payloads and validate at your app boundary.</div>
     `,
     tip: "Never run an unbatched UPDATE across hundreds of millions of rows just to populate a computed column. Add a nullable column, handle the fallback on read, and backfill gently in small batches.",
     selfCheck: [
@@ -1816,6 +1851,14 @@ db.sightings.aggregate([
     title: "3.5 Graph Models: Property Graphs, Cypher vs. Recursive SQL & GQL",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> When relationships are the star of your domain and queries hop an unknown number of steps ("is this clinic inside Canada?"), graph databases express in 4 lines what takes dozens of lines of recursive SQL.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>CTE</strong> (Common Table Expression: <code>WITH ... AS (...)</code>)</span>
+        <span class="term-chip">&middot; <strong>BFS / DFS</strong> (Breadth-First / Depth-First Search)</span>
+        <span class="term-chip">&middot; <strong>GQL</strong> (ISO standard Graph Query Language)</span>
+        <span class="term-chip">&middot; <strong>Cypher / PGQL / GSQL</strong> (graph query languages)</span>
+        <span class="term-chip">&middot; <strong>AGE</strong> (Apache AGE graph extension for Postgres)</span>
+      </div>
 
       <h4>Property Graph Model</h4>
       <div class="svg-wrap">
@@ -1900,6 +1943,8 @@ JOIN inside_ca i ON w.head_id = i.id;</code></pre>
         <tr><td>Variable-depth hierarchy / path</td><td>Property Graph (Cypher / GQL)</td><td>Readable traversal + dedicated adjacency indexes</td></tr>
         <tr><td>Whole-object profile fetch</td><td>Document / JSONB</td><td>Zero traversal, single contiguous read</td></tr>
       </table>
+    
+      <div class="callout-watchout"><strong>Common Trap (Infinite Loops in Recursive SQL):</strong> A single cycle in hierarchy data (A &rarr; B &rarr; A) makes <code>WITH RECURSIVE</code> spin forever until it runs out of memory or hits statement timeout. Always add a depth cap or Postgres&rsquo;s built-in <code>CYCLE</code> clause!</div>
     `,
     tip: "Do not jump to a dedicated graph database just because you have foreign keys. Only adopt one (or Apache AGE on Postgres) when variable-length multi-hop traversals dominate your workload.",
     selfCheck: [
@@ -1914,6 +1959,14 @@ JOIN inside_ca i ON w.head_id = i.id;</code></pre>
     title: "3.6 Triple Stores (RDF/SPARQL), Datalog & GraphQL",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Triple stores break every fact into a tiny three-word sentence (<em>subject, predicate, object</em>) for merging global knowledge, Datalog derives new facts with recursive rules, and GraphQL shapes flexible OLTP API responses without risking runaway DB scans.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>RDF</strong> (Resource Description Framework: subject-predicate-object triples)</span>
+        <span class="term-chip">&middot; <strong>SPARQL</strong> (query language for RDF graphs)</span>
+        <span class="term-chip">&middot; <strong>JSON-LD</strong> (JSON for Linked Data)</span>
+        <span class="term-chip">&middot; <strong>REST</strong> (HTTP resource API style)</span>
+        <span class="term-chip">&middot; <strong>GraphQL</strong> (client-specified API query language, <em>not</em> a graph DB)</span>
+      </div>
 
       <h4>Triple Stores &amp; GraphQL Side by Side</h4>
       <div class="svg-wrap">
@@ -1984,6 +2037,8 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
         <tr><td><strong>Datalog</strong></td><td>Rules (<code>head :- body</code>)</td><td>Yes (native)</td><td>Recursive inference &amp; temporal facts</td></tr>
         <tr><td><strong>GraphQL</strong></td><td>Typed field selection tree</td><td>No (by design)</td><td>Client-driven OLTP API gateway</td></tr>
       </table>
+    
+      <div class="callout-watchout"><strong>Common Trap (GraphQL &ne; Graph Database):</strong> GraphQL is an API query layer, not a storage engine. Exposing flexible nested GraphQL queries without depth limits or DataLoader batching can trigger massive N+1 database storms from a single HTTP request!</div>
     `,
     tip: "Do not expose Cypher, SPARQL, or raw SQL to untrusted browser clients. GraphQL exists specifically to give frontends flexibility inside a schema-guarded performance envelope.",
     selfCheck: [
@@ -1998,6 +2053,12 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
     title: "3.7 Event Sourcing, CQRS & DataFrames / Matrices / Arrays",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Event sourcing records every change as a permanent past-tense fact in one ordered log and derives fast read views from it (CQRS); DataFrames pivot flat tables into numeric matrices so ML and scientific tools can run linear algebra.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>CQRS</strong> (Command Query Responsibility Segregation: separate write &amp; read models)</span>
+        <span class="term-chip">&middot; <strong>Event Sourcing</strong> (store every immutable state-change event, not just latest row)</span>
+        <span class="term-chip">&middot; <strong>GDPR / PII</strong> (EU privacy law / Personally Identifiable Information)</span>
+      </div>
 
       <h4>Event Sourcing &amp; CQRS Flow</h4>
       <div class="svg-wrap">
@@ -2119,6 +2180,8 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
         <li><strong>Sparse matrices &amp; array DBs:</strong> Matrices hold numbers only (dates scaled to floats, categories <strong>one-hot encoded</strong> into 0/1 columns). NumPy sparse arrays and <strong>array databases</strong> like TileDB handle geospatial rasters, medical imaging, and astronomy grids far better than wide SQL tables.</li>
         <li><strong>Other specialized models:</strong> Genome sequence similarity search (e.g., GenBank matching long DNA strings), double-entry accounting ledgers (e.g., TigerBeetle), and full-text / vector search indexes.</li>
       </ul>
+    
+      <div class="callout-watchout"><strong>Common Trap (Immutable Log vs. Deletion Law):</strong> Event logs never forget, which clashes directly with GDPR "right to be forgotten" requests. Never store raw PII inside permanent events without a deletion plan (for example, encrypting PII per user key and deleting the key: <em>crypto-shredding</em>).</div>
     `,
     tip: "Before committing to event sourcing, verify you have a concrete plan for three hard problems: deterministic external inputs (like exchange rates), GDPR erasure (crypto-shredding and rebuild cost), and preventing duplicate side effects during replay.",
     selfCheck: [
@@ -2133,6 +2196,12 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
     title: "3.8 Hands-On Lab: Normalized vs. JSONB vs. Recursive SQL (Postgres 18)",
     body: `
     <div class="plain-anchor"><strong>In plain English:</strong> Running all three data models side by side on our local Apple Silicon Mac mini (PostgreSQL 18.4, 50,000 assignments) showed JSONB crushing whole-document reads by 68x fewer buffers, while unindexed JSONB reverse lookups crawled 35x slower until a 99x-bigger GIN index closed the gap.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>GIN</strong> (Generalized Inverted Index: fast index inside Postgres <code>JSONB</code> keys/values)</span>
+        <span class="term-chip">&middot; <strong>MVCC</strong> (Multi-Version Concurrency Control: Postgres stores old row versions on <code>UPDATE</code>)</span>
+        <span class="term-chip">&middot; <strong>CYCLE</strong> (Postgres clause that detects loops in recursive queries)</span>
+      </div>
 
     <h4>Real Buffer &amp; Timing Scoreboard (Local Mac Mini, Postgres 18.4)</h4>
     <div class="svg-wrap">
@@ -2182,7 +2251,9 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
       <li><strong>Smart optimizer choice:</strong> On the normalized reverse lookup, Postgres chose an 8-page <code>Seq Scan</code> on the tiny 1,000-row <code>ch03_clinicians</code> table instead of an index scan, while the <code>ch03_assignments</code> index lookup itself took only <code>0.003 ms</code> (<code>3</code> buffers).</li>
       <li><strong>Async stats lag:</strong> Immediately after the 200K-row <code>UPDATE</code>, <code>pg_stat_user_tables.n_dead_tup</code> still reported <code>0</code> even though the table physically grew to <code>25 MB</code> due to MVCC tuple duplication. Always inspect physical size with <code>pg_relation_size</code> alongside stats counters.</li>
     </ul>
-  `,
+  
+      <div class="callout-watchout"><strong>Common Trap (Giant JSONB Updates):</strong> Updating even one tiny field inside a large <code>JSONB</code> blob forces Postgres (via MVCC) to rewrite the <em>entire</em> document as a brand-new row version, causing heavy table bloat and extra <code>GIN</code> index churn.</div>
+    `,
     tip: "No single model won every row of the scoreboard: JSONB dominated whole-doc reads, normalized tables dominated clean O(1) renames and compact indexing, and Postgres handled both plus CYCLE-guarded hierarchies inside one database.",
     selfCheck: [
       { q: "Why did JSONB forward reads touch only 3 buffers versus 205 buffers for the normalized JOIN?", a: "All 50 embedded patient summaries lived inside one clinician document row (1 index lookup), whereas the normalized JOIN performed 50 separate PK lookups into ch03_patients." },
