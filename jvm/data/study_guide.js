@@ -1044,5 +1044,337 @@ open -a "JDK Mission Control" pool-right.jfr pool-leak.jfr</code></pre>
       { q: "Why did leak mode drop from 1,606 req/s to 179 req/s and time out 190 of 400 requests?", a: "Holding each connection across a 36 ms external HTTP call multiplied hold time 10x (4 ms to 40 ms), keeping all 8 slots saturated and driving max park wait past the 250 ms timeout." },
       { q: "Which two dashboards must you place side by side when tuning HikariCP in production?", a: "Application pool wait/active metrics (Micrometer + jdk.ThreadPark) paired with database active sessions, CPU, and query latency (pg_stat_activity / DB metrics)." }
     ]
+  },
+  {
+    chapter: 4,
+    level: "beginner",
+    title: "4.1 Platform Threads vs. Virtual Threads (How Mounting Works)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> A classic Java platform thread reserves a heavy OS thread (~1 MB stack) even while sitting idle waiting on HTTP or SQL; a virtual thread is a tiny JVM-managed task that politely steps off its CPU carrier the instant it blocks on I/O.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Platform thread</strong> (1:1 wrapper around a heavy OS kernel thread)</span>
+        <span class="term-chip">&middot; <strong>Virtual thread</strong> (lightweight JVM-scheduled thread with a resizable heap stack)</span>
+        <span class="term-chip">&middot; <strong>Carrier thread</strong> (small <code>ForkJoinPool</code> OS worker running mounted virtual threads)</span>
+        <span class="term-chip">&middot; <strong>Unmount</strong> (saving a blocked virtual thread's stack chunk to heap so another runs)</span>
+      </div>
+
+      <h4>1:1 OS Threads vs. M:N Virtual Thread Scheduling</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 156" width="640" height="156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Platform threads map 1-to-1 to OS threads that sit idle during I/O, while many virtual threads unmount cleanly onto heap stacks when blocking so a few carrier OS threads stay busy">
+          <defs>
+            <marker id="jvmM4a" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+            <marker id="jvmM4b" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#1c5b2a"/>
+            </marker>
+          </defs>
+
+          <!-- Platform row -->
+          <rect x="10" y="10" width="620" height="62" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="24" y="29" font-size="8.1" font-weight="700" fill="#8f5600">PLATFORM THREADS (1:1 OS mapping)</text>
+          <rect x="24" y="36" width="132" height="26" rx="4" fill="#fff" stroke="#b45309"/>
+          <text x="90" y="53" text-anchor="middle" font-size="7.1" fill="#8f5600">HTTP req waits 25 ms</text>
+          <line class="anim-flow" x1="156" y1="49" x2="188" y2="49" stroke="#003366" stroke-width="1.4" marker-end="url(#jvmM4a)"/>
+          <rect x="192" y="36" width="144" height="26" rx="4" fill="#fff" stroke="#b45309"/>
+          <text x="264" y="53" text-anchor="middle" font-size="7.1" fill="#151412">OS thread parked &amp; tied up</text>
+          <text x="482" y="47" text-anchor="middle" font-size="7.8" font-weight="700" fill="#8f5600">~1 MB reserved stack each</text>
+          <text x="482" y="59" text-anchor="middle" font-size="6.8" fill="#8f5600">Bounded pool (e.g. 100–200 threads)</text>
+
+          <!-- Virtual row -->
+          <rect x="10" y="84" width="620" height="62" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="24" y="103" font-size="8.1" font-weight="700" fill="#1c5b2a">VIRTUAL THREADS (M:N onto carrier ForkJoinPool)</text>
+          <rect x="24" y="110" width="132" height="26" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="90" y="127" text-anchor="middle" font-size="7.1" fill="#1c5b2a">VT-1 blocks on HTTP/SQL</text>
+          <line class="anim-flow" x1="156" y1="123" x2="188" y2="123" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#jvmM4b)"/>
+          <rect x="192" y="110" width="144" height="26" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="264" y="127" text-anchor="middle" font-size="7.1" fill="#1c5b2a"><tspan font-weight="700">Unmounts</tspan> stack to heap</text>
+          <line class="anim-flow" x1="336" y1="123" x2="368" y2="123" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#jvmM4b)"/>
+          <rect x="372" y="110" width="244" height="26" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="494" y="127" text-anchor="middle" font-size="7.1" fill="#151412">Carrier instantly runs VT-2, VT-3, ... (15 OS threads!)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Property</th><th>Platform Thread</th><th>Virtual Thread (Java 21)</th></tr>
+        <tr><td><strong>OS mapping</strong></td><td>1:1 kernel thread</td><td>M:N on small carrier pool (~CPU cores)</td></tr>
+        <tr><td><strong>Stack memory</strong></td><td>Fixed ~1 MB default reserved</td><td>Resizable heap chunk (a few KB when small)</td></tr>
+        <tr><td><strong>Creation cost</strong></td><td>Heavy (~tens of &micro;s + OS syscall)</td><td>Cheap (pure JVM object on heap)</td></tr>
+        <tr><td><strong>Scale per JVM</strong></td><td>Hundreds to a few thousand</td><td>Tens of thousands to millions of waiting tasks</td></tr>
+        <tr><td><strong>Daemon?</strong></td><td>Optional</td><td>Always daemon (JVM exits without waiting)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Expecting Faster CPU Math):</strong> Virtual threads increase <em>concurrency</em> for I/O-bound waits, not raw CPU speed. A tight loop crunching crypto hashes or sorting arrays still uses exactly one physical CPU core at a time.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Compare OS threads created (jdk.ThreadStart) in platform vs. virtual runs:
+/opt/homebrew/opt/openjdk@21/bin/jfr summary /tmp/vt-platform.jfr | grep ThreadStart
+/opt/homebrew/opt/openjdk@21/bin/jfr summary /tmp/vt-virtual.jfr  | grep ThreadStart</code></pre>
+    `,
+    tip: "Think of carrier threads as restaurant chefs and virtual threads as tickets: when one dish sits in the oven (blocking I/O), the chef moves straight to the next ticket.",
+    selfCheck: [
+      { q: "Why can one JVM easily park 50,000 idle virtual threads where 50,000 platform threads would run out of RAM?", a: "Each virtual thread stores only its active call frames as a resizable chunk on the Java heap (a few KB) instead of reserving a fixed ~1 MB OS kernel stack." },
+      { q: "How many OS carrier threads does Java's default virtual-thread ForkJoinPool use?", a: "Roughly equal to the number of available CPU cores (e.g. 10 carriers on a 10-core machine)." },
+      { q: "Do virtual threads speed up a purely CPU-bound Fibonacci or video-encoding loop?", a: "No. They shine when threads spend most of their lifetime blocked waiting on I/O (HTTP calls, JDBC reads, sleeps)." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "beginner",
+    title: "4.2 When Virtual Threads Shine (and When They Do Not)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Turn on virtual threads for I/O-heavy web services (calling databases, Redis, and upstream REST APIs) so simple synchronous code scales like reactive WebFlux, without assuming they magically enlarge your Postgres pool!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>I/O-bound</strong> (most time spent waiting on network/DB sockets or disk)</span>
+        <span class="term-chip">&middot; <strong>CPU-bound</strong> (most time spent executing instructions on CPU cores)</span>
+        <span class="term-chip">&middot; <strong><code>spring.threads.virtual.enabled=true</code></strong> (Spring Boot 3.2+ switch for Tomcat &amp; tasks)</span>
+      </div>
+
+      <h4>Workload Decision Map</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 120" width="640" height="120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Decision map showing green wins for I/O-bound REST and JDBC fan-out, amber caution for downstream database limits, and red poor fit for CPU-bound crunching">
+          <rect x="10" y="14" width="198" height="92" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="109" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">BIG WIN (I/O-bound)</text>
+          <text x="109" y="53" text-anchor="middle" font-size="7" fill="#151412">HTTP fan-out / gateways</text>
+          <text x="109" y="67" text-anchor="middle" font-size="7" fill="#151412">Simple blocking REST + DB</text>
+          <text x="109" y="81" text-anchor="middle" font-size="7" fill="#151412">High-concurrency polling</text>
+          <text x="109" y="96" text-anchor="middle" font-size="6.5" font-weight="700" fill="#1c5b2a">Readable code + high scale</text>
+
+          <rect x="221" y="14" width="198" height="92" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="320" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">USE WITH CARE</text>
+          <text x="320" y="53" text-anchor="middle" font-size="7" fill="#151412">Heavy ThreadLocal buffers</text>
+          <text x="320" y="67" text-anchor="middle" font-size="7" fill="#151412">Legacy synchronized + I/O</text>
+          <text x="320" y="81" text-anchor="middle" font-size="7" fill="#151412">Unbounded API bursts</text>
+          <text x="320" y="96" text-anchor="middle" font-size="6.5" font-weight="700" fill="#8f5600">Audit locks + add Semaphores</text>
+
+          <rect x="432" y="14" width="198" height="92" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+          <text x="531" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">NO SPEEDUP (CPU-bound)</text>
+          <text x="531" y="53" text-anchor="middle" font-size="7" fill="#7f1d1d">Image / video compression</text>
+          <text x="531" y="67" text-anchor="middle" font-size="7" fill="#7f1d1d">Crypto hashing / parsing</text>
+          <text x="531" y="81" text-anchor="middle" font-size="7" fill="#7f1d1d">In-memory matrix math</text>
+          <text x="531" y="96" text-anchor="middle" font-size="6.5" font-weight="700" fill="#991b1b">Core count is still the cap</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Scenario</th><th>Helps?</th><th>Why</th></tr>
+        <tr><td>Calling 3 downstream REST APIs sequentially per request</td><td><strong>Yes</strong></td><td>Thousands of concurrent waits on a tiny carrier pool</td></tr>
+        <tr><td>Replacing a 200-thread Tomcat bottleneck with slow HTTP clients</td><td><strong>Yes</strong></td><td>New requests stop queuing at thread 201</td></tr>
+        <tr><td>10,000 requests hitting a 10-connection HikariCP pool</td><td>No (alone)</td><td>Pool size (Module 03), not Tomcat threads, is the bottleneck!</td></tr>
+        <tr><td>Tight CPU JSON serialization loop</td><td>No</td><td>Still bounded by physical CPU cores</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Flooding Downstream Dependencies):</strong> Previously, Tomcat's 200-thread cap accidentally acted as a crude rate limiter protecting your database or payment API. Enabling virtual threads removes that cap immediately: 5,000 requests can surge straight into HikariCP or an upstream service at once!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Spring Boot 3.2+ property (Java 21+):
+spring.threads.virtual.enabled=true
+
+# Always check downstream limits right after enabling:
+# 1) HikariCP pending/acquire metrics (Module 03)
+# 2) Upstream HTTP 429/503 rates &amp; timeouts</code></pre>
+    `,
+    tip: "Virtual threads let you write clean blocking code that scales past Tomcat's 200-thread wall, while Semaphores and HikariCP still guard every downstream dependency.",
+    selfCheck: [
+      { q: "Why didn't enabling virtual threads speed up a Spring endpoint that spends 99% of its time waiting on a 10-connection Postgres pool?", a: "Virtual threads free up Tomcat workers while waiting, so more requests queue cleanly, but throughput stays capped by HikariCP poolSize / avgHoldTime." },
+      { q: "What hidden protective side effect disappears when you replace Tomcat's 200 platform threads with unbounded virtual threads?", a: "Tomcat's max-threads limit was implicitly throttling concurrent requests to downstream services; you now need explicit Semaphores or rate limiters." },
+      { q: "Which Spring Boot 3.2+ property turns on virtual threads for request handling?", a: "spring.threads.virtual.enabled=true." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "hard",
+    title: "4.3 The Java 21 Pinning Trap: <code>synchronized</code> &amp; Native Frames",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> In Java 21 LTS, if a virtual thread performs blocking I/O (or sleeps) while inside a <strong><code>synchronized</code> block or native C/JNI frame</strong>, it gets <em>pinned</em> to its OS carrier thread, turning a 10,000-concurrency engine back into a 10-thread crawl!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Pinning</strong> (virtual thread cannot unmount from its carrier OS thread while blocked)</span>
+        <span class="term-chip">&middot; <strong><code>jdk.VirtualThreadPinned</code></strong> (JFR event firing when a VT stays pinned &ge; 20 ms)</span>
+        <span class="term-chip">&middot; <strong><code>ReentrantLock</code></strong> (<code>java.util.concurrent</code> lock that unmounts cleanly on Java 21)</span>
+        <span class="term-chip">&middot; <strong>JEP 491</strong> (Java 24 enhancement eliminating <code>synchronized</code> pinning)</span>
+      </div>
+
+      <h4>PINNED (<code>synchronized</code>) vs. UNPINNED (<code>ReentrantLock</code>) on Java 21</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 156" width="640" height="156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pinned virtual thread holds carrier OS thread hostage inside synchronized during 25 ms I/O, while ReentrantLock lets the virtual thread unmount cleanly so other tasks keep running">
+          <!-- PINNED -->
+          <rect x="10" y="10" width="620" height="62" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="24" y="29" font-size="8" font-weight="700" fill="#a61b1b">PINNED (Java 21: synchronized + blocking I/O)</text>
+          <rect x="24" y="37" width="330" height="25" rx="4" fill="#dc2626"/>
+          <text x="189" y="53" text-anchor="middle" font-size="7.1" font-weight="700" fill="#fff">Carrier #1 STUCK waiting 25 ms inside synchronized</text>
+          <rect x="364" y="37" width="132" height="25" rx="4" fill="#fff" stroke="#dc2626" stroke-dasharray="4 2"/>
+          <text x="430" y="53" text-anchor="middle" font-size="6.9" fill="#991b1b">VT-2, VT-3 starved!</text>
+          <text x="562" y="48" text-anchor="middle" font-size="7.6" font-weight="700" fill="#a61b1b">1,711 ms</text>
+          <text x="562" y="59" text-anchor="middle" font-size="6.6" fill="#a61b1b">600 pin events</text>
+
+          <!-- UNPINNED -->
+          <rect x="10" y="84" width="620" height="62" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="24" y="103" font-size="8" font-weight="700" fill="#1c5b2a">UNPINNED (ReentrantLock + blocking I/O)</text>
+          <rect x="24" y="111" width="76" height="25" rx="4" fill="#1c5b2a"/>
+          <text x="62" y="127" text-anchor="middle" font-size="6.7" font-weight="700" fill="#fff">VT-1 starts</text>
+          <rect x="104" y="111" width="76" height="25" rx="4" fill="#003366"/>
+          <text x="142" y="127" text-anchor="middle" font-size="6.7" font-weight="700" fill="#fcba19">VT-2 runs</text>
+          <rect x="184" y="111" width="76" height="25" rx="4" fill="#1c5b2a"/>
+          <text x="222" y="127" text-anchor="middle" font-size="6.7" font-weight="700" fill="#fff">VT-3 runs</text>
+          <rect x="264" y="111" width="232" height="25" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="380" y="127" text-anchor="middle" font-size="7" fill="#1c5b2a">All 600 tasks unmount cleanly during I/O</text>
+          <text x="562" y="122" text-anchor="middle" font-size="7.6" font-weight="700" fill="#1c5b2a">43 ms</text>
+          <text x="562" y="133" text-anchor="middle" font-size="6.6" fill="#1c5b2a">0 pin events (39.8x!)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Construct Around Blocking I/O</th><th>Pins on Java 21?</th><th>Fix</th></tr>
+        <tr><td><code>synchronized (lock) { io(); }</code></td><td><strong>Yes</strong></td><td>Switch to <code>ReentrantLock</code> (or upgrade to Java 24+ / JEP 491)</td></tr>
+        <tr><td><code>synchronized</code> around 2 lines of fast RAM math</td><td>No issue (tiny)</td><td>Leave it alone; pinning hurts only when blocking inside it</td></tr>
+        <tr><td><code>ReentrantLock.lock()</code> + <code>try/finally unlock()</code></td><td><strong>No</strong></td><td>Safe on Java 21 LTS; unmounts cleanly</td></tr>
+        <tr><td>Native C / JNI library blocking call</td><td><strong>Yes</strong></td><td>Offload to a bounded platform thread pool if hot</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Blaming Mutual Exclusion Instead of Pinning):</strong> Even when every task locks its <em>own private object</em> (zero logical contention!), Java 21 still pins the carrier thread for the entire blocking duration, collapsing throughput worse than a classic 100-thread platform pool!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># JFR catches pinning natively at ~1% overhead (default threshold 20 ms):
+/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.VirtualThreadPinned /tmp/vt-pinned.jfr | head -n 30
+
+# Quick flag for local dev tests (prints stack traces to stdout):
+java -Djdk.tracePinnedThreads=short jvm/lab/VirtualLab.java pinned</code></pre>
+    `,
+    tip: "Don't blindly rewrite every synchronized method in your repo: only replace synchronized blocks that wrap blocking I/O or waits, guided by jdk.VirtualThreadPinned in JFR.",
+    selfCheck: [
+      { q: "Why does synchronized around a 20-nanosecond counter update NOT hurt virtual threads, while synchronized around an HTTP call crushes throughput?", a: "Pinning only starves carrier threads when a virtual thread blocks (waits) while holding the monitor; fast in-memory updates finish instantly." },
+      { q: "What Java 21 drop-in lock replaces synchronized to allow virtual threads to unmount cleanly during blocking I/O?", a: "java.util.concurrent.locks.ReentrantLock (acquired with lock() and released inside a finally block)." },
+      { q: "Which JFR event flags carrier-thread pinning in OpenJDK 21?", a: "jdk.VirtualThreadPinned (default threshold 20 ms, firing with the virtual thread stack trace)." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.4 Never Pool Virtual Threads (Plus <code>ThreadLocal</code> &amp; Rate Limits)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Never put virtual threads into a fixed pool like <code>newFixedThreadPool(10)</code>; spawn one virtual thread per task freely and use a <strong><code>Semaphore</code></strong> whenever you actually want to limit concurrency to a downstream API or database.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>Semaphore</code></strong> (concurrency permit counter acting as a clean bulkhead)</span>
+        <span class="term-chip">&middot; <strong>Bulkhead</strong> (cap protecting a fragile service without tying up threads)</span>
+        <span class="term-chip">&middot; <strong><code>ThreadLocal</code></strong> (per-thread variable map; risky when scaled to 100K VTs)</span>
+      </div>
+
+      <h4>Anti-Pattern (Pooling VTs) vs. Idiomatic Bulkhead (<code>Semaphore</code>)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 116" width="640" height="116" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing wrong approach pooling 10 virtual threads versus right approach creating one virtual thread per task guarded by a Semaphore of 10 permits">
+          <rect x="10" y="14" width="300" height="88" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="160" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">WRONG: Pooling Virtual Threads</text>
+          <text x="160" y="55" text-anchor="middle" font-size="7.1" fill="#7f1d1d">ExecutorService pool of 10 virtual threads</text>
+          <text x="160" y="72" text-anchor="middle" font-size="6.9" fill="#334155">Wastes VT benefit &amp; misleads readers</text>
+          <text x="160" y="88" text-anchor="middle" font-size="6.7" font-weight="700" fill="#991b1b">Reuse is for expensive OS threads only!</text>
+
+          <rect x="330" y="14" width="300" height="88" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="480" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">RIGHT: 1 VT per Task + Semaphore(10)</text>
+          <text x="480" y="55" text-anchor="middle" font-size="7.1" fill="#151412">newVirtualThreadPerTaskExecutor()</text>
+          <text x="480" y="72" text-anchor="middle" font-size="6.9" fill="#1c5b2a">Semaphore(10).acquire() guards fragile API</text>
+          <text x="480" y="88" text-anchor="middle" font-size="6.7" font-weight="700" fill="#1c5b2a">Clean unmounting + exact concurrency cap</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Old Platform-Thread Habit</th><th>Modern Java 21 Virtual-Thread Habit</th></tr>
+        <tr><td><code>Executors.newFixedThreadPool(50)</code></td><td><code>Executors.newVirtualThreadPerTaskExecutor()</code></td></tr>
+        <tr><td>Size thread pool to cap calls to a partner API</td><td>Use <code>Semaphore(N)</code> around the partner API call</td></tr>
+        <tr><td>Cache <code>byte[4096]</code> or formatters inside <code>ThreadLocal</code></td><td>Keep small objects local or use a bounded pool (avoid 100K copies!)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (400 MB+ <code>ThreadLocal</code> Surprise):</strong> Remember <code>ChurnLab.java</code>'s <code>ThreadLocal&lt;byte[4096]&gt;</code> from Module 02? On 200 Tomcat threads that costs only 800 KB. On 100,000 virtual threads it silently allocates <strong>~400 MB+</strong> of pinned buffers!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>// Bounded bulkhead around a fragile external service:
+Semaphore limit = new Semaphore(10);
+try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {
+    exec.submit(() -> {
+        limit.acquire();
+        try { return callPartnerApi(); }
+        finally { limit.release(); }
+    });
+}</code></pre>
+    `,
+    tip: "Threads are now cheap enough to create per task and throw away; pool only scarce external resources (DB connections, HTTP clients, heavy native buffers).",
+    selfCheck: [
+      { q: "Why should you never pool virtual threads the way you pool platform threads?", a: "Virtual threads are cheap heap objects meant to be created per task and discarded; pooling them artificially re-introduces scarce-resource management for zero benefit." },
+      { q: "How should you cap simultaneous calls to a fragile external API when using virtual threads?", a: "Wrap the external API call with a java.util.concurrent.Semaphore(N) (or bulkhead library) so excess virtual threads unmount safely while waiting for a permit." },
+      { q: "Why can heavy ThreadLocal caches hurt memory badly after migrating a service to virtual threads?", a: "Instead of one copy per ~200 Tomcat threads, each of thousands or hundreds of thousands of virtual threads allocates its own copy." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "hard",
+    title: "4.5 Hands-On Lab: <code>VirtualLab.java</code> (Measured OpenJDK 21 Results)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Running 600 concurrent 25 ms I/O tasks on a 10-core Apple Silicon Mac with OpenJDK 21 exposes pinning ruthlessly: clean virtual threads finish in <strong>44 ms</strong>, per-task <code>synchronized</code> collapses to <strong>1,711 ms</strong> (<strong>600 pin events!</strong>), and switching just the lock to <code>ReentrantLock</code> snaps right back to <strong>43 ms</strong> (<strong>39.8x faster!</strong>).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Per-task lock</strong> (fresh lock object per task so zero logical lock contention exists)</span>
+        <span class="term-chip">&middot; <strong><code>jdk.ThreadStart</code></strong> (count of real OS threads started during the run)</span>
+        <span class="term-chip">&middot; <strong><code>jdk.VirtualThreadPinned</code></strong> (JFR event proving carrier pinning)</span>
+      </div>
+
+      <h4>Measured OpenJDK 21 Results (600 Tasks, 25 ms I/O, 10 Cores)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 184" width="640" height="184" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Measured VirtualLab.java wall time: unpinned 43 ms and virtual 44 ms, platform 187 ms, and pinned 1711 ms with 600 VirtualThreadPinned events">
+          <rect x="12" y="10" width="616" height="164" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="320" y="30" text-anchor="middle" font-size="8.6" font-weight="700" fill="#003366">Wall-Clock Time for 600 Concurrent 25 ms I/O Tasks (lower is better)</text>
+
+          <text x="26" y="61" font-size="7.7" font-weight="700" fill="#1c5b2a">unpinned</text>
+          <rect x="108" y="48" width="14" height="22" rx="3" fill="#1c5b2a"/>
+          <text x="130" y="63" font-size="7.4" font-weight="700" fill="#1c5b2a">43 ms · 13,954 req/s · 15 OS threads · 0 pins</text>
+
+          <text x="26" y="94" font-size="7.7" font-weight="700" fill="#1c5b2a">virtual</text>
+          <rect x="108" y="81" width="15" height="22" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="131" y="96" font-size="7.4" font-weight="700" fill="#1c5b2a">44 ms · 13,636 req/s · 15 OS threads · 0 pins</text>
+
+          <text x="26" y="127" font-size="7.7" font-weight="700" fill="#8f5600">platform (100)</text>
+          <rect x="108" y="114" width="54" height="22" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="170" y="129" font-size="7.4" font-weight="700" fill="#8f5600">187 ms · 3,209 req/s · 104 OS threads</text>
+
+          <text x="26" y="160" font-size="7.7" font-weight="700" fill="#a61b1b">pinned</text>
+          <rect x="108" y="147" width="498" height="22" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="357" y="162" text-anchor="middle" font-size="7.4" font-weight="700" fill="#991b1b">1,711 ms · 351 req/s · 600 VirtualThreadPinned events (39.8x slower!)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Mode</th><th>Wall Time</th><th>Throughput</th><th><code>jdk.ThreadStart</code></th><th><code>VirtualThreadPinned</code></th></tr>
+        <tr><td><strong><code>unpinned</code> (<code>ReentrantLock</code>)</strong></td><td><strong><code>43 ms</code></strong></td><td><strong><code>13,954 req/s</code></strong></td><td><code>15</code></td><td><strong><code>0</code></strong></td></tr>
+        <tr><td><strong><code>virtual</code> (clean)</strong></td><td><strong><code>44 ms</code></strong></td><td><strong><code>13,636 req/s</code></strong></td><td><code>15</code></td><td><strong><code>0</code></strong></td></tr>
+        <tr><td><strong><code>platform</code> (100 threads)</strong></td><td><code>187 ms</code></td><td><code>3,209 req/s</code></td><td><code>104</code></td><td><code>0</code></td></tr>
+        <tr><td><strong><code>pinned</code> (<code>synchronized</code>)</strong></td><td><strong><code>1,711 ms</code></strong></td><td><code>351 req/s</code></td><td><code>18</code></td><td><strong><code>600</code></strong></td></tr>
+      </table>
+
+      <h4>Real Side-by-Side JMC Capture: <code>vt-unpinned.jfr</code> vs. <code>vt-pinned.jfr</code> (Event Browser + Flame Graph)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/jmc-vt-pinned.jpg?v=2" alt="JDK Mission Control side-by-side Event Browser comparing vt-unpinned.jfr showing Virtual Thread Pinned 0 against vt-pinned.jfr showing Virtual Thread Pinned 600 events of 25-30 ms each and Flame Graph ending in VirtualThread.parkOnCarrierThread" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+      <p class="fig-caption">Click to expand! Left (<code>vt-unpinned.jfr</code>, <code>ReentrantLock</code>): <code>Virtual Thread Pinned</code> is completely <strong>empty (0 events)</strong>. Right (<code>vt-pinned.jfr</code>, per-task <code>synchronized</code>): <strong><code>600</code></strong> <code>jdk.VirtualThreadPinned</code> events lasting <strong><code>25.2 to 30.0 ms</code></strong> each, with <code>Java Monitor Blocked = 0</code> (proving zero shared-lock contention!). Bottom Flame Graph traces all 600 pins straight through <code>VirtualLab.sleepIo</code> &rarr; <code>VirtualThread.parkOnCarrierThread</code>.</p>
+
+      <div class="callout-watchout"><strong>Common Trap (Worse Than Doing Nothing):</strong> Notice <code>pinned (1,711 ms)</code> was <strong>9.1x slower</strong> than the old 100-thread platform pool (<code>187 ms</code>)! Always profile with JFR under staging load when migrating a Java 21 service to virtual threads before flipping production traffic.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>java -Xms512m -Xmx512m -XX:StartFlightRecording=filename=/tmp/vt-pinned.jfr,settings=profile,dumponexit=true jvm/lab/VirtualLab.java pinned
+java -Xms512m -Xmx512m -XX:StartFlightRecording=filename=/tmp/vt-unpinned.jfr,settings=profile,dumponexit=true jvm/lab/VirtualLab.java unpinned
+open -a "JDK Mission Control" /tmp/vt-pinned.jfr /tmp/vt-unpinned.jfr</code></pre>
+    `,
+    tip: "One JFR check for jdk.VirtualThreadPinned after enabling virtual threads catches the single worst Java 21 performance regression in seconds.",
+    selfCheck: [
+      { q: "Why did VirtualLab use a brand-new Object perTaskLock = new Object() inside pinned mode?", a: "To prove there was zero shared-lock contention: the 39.8x slowdown came strictly from Java 21 pinning carrier threads inside synchronized during I/O." },
+      { q: "Why did pinned mode run ~9.1x slower than the classic 100-thread platform pool?", a: "With 10 CPU cores, pinning caps concurrency at ~10 carriers (~60 waves of 25 ms = ~1.7 s), far below 100 concurrent platform threads (6 waves = ~187 ms)." },
+      { q: "In JFR summary, what single line immediately confirmed the root cause difference between pinned and unpinned?", a: "jdk.VirtualThreadPinned: 600 events in pinned mode vs. 0 events in unpinned mode." }
+    ]
   }
 ];

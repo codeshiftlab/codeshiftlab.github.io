@@ -124,7 +124,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; JVM Performance Companion</span>
-    <span>3 of 5 modules live &middot; 48 quiz questions</span>
+    <span>4 of 5 modules live &middot; 64 quiz questions</span>
   </footer>
 
   <script>
@@ -167,16 +167,20 @@
       },
       {
         num: "04",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Virtual Threads vs. Platform Threads (Java 21)",
-        desc: "When virtual threads shine on blocking I/O, pinning traps with synchronized blocks, and measuring under load.",
-        pills: ["Virtual Threads", "Pinning", "Tomcat"]
+        desc: "How virtual threads unmount on blocking I/O, when they shine (and do not), the synchronized pinning trap (jdk.VirtualThreadPinned), Semaphore bulkheads, and a 39.8x pinning benchmark (VirtualLab.java).",
+        pills: ["Virtual Threads", "Pinning", "ReentrantLock", "VirtualLab.java"],
+        labPill: "Java 21 Lab",
+        href: "m04-virtual-threads-platform-threads.html",
+        quizHref: "m04-virtual-threads-platform-threads.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "05",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "JIT Warmup, C1/C2 & Container CPU Limits",
         desc: "Why the first seconds of load tests run slower, jdk.Compilation timelines, and Docker/Kubernetes CPU throttling p99 spikes.",
         pills: ["JIT C1/C2", "Warmup", "K8s CPU Limits"]

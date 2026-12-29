@@ -166,5 +166,61 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>Background threads like <code>Common-Cleaner</code> and sleeping executor workers also call <code>LockSupport.park</code>. Filter by stack frame (<code>ConcurrentBag.borrow</code> / <code>tryAcquire</code>) first.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always group <code>jdk.ThreadPark</code> by stack trace before blaming the DB pool.</p>"
+  },
+  {
+    "id": "jvm_m4_h1",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Hard",
+    "question": "After flipping <code>spring.threads.virtual.enabled=true</code>, Postgres suddenly hits <code>connectionTimeout</code> errors during bursts that used to survive. What likely changed?",
+    "options": [
+      "Tomcat's 200-thread cap stopped throttling DB traffic.",
+      "Virtual threads automatically tripled <code>maximumPoolSize</code>.",
+      "HikariCP stopped closing JDBC sockets inside <code>finally</code>.",
+      "Postgres rejects TCP packets sent from daemon threads."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>A fixed 200-thread Tomcat pool previously acted as an accidental bulkhead. Virtual threads accept thousands of requests concurrently, flooding the same small DB pool at once.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pair virtual threads with explicit rate limiters, timeouts, and right-sized HikariCP pools.</p>"
+  },
+  {
+    "id": "jvm_m4_h2",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Hard",
+    "question": "In <code>VirtualLab.java</code>, why did <code>pinned</code> mode run <strong>39.8x slower</strong> than <code>unpinned</code> even though every task created its <em>own private</em> lock object?",
+    "options": [
+      "Private objects trigger global stop-the-world GC cycles.",
+      "<code>Object</code> allocates 1 MB of off-heap memory per task.",
+      "Each <code>synchronized</code> sleep pinned a carrier OS thread.",
+      "Java 21 limits virtual threads to 10 tasks per process."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>There was zero shared-lock contention. The slowdown came purely from pinning each of the 10 OS carrier threads for 25 ms inside <code>synchronized</code>, forcing 60 slow waves.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Uncontended <code>synchronized</code> blocks still pin carrier threads during I/O on Java 21.</p>"
+  },
+  {
+    "id": "jvm_m4_h3",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Hard",
+    "question": "What subtle hazard appears when migrating code that caches a <code>ThreadLocal&lt;SimpleDateFormat&gt;</code> or <code>byte[4096]</code> scratch buffer to virtual threads?",
+    "options": [
+      "<code>ThreadLocal.get()</code> throws <code>UnsupportedOperationException</code>.",
+      "Memory multiplies per virtual thread in RAM.",
+      "Every <code>ThreadLocal</code> pins its carrier thread permanently.",
+      "JVM compresses all buffers straight into ZGC colored refs."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Classic <code>ThreadLocal</code> caching relies on a small reused pool (e.g. 200 threads). With tens of thousands of virtual threads, every thread allocates its own copy, inflating RAM rapidly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use immutable thread-safe objects (like <code>DateTimeFormatter</code>) instead of caching mutable ones in <code>ThreadLocal</code>.</p>"
+  },
+  {
+    "id": "jvm_m4_h4",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Hard",
+    "question": "Which second cause (besides <code>synchronized</code>) can pin a virtual thread to its OS carrier even on Java 24+?",
+    "options": [
+      "Calling <code>Thread.sleep()</code> with a duration above 10 ms",
+      "Using <code>try-with-resources</code> on a JDBC <code>ResultSet</code>",
+      "Waiting on a <code>java.util.concurrent.Semaphore</code> permit",
+      "Blocking inside a native C / JNI frame"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>The JVM cannot safely copy and relocate native C stack frames onto the Java heap, so blocking inside a JNI/native call still pins the carrier thread.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Check JFR pinning stack traces for native frames and offload hot native waits to a bounded platform pool.</p>"
   }
 ];

@@ -166,5 +166,61 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 3,
     "explanation": "<p><code>hikaricp.connections.pending</code> counts threads actively waiting for a free connection from the pool right now.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Alert on sustained <code>pending &gt; 0</code> alongside p99 <code>acquire</code> wait time.</p>"
+  },
+  {
+    "id": "jvm_m4_e1",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Easy",
+    "question": "Which workload benefits the <em>most</em> from Java 21 virtual threads?",
+    "options": [
+      "Tight matrix math loops filling every CPU core",
+      "Video transcoding inside native C codecs",
+      "High-concurrency blocking HTTP and DB calls",
+      "Sorting one giant in-memory array on 1 thread"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Virtual threads shine when tasks spend most of their time waiting on blocking I/O, letting a few OS carrier threads juggle thousands of parked tasks.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Virtual threads multiply I/O concurrency, not raw CPU core speed.</p>"
+  },
+  {
+    "id": "jvm_m4_e2",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Easy",
+    "question": "Which JFR event fires in Java 21 when a virtual thread gets stuck on its carrier OS thread for 20 ms or longer?",
+    "options": [
+      "<code>jdk.VirtualThreadPinned</code>",
+      "<code>jdk.ThreadPark</code>",
+      "<code>jdk.JavaMonitorEnter</code>",
+      "<code>jdk.SafepointBegin</code>"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>jdk.VirtualThreadPinned</code> records the exact stack trace whenever a virtual thread fails to unmount from its carrier during blocking work.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Check <code>VirtualThreadPinned</code> right after enabling virtual threads in staging.</p>"
+  },
+  {
+    "id": "jvm_m4_e3",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Easy",
+    "question": "Which Spring Boot 3.2+ property enables virtual threads for Tomcat request handling on Java 21?",
+    "options": [
+      "<code>java.virtual.threads.enable=true</code>",
+      "<code>tomcat.executor.mode=loom</code>",
+      "<code>spring.datasource.hikari.virtual=true</code>",
+      "<code>spring.threads.virtual.enabled=true</code>"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Setting <code>spring.threads.virtual.enabled=true</code> configures Spring Boot's embedded web server and task executor to run on virtual threads.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always load-test downstream DB and HTTP limits immediately after flipping that switch.</p>"
+  },
+  {
+    "id": "jvm_m4_e4",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Easy",
+    "question": "Are Java virtual threads always daemon threads?",
+    "options": [
+      "No, every virtual thread blocks JVM exit by default.",
+      "Yes, they never keep the JVM alive by themselves.",
+      "Only when started via <code>Executors.newFixedThreadPool</code>.",
+      "Only when running inside Spring Boot containers."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Every virtual thread is a daemon thread; if no non-daemon platform thread remains (or you forget to wait/join), the JVM exits immediately.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use try-with-resources on <code>ExecutorService</code> or <code>join()</code> to await virtual tasks cleanly.</p>"
   }
 ];

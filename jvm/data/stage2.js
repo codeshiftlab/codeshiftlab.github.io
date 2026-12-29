@@ -166,5 +166,61 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>Open Session in View keeps the Hibernate session and JDBC socket tied to the HTTP thread while serializing responses or firing sneaky lazy-load queries.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Set <code>spring.jpa.open-in-view=false</code> so connections return immediately after service transactions.</p>"
+  },
+  {
+    "id": "jvm_m4_m1",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Medium",
+    "question": "What happens to a virtual thread's call stack when it unmounts cleanly during a blocking socket read?",
+    "options": [
+      "It stays pinned inside a 1 MB OS kernel thread buffer.",
+      "It is saved as a small chunk on the Java heap.",
+      "It gets flushed synchronously to a temp file on SSD.",
+      "It is discarded and re-executed from <code>main()</code> later."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Unmounting copies the virtual thread's active frames onto a lightweight heap chunk, freeing the carrier OS thread to run other virtual threads immediately.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Small heap stacks explain why one JVM handles tens of thousands of idle waits.</p>"
+  },
+  {
+    "id": "jvm_m4_m2",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Medium",
+    "question": "What is the recommended replacement for <code>synchronized</code> around blocking I/O in Java 21 LTS?",
+    "options": [
+      "<code>volatile Object lock</code> around the socket call",
+      "<code>Thread.yield()</code> inside an infinite loop",
+      "<code>Executors.newFixedThreadPool(1)</code> wrapper",
+      "<code>ReentrantLock</code> with <code>try / finally unlock()</code>"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>ReentrantLock</code> lets Java 21 virtual threads unmount cleanly when blocking, whereas <code>synchronized</code> pins the OS carrier thread (until Java 24 / JEP 491).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Swap <code>synchronized</code> to <code>ReentrantLock</code> only where I/O or waits occur inside the lock.</p>"
+  },
+  {
+    "id": "jvm_m4_m3",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Medium",
+    "question": "You want to cap simultaneous calls to a fragile partner API at 10 when using virtual threads. What is the clean idiom?",
+    "options": [
+      "Spawn 1 VT per task guarded by <code>Semaphore(10)</code>.",
+      "Pool exactly 10 virtual threads for the whole app.",
+      "Wrap the partner call inside a static <code>synchronized</code>.",
+      "Set <code>Thread.sleep(100)</code> before every outbound call."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Never pool virtual threads. Create one per task freely and guard scarce downstream capacity with a <code>Semaphore</code> bulkhead so waiting tasks unmount cleanly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pool scarce external resources (connections, permits), never virtual threads.</p>"
+  },
+  {
+    "id": "jvm_m4_m4",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Medium",
+    "question": "Why does <code>synchronized</code> around a 2-line in-memory counter update usually <em>not</em> cause a virtual-thread outage?",
+    "options": [
+      "Counters automatically migrate onto <code>ReentrantLock</code>.",
+      "Java 21 skips monitors for primitive <code>int</code> fields.",
+      "It runs in nanoseconds with no blocking inside.",
+      "JFR hides pinning events shorter than 10 full seconds."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Pinning only hurts throughput when a virtual thread blocks (HTTP, SQL, sleep) while holding the monitor. Tiny non-blocking RAM updates release the carrier instantly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Let <code>jdk.VirtualThreadPinned</code> guide lock rewrites; avoid needless churn.</p>"
   }
 ];

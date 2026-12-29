@@ -166,5 +166,61 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>Total <code>tryAcquire</code> park wait soared from <strong>15.8 s</strong> (<code>146</code> parks) to <strong>73.3 s</strong> (<code>344</code> parks, ~4.6x higher), starving half the incoming burst past the 250 ms timeout.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Watch cumulative wait duration as well as timeout counts to spot brewing starvation before errors fire.</p>"
+  },
+  {
+    "id": "jvm_m4_v1",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Very Hard",
+    "question": "In <code>VirtualLab.java</code> (600 tasks, 25 ms I/O, 10 cores), why did <code>pinned</code> mode (<strong>1,711 ms</strong>) lose badly even to the old 100-thread <code>platform</code> pool (<strong>187 ms</strong>)?",
+    "options": [
+      "Platform threads disabled JFR sampling during execution.",
+      "<code>synchronized</code> added a 1,500 ms startup warmup pause.",
+      "Virtual threads force single-threaded GC pauses on macOS.",
+      "Pinning capped concurrency to ~10 carriers vs. 100 threads."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>100 platform threads finished 600 tasks in 6 waves (~187 ms). Pinning shrunk concurrency down to the ~10 OS carriers (~60 waves of 25 ms = ~1,711 ms).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> A pinned virtual-thread service on Java 21 can perform far worse than a bounded platform pool.</p>"
+  },
+  {
+    "id": "jvm_m4_v2",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Very Hard",
+    "question": "Which JFR evidence cleanly separates healthy virtual-thread scale from carrier pinning in Java 21?",
+    "options": [
+      "High <code>ObjectAllocationSample</code> with zero GC pauses",
+      "Low <code>ThreadStart</code> count with zero <code>VirtualThreadPinned</code>",
+      "Zero <code>jdk.SocketRead</code> events across a busy REST gateway",
+      "High <code>jdk.JavaMonitorEnter</code> on every <code>synchronized</code> call"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>In <code>VirtualLab.java</code>, healthy runs started only <code>15</code> OS threads total (vs. <code>104</code> for platform) and logged <code>0</code> <code>jdk.VirtualThreadPinned</code> events (vs. <code>600</code> when pinned).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Assert low <code>ThreadStart</code> and near-zero <code>VirtualThreadPinned</code> in staging load tests.</p>"
+  },
+  {
+    "id": "jvm_m4_v3",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Very Hard",
+    "question": "A legacy JDBC driver uses <code>synchronized</code> internally while reading sockets on Java 21 LTS. You cannot upgrade to Java 24 yet. What is the safest immediate step?",
+    "options": [
+      "Increase <code>maximumPoolSize</code> to 500 to hide the wait.",
+      "Disable JFR recording so pinning events disappear.",
+      "Upgrade the JDBC driver (most fixed it) or keep platform.",
+      "Replace all Postgres queries with <code>Thread.yield()</code> loops."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Modern PostgreSQL/MySQL/Oracle JDBC drivers replaced internal <code>synchronized</code> blocks around I/O with <code>ReentrantLock</code> specifically for Java 21 virtual threads. Upgrade first, or stay on platform threads until verified pin-free.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Audit third-party libraries (JDBC, HTTP, logging) for Java 21 pinning before production rollout.</p>"
+  },
+  {
+    "id": "jvm_m4_v4",
+    "topic": "Ch. 4: Virtual vs. Platform Threads",
+    "grade": "Mod. 4 • Very Hard",
+    "question": "A service receives 5,000 concurrent requests that each run 50 ms of heavy CPU parsing followed by 5 ms of DB write. Why might switching to virtual threads give zero throughput gain?",
+    "options": [
+      "CPU cores stay saturated regardless of thread model.",
+      "Virtual threads cannot execute database write statements.",
+      "CPU-heavy loops emit <code>VirtualThreadPinned</code> on every line.",
+      "<code>ForkJoinPool</code> refuses tasks slower than 10 ms each."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>With 50 ms CPU vs. 5 ms I/O, the service is ~91% CPU-bound. Virtual threads only overlap I/O waits; adding more tasks cannot invent more physical CPU cores.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Measure CPU% vs. wait time before promising a virtual-thread speedup.</p>"
   }
 ];
