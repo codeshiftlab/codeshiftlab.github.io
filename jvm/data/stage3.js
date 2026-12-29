@@ -222,5 +222,61 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>The JVM cannot safely copy and relocate native C stack frames onto the Java heap, so blocking inside a JNI/native call still pins the carrier thread.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Check JFR pinning stack traces for native frames and offload hot native waits to a bounded platform pool.</p>"
+  },
+  {
+    "id": "jvm_m5_h1",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Hard",
+    "question": "A Kubernetes Java pod sits at 30% average CPU, yet suffers repeated ~90 ms latency stalls with <code>limits.cpu: 500m</code>. What is happening?",
+    "options": [
+      "G1GC automatically switches to serial mode at 30% CPU.",
+      "DNS queries retry every 90 ms inside every HTTP call.",
+      "Bursts burn 50 ms CFS quota fast, then freeze ~90 ms.",
+      "The JVM drops half of its CodeCache on every 100 ms tick."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>A <code>500m</code> limit gives 50 ms total CPU per 100 ms window across ALL threads. Five threads running briefly exhaust it in ~10 ms, so Linux freezes the pod until the next period.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Raise or remove tight CPU limits (keeping <code>requests.cpu</code>) when <code>nr_throttled</code> climbs.</p>"
+  },
+  {
+    "id": "jvm_m5_h2",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Hard",
+    "question": "Why did <code>jfr summary</code> report <strong>0</strong> <code>jdk.Compilation</code> events on <code>WarmupLab.java</code> even though C1 and C2 compiled dozens of methods?",
+    "options": [
+      "<code>jdk.Compilation</code> disables itself on Apple Silicon.",
+      "Default/profile threshold is 100 ms; fast compiles hide.",
+      "JFR records JIT events only when <code>-Xint</code> is set.",
+      "Single-file <code>java</code> strips all JIT compilation metadata."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Built-in JFR presets only emit <code>jdk.Compilation</code> for compilations taking 100 ms or longer. Fast 1 to 5 ms compiles stay invisible unless you lower the threshold or run <code>-XX:+PrintCompilation</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Zero <code>jdk.Compilation</code> events usually means compiles were fast, not absent.</p>"
+  },
+  {
+    "id": "jvm_m5_h3",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Hard",
+    "question": "What happens to a live Java service several hours after startup if <code>jdk.CodeCacheFull</code> triggers repeatedly?",
+    "options": [
+      "It automatically doubles container CPU quota limits.",
+      "It falls back to ZGC concurrent mode automatically.",
+      "It deletes unused classes from Postgres tables cleanly.",
+      "JIT stops compiling, leaving new hot code interpreted."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Once <code>CodeCache</code> fills completely, HotSpot disables further JIT compilation, causing newly warmed endpoints or classes to crawl in the Interpreter.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Monitor CodeCache usage and increase <code>-XX:ReservedCodeCacheSize</code> if ever exhausted.</p>"
+  },
+  {
+    "id": "jvm_m5_h4",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Hard",
+    "question": "Which JVM ergonomics automatically shrank when <code>WarmupLab.java</code> ran with <code>-XX:ActiveProcessorCount=2</code>?",
+    "options": [
+      "<code>CICompilerCount</code>, <code>ParallelGCThreads</code>, <code>ConcGCThreads</code>",
+      "<code>maximumPoolSize</code>, <code>connectionTimeout</code>, <code>maxLifetime</code>",
+      "<code>ObjectAllocationSample</code> rate and heap limit only",
+      "HTTP/2 max streams and Postgres <code>max_connections</code>"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Modern Java sizes GC and JIT thread pools from container-visible CPUs (e.g. <code>CICompilerCount=2</code>, <code>ParallelGCThreads=2</code>, <code>ConcGCThreads=1</code>) so tiny pods do not thrash themselves.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Verify container-detected CPUs with <code>-XX:+PrintFlagsFinal</code> when diagnosing odd pod sizing.</p>"
   }
 ];

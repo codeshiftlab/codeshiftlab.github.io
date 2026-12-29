@@ -222,5 +222,61 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>Pinning only hurts throughput when a virtual thread blocks (HTTP, SQL, sleep) while holding the monitor. Tiny non-blocking RAM updates release the carrier instantly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Let <code>jdk.VirtualThreadPinned</code> guide lock rewrites; avoid needless churn.</p>"
+  },
+  {
+    "id": "jvm_m5_m1",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Medium",
+    "question": "What does the <code>%</code> symbol next to a method in <code>-XX:+PrintCompilation</code> output indicate?",
+    "options": [
+      "On-Stack Replacement (loop switched mid-run)",
+      "Percentage of CodeCache consumed by the class",
+      "Method failed verification and ran interpreted",
+      "Method was inlined by the PostgreSQL driver"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>OSR compiles a hot loop while it is already executing and transfers control straight into the native machine code without waiting for the method to return.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Expect <code>%</code> OSR entries on long-running <code>main()</code> or batch processing loops.</p>"
+  },
+  {
+    "id": "jvm_m5_m2",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Medium",
+    "question": "What does <code>made not entrant</code> next to a Tier 3 line in <code>PrintCompilation</code> mean?",
+    "options": [
+      "The method threw an uncaught runtime exception.",
+      "The JVM unloaded the entire JAR from memory.",
+      "New calls skip it for the newer Tier 4 version.",
+      "The method was banned from running on GC threads."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Once C2 finishes compiling a faster Tier 4 version of <code>hotMix</code>, HotSpot marks the old Tier 3 entry <code>made not entrant</code> so future calls jump straight to C2.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Seeing <code>made not entrant</code> right after Tier 4 means healthy promotion, not an error.</p>"
+  },
+  {
+    "id": "jvm_m5_m3",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Medium",
+    "question": "When is <code>-XX:TieredStopAtLevel=1</code> (C1-only, no C2) actually a reasonable choice?",
+    "options": [
+      "High-throughput API pods running for weeks straight",
+      "ML or genomics batch jobs running for 6 hours",
+      "Postgres servers executing heavy analytic joins",
+      "Short CLI tools needing fast startup over peak ops"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>C1-only skips C2 compile overhead for brisk startup, but in <code>WarmupLab.java</code> it permanently capped peak speed at ~472 vs. ~1,014 M ops/s.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never leave C2 disabled on long-running backend services.</p>"
+  },
+  {
+    "id": "jvm_m5_m4",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Medium",
+    "question": "Why did <code>WarmupLab.java</code> dip from 786 M ops/s (batch 1) down to 620 M ops/s (batch 2) before soaring to 1,014 M ops/s (batch 3)?",
+    "options": [
+      "G1GC triggered 12 full stop-the-world compactions.",
+      "JIT compile threads briefly competed for CPU cores.",
+      "The CPU dropped from 64-bit mode to 32-bit mode.",
+      "JFR deleted the CodeCache between batch 1 and 2."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Background C1/C2 compilation and OSR transitions briefly steal CPU cycles during warmup before the fast Tier 4 native loop pays off in batch 3+.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always discard warmup batches before reporting throughput numbers.</p>"
   }
 ];

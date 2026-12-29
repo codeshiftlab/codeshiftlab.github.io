@@ -222,5 +222,61 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>Every virtual thread is a daemon thread; if no non-daemon platform thread remains (or you forget to wait/join), the JVM exits immediately.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use try-with-resources on <code>ExecutorService</code> or <code>join()</code> to await virtual tasks cleanly.</p>"
+  },
+  {
+    "id": "jvm_m5_e1",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Easy",
+    "question": "In HotSpot Tiered Compilation, which tier delivers peak steady-state speed (inlining, loop unrolling, Escape Analysis)?",
+    "options": [
+      "Tier 0 (bytecode interpreter)",
+      "Tier 4 (C2 optimizing compiler)",
+      "Tier 1 (minimal C1 without profiling)",
+      "Tier 2 (limited C1 profiling queue)"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Tier 4 (C2) consumes the branch and type profiles gathered by C1 (Tier 3) to generate heavily optimized native machine code.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Peak throughput arrives only after hot methods promote to Tier 4.</p>"
+  },
+  {
+    "id": "jvm_m5_e2",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Easy",
+    "question": "Which JVM flag disables JIT completely so every bytecode instruction runs inside the interpreter?",
+    "options": [
+      "<code>-XX:TieredStopAtLevel=1</code>",
+      "<code>-XX:-DoEscapeAnalysis</code>",
+      "<code>-XX:+PrintCompilation</code>",
+      "<code>-Xint</code>"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>-Xint</code> forces interpreted-only execution (about 35x slower than C2 in <code>WarmupLab.java</code>). <code>-XX:TieredStopAtLevel=1</code> keeps C1 enabled.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pre-compile with <code>javac</code> before testing <code>-Xint</code> so compilation stays fast.</p>"
+  },
+  {
+    "id": "jvm_m5_e3",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Easy",
+    "question": "Which Linux cgroup v2 file reveals whether Kubernetes CPU limits are throttling a Java container?",
+    "options": [
+      "<code>/sys/fs/cgroup/cpu.stat</code>",
+      "<code>/proc/meminfo/heap.stat</code>",
+      "<code>/etc/jvm/throttle.conf</code>",
+      "<code>/var/log/jit/warmup.log</code>"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>/sys/fs/cgroup/cpu.stat</code> tracks <code>nr_throttled</code> and <code>throttled_usec</code>, showing exact pauses enforced by Linux CFS CPU quotas.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Check <code>nr_throttled</code> early whenever a Kubernetes pod suffers random 80 to 100 ms stalls.</p>"
+  },
+  {
+    "id": "jvm_m5_e4",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Easy",
+    "question": "Where does HotSpot store compiled native machine code emitted by C1 and C2?",
+    "options": [
+      "Inside Eden (Young Generation heap)",
+      "Inside Old Generation survivor pools",
+      "Inside the native <code>CodeCache</code>",
+      "Inside <code>pg_stat_activity</code> buffers"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>The <code>CodeCache</code> is a dedicated native memory region holding JIT-compiled methods. If it fills up, JIT stops compiling new methods.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Watch <code>jdk.CodeCacheFull</code> and <code>CodeCacheStatistics</code> in long-running services.</p>"
   }
 ];

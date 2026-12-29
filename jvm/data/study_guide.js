@@ -1376,5 +1376,323 @@ open -a "JDK Mission Control" /tmp/vt-pinned.jfr /tmp/vt-unpinned.jfr</code></pr
       { q: "Why did pinned mode run ~9.1x slower than the classic 100-thread platform pool?", a: "With 10 CPU cores, pinning caps concurrency at ~10 carriers (~60 waves of 25 ms = ~1.7 s), far below 100 concurrent platform threads (6 waves = ~187 ms)." },
       { q: "In JFR summary, what single line immediately confirmed the root cause difference between pinned and unpinned?", a: "jdk.VirtualThreadPinned: 600 events in pinned mode vs. 0 events in unpinned mode." }
     ]
+  },
+  {
+    chapter: 5,
+    level: "beginner",
+    title: "5.1 How Tiered Compilation Works (Interpreter &rarr; C1 &rarr; C2)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Java starts running bytecode right away in the slow Interpreter for fast startup, promotes warm methods to the quick C1 compiler to collect profiles, and finally compiles the hottest loops into blazing machine code with C2.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>JIT</strong> (Just-In-Time compiler: translates hot bytecode to native CPU code at runtime)</span>
+        <span class="term-chip">&middot; <strong>C1</strong> (client compiler: fast compile, moderate optimization, gathers branch stats)</span>
+        <span class="term-chip">&middot; <strong>C2</strong> (server compiler: slower compile, peak optimizations like inlining &amp; loop unrolling)</span>
+        <span class="term-chip">&middot; <strong>OSR</strong> (On-Stack Replacement: swapping a long-running loop into native code mid-execution)</span>
+      </div>
+
+      <h4>HotSpot Tiered Compilation Pipeline (Measured in <code>WarmupLab.java</code>)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 118" width="640" height="118" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tiered compilation flow from Tier 0 Interpreter at 28 M ops/s to Tier 3 C1 at 472 M ops/s to Tier 4 C2 at 1014 M ops/s">
+          <defs>
+            <marker id="jvmM5a" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="10" y="18" width="180" height="72" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="100" y="39" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">Tier 0: Interpreter</text>
+          <text x="100" y="55" text-anchor="middle" font-size="7" fill="#7f1d1d">Zero compile delay</text>
+          <text x="100" y="72" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61b1b">28.4 M ops/s</text>
+
+          <line class="anim-flow" x1="190" y1="54" x2="226" y2="54" stroke="#003366" stroke-width="1.5" marker-end="url(#jvmM5a)"/>
+
+          <rect x="230" y="18" width="180" height="72" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="320" y="39" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">Tier 3: C1 + Profiling</text>
+          <text x="320" y="55" text-anchor="middle" font-size="7" fill="#8f5600">Fast compile + branch data</text>
+          <text x="320" y="72" text-anchor="middle" font-size="7.5" font-weight="700" fill="#8f5600">452–472 M ops/s (~16x)</text>
+
+          <line class="anim-flow" x1="410" y1="54" x2="446" y2="54" stroke="#003366" stroke-width="1.5" marker-end="url(#jvmM5a)"/>
+
+          <rect x="450" y="18" width="180" height="72" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="540" y="39" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">Tier 4: C2 Peak JIT</text>
+          <text x="540" y="55" text-anchor="middle" font-size="7" fill="#1c5b2a">Inlining, unrolling, EA</text>
+          <text x="540" y="72" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">1,014 M ops/s (~35.7x!)</text>
+
+          <text x="320" y="106" text-anchor="middle" font-size="6.9" fill="#475569">When Tier 4 finishes, HotSpot marks the old Tier 3 method <tspan font-weight="700">made not entrant</tspan> and switches new calls to native C2 code.</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Tier</th><th>Compiler</th><th>Best Strength</th></tr>
+        <tr><td><strong><code>0</code></strong></td><td>Interpreter</td><td>Instant startup, collects initial call counts</td></tr>
+        <tr><td><strong><code>1</code></strong></td><td>C1 (no profiling)</td><td>Trivial getters/setters that do not need C2</td></tr>
+        <tr><td><strong><code>3</code></strong></td><td>C1 (full profiling)</td><td>Quick speedup while gathering branch/type profiles</td></tr>
+        <tr><td><strong><code>4</code></strong></td><td>C2 (optimizing)</td><td>Maximum steady-state speed + Escape Analysis</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Measuring Cold Code):</strong> Benchmarking the first 100 ms of a Java process measures the Interpreter and background C1/C2 compilation, <em>not</em> your steady-state app! Always discard warmup iterations (or use JMH).</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>java -cp /tmp/warmuplab -XX:+PrintCompilation WarmupLab tiered | grep "hotMix"
+# 61  171  3  WarmupLab::hotMix (42 bytes)
+# 61  172  4  WarmupLab::hotMix (42 bytes)
+# 61  171  3  WarmupLab::hotMix (42 bytes)   made not entrant</code></pre>
+    `,
+    tip: "Tier 3 (C1) is the scout that runs fast and maps out which branches actually fire; Tier 4 (C2) uses that map to emit peak native code.",
+    selfCheck: [
+      { q: "Why does OpenJDK run both C1 and C2 instead of jumping straight from Interpreter to C2?", a: "C1 compiles fast for quick startup speedup while gathering branch and type profiling statistics that help C2 make much smarter speculative optimizations." },
+      { q: "What does the % symbol mean beside a method in -XX:+PrintCompilation output?", a: "On-Stack Replacement (OSR): HotSpot compiled a hot loop and jumped directly into the native version mid-iteration without waiting for the method to return." },
+      { q: "What does 'made not entrant' mean next to a Tier 3 line after Tier 4 finishes?", a: "That future calls should skip the older C1 version and enter the freshly compiled Tier 4 (C2) native code instead." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "intermediate",
+    title: "5.2 Why Load Tests Start Slow (Warmup, <code>CodeCache</code> &amp; Deopt)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When a fresh Java pod receives traffic, the first few seconds feel slower because C2 compiler threads temporarily share CPU with your requests; once <code>hotMix</code> settles in the <code>CodeCache</code>, throughput plateaus cleanly.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>CodeCache</code></strong> (reserved native memory area storing JIT-compiled machine code)</span>
+        <span class="term-chip">&middot; <strong>Deoptimization</strong> (falling back to Interpreter when a C2 assumption breaks)</span>
+        <span class="term-chip">&middot; <strong><code>TieredStopAtLevel=1</code></strong> (flag turning off C2 for faster startup in short CLI tools)</span>
+      </div>
+
+      <h4>The Classic Warmup Curve (Real <code>WarmupLab.java</code> Batches)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 132" width="640" height="132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="WarmupLab throughput across 8 batches showing 786 M ops/s in batch 1, a dip to 620 M ops/s in batch 2 during C2 compilation, then steady 950-1014 M ops/s in batches 3 through 8">
+          <rect x="12" y="10" width="616" height="112" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="320" y="28" text-anchor="middle" font-size="8.2" font-weight="700" fill="#003366">WarmupLab tiered: Measured Throughput Across 8 Batches (M ops/s)</text>
+          <!-- bars max 1014 -> height 64 -->
+          <rect x="48"  y="56" width="50" height="46" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="73"  y="51" text-anchor="middle" font-size="6.8" font-weight="700" fill="#8f5600">786</text>
+          <text x="73"  y="113" text-anchor="middle" font-size="6.7" fill="#334155">B1</text>
+
+          <rect x="118" y="66" width="50" height="36" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="143" y="61" text-anchor="middle" font-size="6.8" font-weight="700" fill="#a61b1b">620 (dip!)</text>
+          <text x="143" y="113" text-anchor="middle" font-size="6.7" fill="#334155">B2</text>
+
+          <rect x="188" y="42" width="50" height="60" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="213" y="38" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">1014</text>
+          <text x="213" y="113" text-anchor="middle" font-size="6.7" fill="#334155">B3</text>
+
+          <rect x="258" y="45" width="50" height="57" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="283" y="41" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">971</text>
+          <text x="283" y="113" text-anchor="middle" font-size="6.7" fill="#334155">B4</text>
+
+          <rect x="328" y="43" width="50" height="59" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="353" y="39" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">996</text>
+          <text x="353" y="113" text-anchor="middle" font-size="6.7" fill="#334155">B5</text>
+
+          <rect x="398" y="42" width="50" height="60" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="423" y="38" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">1013</text>
+          <text x="423" y="113" text-anchor="middle" font-size="6.7" fill="#334155">B6</text>
+
+          <rect x="468" y="45" width="50" height="57" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="493" y="41" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">968</text>
+          <text x="493" y="113" text-anchor="middle" font-size="6.7" fill="#334155">B7</text>
+
+          <rect x="538" y="46" width="50" height="56" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="563" y="42" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">948</text>
+          <text x="563" y="113" text-anchor="middle" font-size="6.7" fill="#334155">B8</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Event</th><th>What You See in Prod</th><th>Practical Fix</th></tr>
+        <tr><td><strong>Cold warmup</strong></td><td>High latency for first 10–60 s after pod boot</td><td>Run readiness warmup requests before joining Load Balancer</td></tr>
+        <tr><td><strong>Deoptimization</strong></td><td>Rare new code path briefly drops C2 back to Tier 0</td><td>Usually harmless; watch only repeated deopt storms</td></tr>
+        <tr><td><strong><code>CodeCacheFull</code></strong></td><td>Sudden permanent cliff (JIT stops compiling!)</td><td>Raise <code>-XX:ReservedCodeCacheSize</code> if JFR flags it</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Leaving <code>-XX:TieredStopAtLevel=1</code> on Web Services):</strong> Disabling C2 speeds up short CLI tools or tiny Lambda cold starts, but in <code>WarmupLab.java</code> it permanently capped peak throughput at <strong>472 M ops/s</strong> vs. <strong>1,014 M ops/s</strong> (losing over half your CPU efficiency!).</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Confirm CodeCache never filled up during a recording:
+/opt/homebrew/opt/openjdk@21/bin/jfr summary /tmp/jit-tiered.jfr | grep CodeCache</code></pre>
+    `,
+    tip: "Hit your Spring Boot pod's top read endpoint once inside a startup warmup probe before sending real user traffic: new replicas land warm instead of dropping p99.",
+    selfCheck: [
+      { q: "Why did batch 2 briefly dip slower than batch 1 (620 vs 786 M ops/s) before jumping past 1,000 M ops/s in batch 3?", a: "Background JIT compilation threads briefly competed for CPU and triggered OSR transitions before the compiled C2 code took over." },
+      { q: "What happens to a running Java service if jdk.CodeCacheFull fires and stays full?", a: "HotSpot stops JIT-compiling new hot methods, leaving newly loaded paths stuck running slowly in the Interpreter." },
+      { q: "When is -XX:TieredStopAtLevel=1 actually a sensible trade-off?", a: "Short-lived CLI tools, build scripts, or brief serverless invocations where fast startup matters more than long-running peak throughput." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "hard",
+    title: "5.3 Kubernetes CPU Limits &amp; CFS Throttling p99 Spikes",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> If a container has <code>limits.cpu: 500m</code>, Linux gives it only <strong>50 ms of CPU per 100 ms clock window</strong>; a tiny burst of GC + HTTP threads burns all 50 ms in 10 ms and gets <em>frozen solid</em> for the remaining 90 ms!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>CFS quota</strong> (Linux scheduler budget per 100 ms period enforcing <code>limits.cpu</code>)</span>
+        <span class="term-chip">&middot; <strong><code>nr_throttled</code></strong> (count of 100 ms periods where Linux paused your container)</span>
+        <span class="term-chip">&middot; <strong><code>requests.cpu</code></strong> (guaranteed Kubernetes share used for pod scheduling)</span>
+        <span class="term-chip">&middot; <strong><code>ActiveProcessorCount</code></strong> (number of CPUs Java ergonomics sees inside the pod)</span>
+      </div>
+
+      <h4>How <code>limits.cpu: 500m</code> Turns 30% Avg CPU Into 90 ms Pauses</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 128" width="640" height="128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One 100 ms Linux CFS period with 500m CPU limit showing 5 threads burning the 50 ms quota in the first 10 ms and being frozen for the next 90 ms">
+          <rect x="12" y="12" width="616" height="104" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="320" y="30" text-anchor="middle" font-size="8.2" font-weight="700" fill="#003366">One 100 ms CFS Period (limits.cpu: 500m = 50 ms total across ALL threads)</text>
+
+          <rect x="28" y="46" width="68" height="34" rx="3" fill="#1c5b2a"/>
+          <text x="62" y="61" text-anchor="middle" font-size="6.8" font-weight="700" fill="#fff">0–10 ms</text>
+          <text x="62" y="73" text-anchor="middle" font-size="6.2" fill="#eaf4ec">5 threads = 50 ms</text>
+
+          <rect x="98" y="46" width="514" height="34" rx="3" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+          <text x="355" y="66" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">FROZEN BY LINUX CFS: 10–100 ms (90 ms tail latency spike!)</text>
+
+          <text x="320" y="102" text-anchor="middle" font-size="7" fill="#475569">Even though the app looks calm over 1 minute, every brief GC/JIT/HTTP burst hits the 100 ms wall.</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Kubernetes CPU Config</th><th>Behavior on Multi-Threaded Java</th><th>Risk</th></tr>
+        <tr><td><strong>Tight limit (<code>500m</code>)</strong></td><td>5 threads burn quota in 10 ms, freeze 90 ms</td><td>Severe p99 spikes even at low avg CPU</td></tr>
+        <tr><td><strong>Generous limit (<code>2000m+</code>)</strong></td><td>Room for GC/JIT bursts + normal traffic</td><td>Balanced isolation &amp; low throttling</td></tr>
+        <tr><td><strong>No CPU limit (<code>requests</code> only)</strong></td><td>Bursts smoothly on spare node CPU</td><td>Fair-share via <code>requests.cpu</code> when node is full</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (JVM Ergonomics Misreading Fractional CPUs):</strong> Remember in <code>WarmupLab.java</code> when we passed <code>-XX:ActiveProcessorCount=2</code>? Java automatically scaled <code>CICompilerCount=2</code>, <code>ParallelGCThreads=2</code>, and <code>ConcGCThreads=1</code>! Older JVMs (before 8u191/11) ignored container limits completely and spun up dozens of GC/JIT threads that instantly hit CFS throttling.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Inside a Linux / Kubernetes pod (cgroup v2):
+cat /sys/fs/cgroup/cpu.stat
+# Watch nr_throttled and throttled_usec! Rising fast = CFS throttling p99 spikes.
+
+# Check what CPU count and GC/JIT thread counts Java actually picked:
+java -XX:ActiveProcessorCount=2 -XX:+PrintFlagsFinal -version 2>&amp;1 \
+  | grep -E "ActiveProcessorCount|CICompilerCount|ParallelGCThreads|ConcGCThreads"</code></pre>
+    `,
+    tip: "Always check cgroup cpu.stat nr_throttled before tuning GC flags in Kubernetes: a 90 ms stop-the-world pause with zero GC activity is often Linux CFS throttling.",
+    selfCheck: [
+      { q: "How can a Java pod running at only 30% average CPU still suffer repeated 90 ms latency freezes?", a: "Multi-threaded bursts (GC, JIT, HTTP) burn the entire 100 ms CFS CPU quota within a few milliseconds, so Linux pauses the whole pod until the next 100 ms period starts." },
+      { q: "Which file in Linux cgroup v2 containers directly reports whether CPU limits are throttling your JVM?", a: "/sys/fs/cgroup/cpu.stat (check nr_throttled and throttled_usec)." },
+      { q: "What ergonomic settings did Java 21 automatically shrink when WarmupLab ran with -XX:ActiveProcessorCount=2?", a: "CICompilerCount (2), ParallelGCThreads (2), and ConcGCThreads (1), preventing excessive thread contention inside small pods." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "hard",
+    title: "5.4 Reading JIT &amp; Container Signals in JFR (Plus the 100 ms Trap)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When checking why a Java service runs slower after deploy or inside Docker, match the symptom clock first (first 10 s vs. random 90 ms stalls vs. hours later) so you inspect the exact right tool immediately.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>jdk.Compilation</code></strong> (JFR event recording slow JIT compiles; <strong>100 ms threshold</strong> in default/profile)</span>
+        <span class="term-chip">&middot; <strong><code>jdk.CodeCacheFull</code></strong> (JFR alert when native code storage fills up)</span>
+        <span class="term-chip">&middot; <strong><code>PrintCompilation</code></strong> (stdout log showing every C1/C2 compile, even 1 ms ones)</span>
+      </div>
+
+      <h4>Three-Symptom Triage Flowchart (Final JVM Lab Map)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 120" width="640" height="120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three symptom lanes: slow first 10 seconds points to JIT warmup and PrintCompilation, random 80 to 100 ms stalls at low CPU points to cgroup cpu.stat throttling, and sudden cliff hours later points to CodeCacheFull">
+          <rect x="10" y="14" width="198" height="92" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="109" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">Slow First 10–60 s</text>
+          <text x="109" y="54" text-anchor="middle" font-size="7" fill="#151412">Check: PrintCompilation</text>
+          <text x="109" y="69" text-anchor="middle" font-size="6.9" fill="#334155">Tier 3 &rarr; Tier 4 warmup</text>
+          <text x="109" y="88" text-anchor="middle" font-size="6.6" font-weight="700" fill="#8f5600">Fix: startup warmup probe</text>
+
+          <rect x="221" y="14" width="198" height="92" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+          <text x="320" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">Random 80–100 ms Stalls</text>
+          <text x="320" y="54" text-anchor="middle" font-size="7" fill="#7f1d1d">Check: cgroup cpu.stat</text>
+          <text x="320" y="69" text-anchor="middle" font-size="6.9" fill="#334155">nr_throttled climbing</text>
+          <text x="320" y="88" text-anchor="middle" font-size="6.6" font-weight="700" fill="#a61b1b">Fix: raise/remove CPU limit</text>
+
+          <rect x="432" y="14" width="198" height="92" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="531" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">Sudden Cliff Hours Later</text>
+          <text x="531" y="54" text-anchor="middle" font-size="7" fill="#151412">Check: jdk.CodeCacheFull</text>
+          <text x="531" y="69" text-anchor="middle" font-size="6.9" fill="#334155">JIT halted compiling</text>
+          <text x="531" y="88" text-anchor="middle" font-size="6.6" font-weight="700" fill="#003366">Fix: ReservedCodeCacheSize</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>JFR Event</th><th>Default / Profile Threshold</th><th>Why It Can Surprise You</th></tr>
+        <tr><td><code>jdk.Compilation</code></td><td><strong><code>100 ms</code></strong></td><td>Shows <code>0</code> in <code>WarmupLab</code> because compiles finished in ~1–5 ms!</td></tr>
+        <tr><td><code>jdk.CodeCacheStatistics</code></td><td>Periodic (<code>6</code> events in tiered)</td><td>Always emitted; tracks used vs. reserved code cache</td></tr>
+        <tr><td><code>jdk.CodeCacheFull</code></td><td>Every occurrence</td><td>Zero normally; any non-zero count is a red alert</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Assuming <code>jdk.Compilation = 0</code> Means Nothing Compiled):</strong> On our real <code>WarmupLab</code> run, <code>jfr summary</code> reported <strong><code>0</code></strong> <code>jdk.Compilation</code> events even though C1 and C2 compiled dozens of methods! Use <code>-XX:+PrintCompilation</code> (or lower the JFR threshold in a custom <code>.jfc</code>) when verifying fast compilations.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Full 5-module JVM triage sequence in one glance:
+# 1) GC pauses?       -> jfr summary (GCPhasePause)
+# 2) Object churn?    -> jfr summary (ObjectAllocationSample)
+# 3) DB pool wait?    -> jfr print --events jdk.ThreadPark
+# 4) VT pinning?      -> jfr summary (VirtualThreadPinned)
+# 5) Container limit? -> cat /sys/fs/cgroup/cpu.stat (nr_throttled)</code></pre>
+    `,
+    tip: "Every JVM p99 mystery falls to one of those 5 checks: GC, churn, pool/thread parking, virtual-thread pinning, or JIT/CPU throttling.",
+    selfCheck: [
+      { q: "Why did jfr summary report 0 jdk.Compilation events during WarmupLab even though C2 visibly doubled throughput?", a: "The default/profile JFR configuration records jdk.Compilation only for compiles taking >= 100 ms; fast compiles finish in a few milliseconds and fall below that threshold." },
+      { q: "If a production pod shows zero GC pauses, zero ThreadPark waits, zero VirtualThreadPinned events, and periodic ~90 ms stalls, what Linux file should you check next?", a: "/sys/fs/cgroup/cpu.stat to check if Kubernetes CPU limits are causing CFS throttling." },
+      { q: "Which JFR event proves whether JIT native code storage ran out of space?", a: "jdk.CodeCacheFull (paired with jdk.CodeCacheStatistics for usage trends)." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "intermediate",
+    title: "5.5 Hands-On Lab: <code>WarmupLab.java</code> (Measured OpenJDK 21 Results)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Running the exact same hashing loop in <code>WarmupLab.java</code> proves all three execution tiers side by side: Interpreter crawls at <strong>28.4 M ops/s</strong>, C1-only jumps to <strong>472 M ops/s</strong>, and full Tiered C2 hits <strong>1,014 M ops/s</strong> (<strong>35.7x faster!</strong>).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>-Xint</code></strong> (forces pure Tier 0 Interpreter; zero JIT compilation)</span>
+        <span class="term-chip">&middot; <strong><code>-XX:TieredStopAtLevel=1</code></strong> (stops at C1; disables C2)</span>
+        <span class="term-chip">&middot; <strong><code>sink</code></strong> (checksum verifying identical work and blocking dead-code elimination)</span>
+      </div>
+
+      <h4>Measured OpenJDK 21 Peak Throughput (M ops/s, Higher Is Better)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 156" width="640" height="156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Measured WarmupLab peak throughput: interpreted 28.4 M ops/s, c1only 472.1 M ops/s, and tiered C2 1014.3 M ops/s">
+          <rect x="12" y="10" width="616" height="136" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="320" y="30" text-anchor="middle" font-size="8.6" font-weight="700" fill="#003366">Peak Throughput on Identical hotMix() Loop (M ops/s)</text>
+
+          <text x="26" y="62" font-size="7.7" font-weight="700" fill="#a61b1b">interpreted</text>
+          <rect x="116" y="49" width="14" height="22" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="138" y="64" font-size="7.4" font-weight="700" fill="#a61b1b">28.4 M ops/s (1x baseline)</text>
+
+          <text x="26" y="95" font-size="7.7" font-weight="700" fill="#8f5600">c1only</text>
+          <rect x="116" y="82" width="218" height="22" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="342" y="97" font-size="7.4" font-weight="700" fill="#8f5600">472.1 M ops/s (16.6x faster)</text>
+
+          <text x="26" y="128" font-size="7.7" font-weight="700" fill="#1c5b2a">tiered (C2)</text>
+          <rect x="116" y="115" width="468" height="22" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="350" y="130" text-anchor="middle" font-size="7.4" font-weight="700" fill="#1c5b2a">1,014.3 M ops/s (35.7x vs. -Xint · 2.15x vs. C1!)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Mode</th><th>Peak Throughput</th><th>Best Batch Time</th><th>Notes</th></tr>
+        <tr><td><strong><code>interpreted</code> (<code>-Xint</code>)</strong></td><td><code>28.4 M ops/s</code></td><td><code>17.58 ms</code> (500K ops)</td><td>16x fewer ops per batch to finish cleanly</td></tr>
+        <tr><td><strong><code>c1only</code> (<code>TieredStopAtLevel=1</code>)</strong></td><td><code>472.1 M ops/s</code></td><td><code>16.95 ms</code> (8M ops)</td><td>Zero C2 dip, permanently caps peak speed</td></tr>
+        <tr><td><strong><code>tiered</code> (default C1 &rarr; C2)</strong></td><td><strong><code>1,014.3 M ops/s</code></strong></td><td><strong><code>7.89 ms</code> (8M ops)</strong></td><td>Brief <code>batch=2</code> dip (<code>12.91 ms</code>), then plateau</td></tr>
+        <tr><td><strong><code>limited2cpu</code> (<code>ActiveProcessorCount=2</code>)</strong></td><td><code>1,023.9 M ops/s</code></td><td><code>7.81 ms</code> (8M ops)</td><td><code>CICompilerCount=2, ParallelGC=2, ConcGC=1</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Single-File <code>java</code> With <code>-Xint</code>):</strong> Always pre-compile with <code>javac</code> before passing <code>-Xint</code>! Running single-file source directly forces <code>javac</code> itself to run interpreted, turning a 0.2 s test into several sluggish seconds.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>javac -d /tmp/warmuplab jvm/lab/WarmupLab.java
+java -cp /tmp/warmuplab WarmupLab tiered
+java -cp /tmp/warmuplab -XX:TieredStopAtLevel=1 WarmupLab c1only
+java -cp /tmp/warmuplab -Xint WarmupLab interpreted</code></pre>
+    `,
+    tip: "Measure your JVM track skills end to end: build/run all 5 labs (GcLab, ChurnLab, PoolLab, VirtualLab, WarmupLab) and you will recognize almost any real Java latency profile in seconds.",
+    selfCheck: [
+      { q: "Why did WarmupLab run 500K ops/batch in interpreted mode instead of 8M ops/batch?", a: "Because interpreted bytecode is ~35x slower than C2 native code; running 500K keeps each batch near ~17 ms so the full run still finishes quickly." },
+      { q: "Did tiered mode and c1only compute the exact same result checksum?", a: "Yes: both printed sink=-7834532122416179001 across all 8 batches (64M ops total)." },
+      { q: "Why should you pre-compile with javac before running a benchmark with -Xint?", a: "So javac compilation overhead does not itself execute inside the slow bytecode interpreter." }
+    ]
   }
 ];

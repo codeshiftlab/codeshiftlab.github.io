@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Module 05: JIT Warmup, C1/C2 &amp; Container CPU Limits &middot; JVM Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Module 05</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=5">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Module</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Module Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 5;
+    window.CHAPTER_META = {
+      titleHtml: 'JIT Warmup, C1/C2 &amp; <span class="accent">Container CPU Limits</span>',
+      intro: "How HotSpot tiered compilation moves hot code from Interpreter through C1 to C2, why Kubernetes CFS CPU limits trigger mysterious 90 ms p99 stalls at low average CPU, why JFR hides fast compiles under 100 ms, and a live 35.7x speedup lab in WarmupLab.java.",
+      prevHref: "m04-virtual-threads-platform-threads.html",
+      prevLabel: "Module 04: Virtual Threads vs. Platform Threads",
+      appendixTitle: "Quick Reference: WarmupLab.java, PrintCompilation &amp; cgroup Checks",
+      appendixLead: "Reproduce Interpreter vs. C1 vs. C2 and inspect Kubernetes CPU throttling in under 60 seconds.",
+      appendixHtml: `
+        <h4>1. Compile Once &amp; Compare All 3 Execution Tiers</h4>
+        <pre><code>javac -d /tmp/warmuplab jvm/lab/WarmupLab.java
+java -cp /tmp/warmuplab -Xms256m -Xmx256m WarmupLab tiered
+java -cp /tmp/warmuplab -Xms256m -Xmx256m -XX:TieredStopAtLevel=1 WarmupLab c1only
+java -cp /tmp/warmuplab -Xms256m -Xmx256m -Xint WarmupLab interpreted</code></pre>
+
+        <h4>2. Inspect Real C1 &rarr; C2 Promotion &amp; Container Ergonomics</h4>
+        <pre><code>java -cp /tmp/warmuplab -XX:+PrintCompilation WarmupLab tiered | grep -E "WarmupLab|hotMix"
+java -cp /tmp/warmuplab -XX:ActiveProcessorCount=2 -XX:+PrintFlagsFinal WarmupLab limited2cpu \\
+  | grep -E "ActiveProcessorCount|CICompilerCount|ParallelGCThreads|ConcGCThreads"</code></pre>
+
+        <h4>3. Inside a Linux / Kubernetes Pod (cgroup v2)</h4>
+        <pre><code># Watch nr_throttled and throttled_usec climb during p99 spikes:
+cat /sys/fs/cgroup/cpu.stat</code></pre>
+
+        <div class="guide-tip"><strong>OpenJDK 21 Measured Summary:</strong> <code>interpreted</code> (<code>-Xint</code>) <code>28.4 M ops/s</code> &middot; <code>c1only</code> <code>452–472 M ops/s</code> (<strong>~16x</strong>) &middot; <code>tiered</code> (C1 &rarr; C2) <strong><code>1,014 M ops/s</code></strong> peak (<strong>~35.7x vs. interpreted, ~2.15x vs. C1!</strong>) after a brief <code>batch=2</code> compile dip.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=13"></script>
+  <script src="data/stage1.js?v=5"></script>
+  <script src="data/stage2.js?v=5"></script>
+  <script src="data/stage3.js?v=5"></script>
+  <script src="data/stage4.js?v=5"></script>
+  <script src="chapter.js?v=4"></script>
+</body>
+</html>

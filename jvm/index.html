@@ -124,7 +124,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; JVM Performance Companion</span>
-    <span>4 of 5 modules live &middot; 64 quiz questions</span>
+    <span>All 5 of 5 modules complete &middot; 25 cards &middot; 80 quiz questions</span>
   </footer>
 
   <script>
@@ -179,11 +179,15 @@
       },
       {
         num: "05",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "JIT Warmup, C1/C2 & Container CPU Limits",
-        desc: "Why the first seconds of load tests run slower, jdk.Compilation timelines, and Docker/Kubernetes CPU throttling p99 spikes.",
-        pills: ["JIT C1/C2", "Warmup", "K8s CPU Limits"]
+        desc: "Tiered Compilation (Interpreter to C1 to C2), OSR, CodeCache, Kubernetes CFS throttling p99 spikes, the 100 ms JFR threshold trap, and a 35.7x lab (WarmupLab.java).",
+        pills: ["JIT C1/C2", "Warmup", "K8s CPU Limits", "WarmupLab.java"],
+        labPill: "Java 21 Lab",
+        href: "m05-jit-warmup-c1-c2-container-cpu.html",
+        quizHref: "m05-jit-warmup-c1-c2-container-cpu.html#exercises",
+        quizLabel: "Exercises (16) →"
       }
     ];
 

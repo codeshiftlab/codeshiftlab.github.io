@@ -222,5 +222,61 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 0,
     "explanation": "<p>With 50 ms CPU vs. 5 ms I/O, the service is ~91% CPU-bound. Virtual threads only overlap I/O waits; adding more tasks cannot invent more physical CPU cores.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Measure CPU% vs. wait time before promising a virtual-thread speedup.</p>"
+  },
+  {
+    "id": "jvm_m5_v1",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Very Hard",
+    "question": "A fresh autoscaled Spring Boot pod spikes p99 latency to 800 ms for its first 20 seconds, then settles flat at 18 ms with identical traffic. What is the cleanest fix?",
+    "options": [
+      "Disable C2 globally using <code>-XX:TieredStopAtLevel=1</code>.",
+      "Send synthetic warmup calls before readiness turns true.",
+      "Double HikariCP <code>maximumPoolSize</code> on newly booted pods.",
+      "Force full GC pauses during startup using <code>jcmd GC.run</code>."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Hitting key read paths before the Kubernetes readiness probe passes warms classloading and promotes hot loops through Tier 3 to Tier 4 before real users arrive.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Warmup probes eliminate autoscaling cold-start spikes without sacrificing peak C2 speed.</p>"
+  },
+  {
+    "id": "jvm_m5_v2",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Very Hard",
+    "question": "During a p99 incident, JFR shows low GC pauses, low allocation churn, 0 <code>ThreadPark</code> waits, and 0 <code>VirtualThreadPinned</code> events. Where should you look next?",
+    "options": [
+      "Re-run <code>ChurnLab</code> to shrink <code>StringBuilder</code> capacity.",
+      "Lower <code>ReservedCodeCacheSize</code> down to 16 MB total.",
+      "Replace all <code>ReentrantLock</code> calls with <code>synchronized</code>.",
+      "Check pod <code>cgroup cpu.stat</code> for CFS throttling."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>When all four in-JVM signals look spotless, periodic 80 to 100 ms stalls strongly point to external OS scheduling pauses such as Kubernetes CFS CPU throttling.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Check the container layer whenever JFR shows silent gaps with zero JVM stalls.</p>"
+  },
+  {
+    "id": "jvm_m5_v3",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Very Hard",
+    "question": "In <code>WarmupLab.java</code>, switching from <code>c1only</code> (472 M ops/s) to default <code>tiered</code> (1,014 M ops/s) gave a 2.15x jump. Why is removing <code>limits.cpu</code> (keeping <code>requests.cpu</code>) often preferred for latency-sensitive pods?",
+    "options": [
+      "Spare node CPU absorbs brief JIT/GC bursts smoothly.",
+      "Removing CPU limits doubles RAM heap size automatically.",
+      "Kubernetes disables C2 whenever CPU limits are unset.",
+      "It turns off CFS completely across every Linux kernel."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>requests.cpu</code> still guarantees fair CPU share under node contention, while removing a tight <code>limits.cpu</code> prevents artificial 90 ms freezes during brief GC, JIT, or traffic bursts.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Test removing tight CPU limits carefully against node noisy-neighbor policies.</p>"
+  },
+  {
+    "id": "jvm_m5_v4",
+    "topic": "Ch. 5: JIT Warmup & Container CPU Limits",
+    "grade": "Mod. 5 • Very Hard",
+    "question": "A service ran smoothly for days, then suddenly spiked CPU after loading a new plugin class that changed a previously monomorphic call site into megamorphic. What JIT mechanism likely triggered?",
+    "options": [
+      "A <code>CodeCache</code> upgrade from C1 directly to C2.",
+      "A permanent lock pin on <code>ForkJoinPool</code> carriers.",
+      "C2 deoptimization invalidating its inlining assumption.",
+      "A G1GC downgrade back to the legacy Serial collector."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>C2 speculatively inlines the single common implementation at a call site. When a new subclass appears, the guard fails and triggers deoptimization back to Tier 0 for re-profiling.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Rare deopts settle quickly; investigate only repeated deoptimization loops.</p>"
   }
 ];
