@@ -22,3 +22,22 @@ Used by **DDIA 2E** and ready for **Comprehensive Python**, **Rust**, or any tec
    ```sh
    python3 -m http.server 8000
    ```
+
+## Authoring Quality Rules (Use on Every Book!)
+Follow these rules for **DDIA**, **Comprehensive Python**, **Rust**, and all future editions so any reader can follow effortlessly with zero guesswork:
+
+1. **Zero unexplained acronyms:** Spell out every tool or acronym on first mention with a crisp 1-liner (for example, `JFR` = Java Flight Recorder, a built-in low-overhead profiler; `JMC` = JDK Mission Control, the visual desktop viewer for `.jfr` files; `GIL` = Global Interpreter Lock).
+2. **Use Option C on dense lab/concept cards:** Combine **natural inline explanations** with a compact **`<div class="terms-strip">`** box right below the plain-English anchor when a section introduces 2+ new terms or tools.
+3. **Name the exact layer (no vague verbs):** Instead of *"when reading is slow"*, specify **what** is being read: *database read (joining/sorting rows)*, *in-memory cache read*, *disk read*, or *HTTP network read*.
+4. **No illegal HTML tags inside `<svg>`:** Use `<tspan font-weight="700">` instead of `<strong>` inside SVG `<text>` elements.
+5. **Test locally before pushing:** Preview with `python3 -m http.server 8000` and run `node scripts/verify.mjs`.
+6. **Honest attribution footer:** Keep prose, diagrams, and benchmark experiments 100% original, and include a brief unofficial study-companion attribution crediting the book's authors and publisher.
+
+- **Built-in Editorial Components:** `.terms-strip` (per-section acronym glossary), `.callout-watchout` (common-trap warning box), and `.read-progress` (2px top reading progress bar).
+
+## Self-Sufficiency Checklist (For Every Card)
+Before finishing any study card in **DDIA**, **Comprehensive Python**, or **Rust**, verify it answers:
+- **What is it?** Plain-English analogy + exact layer (DB vs cache vs memory vs HTTP).
+- **Why should I care?** Concrete failure mode or bug it prevents in real code.
+- **How do I verify it?** One command, metric, or tiny runnable example (not hand-waving).
+- **When should I NOT use it?** Add a `.callout-watchout` box naming the common trap or trade-off.

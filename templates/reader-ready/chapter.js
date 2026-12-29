@@ -190,4 +190,15 @@
   disc.style.cssText = "margin:28px 0 0;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.5;color:var(--muted);opacity:0.85;text-align:center;";
   disc.innerHTML = "Unofficial personal study companion. All notes, diagrams, and examples are original. Update this attribution line for your book&rsquo;s author and publisher in chapter.js.";
   navEl.insertAdjacentElement("afterend", disc);
+
+  // Minimal 2px reading progress bar
+  const prog = document.createElement("div");
+  prog.className = "read-progress";
+  document.body.appendChild(prog);
+  const updateProg = () => {
+    const h = document.documentElement.scrollHeight - window.innerHeight;
+    prog.style.width = h > 0 ? `${Math.min(100, (window.scrollY / h) * 100)}%` : "0%";
+  };
+  window.addEventListener("scroll", updateProg, { passive: true });
+  updateProg();
 })();

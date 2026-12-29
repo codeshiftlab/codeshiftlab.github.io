@@ -2377,3 +2377,52 @@ body.dark .site-header .stat-value {
   line-height: 1.18;
   font-weight: 600;
 }
+
+/* Compact "Terms in This Section" glossary strip (Option C editorial clarity) */
+.terms-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  background: var(--blue-soft, #eef2fb);
+  border: 1px solid var(--border, #e2ddd2);
+  border-radius: 7px;
+  padding: 9px 12px;
+  margin: 10px 0 14px;
+  font-family: var(--serif, Georgia, serif);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ink, var(--text));
+}
+
+.terms-strip-label {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--blue, var(--navy));
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+.term-chip {
+  white-space: normal;
+}
+
+.term-chip strong {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.78em;
+  color: var(--blue, var(--navy));
+}
+
+body.dark .terms-strip {
+  background: #1b253b;
+  border-color: #2f3e5c;
+  color: #e4e6ec;
+}
+
+body.dark .terms-strip-label,
+body.dark .term-chip strong {
+  color: #9cbaff;
+}

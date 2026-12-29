@@ -537,7 +537,7 @@ window.QUIZ_STUDY_GUIDE = [
     level: "beginner",
     title: "2.1 Case Study: Home Timelines, Fan-Out & Celebrity Hybrid",
     body: `
-      <div class="plain-anchor"><strong>In plain English:</strong> When reading is painfully expensive (like merging 200 accounts on every feed refresh), precompute each user's feed on write, except for mega-celebrities where you merge on read.</div>
+      <div class="plain-anchor"><strong>In plain English:</strong> When <strong>database reads</strong> are painfully expensive (joining and sorting rows across 200 followed accounts on every feed refresh), precompute each user's feed on <strong>database write</strong> (inserting into a materialized feed table), except for mega-celebrities where you merge at read time.</div>
 
       <p><strong>Functional requirements</strong> say <em>what</em> the app does. <strong>Nonfunctional requirements</strong> say <em>how well</em> it runs: <strong>performance, reliability, scalability, and maintainability</strong>.</p>
       <ul>
@@ -587,6 +587,8 @@ window.QUIZ_STUDY_GUIDE = [
           <line x1="370" y1="97" x2="441" y2="74" stroke="#b45309" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#a2g)"/>
         </svg>
       </div>
+    
+      <div class="callout-watchout"><strong>Common Trap (When NOT to use pure Push):</strong> Synchronous fan-out inside one HTTP request works smoothly at ~25 followers, then collapses on one celebrity/broadcast account. Use hybrid routing (flag high-fan-out accounts) or move fan-out off the request path onto an async queue.</div>
     `,
     tip: "<strong>Materialized views</strong> trade extra write work (queued asynchronously during spikes) for fast reads. Hybrid push + pull tames extreme skew.",
     selfCheck: [
@@ -602,6 +604,11 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.2 Performance, Queueing & Metastable Failures",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Users feel <em>client-side response time</em>, not server code speed. Near full capacity, waiting in line spikes sharply and retry storms can lock a service down even after traffic calms down.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>CPU</strong> (processor cores executing code)</span>
+        <span class="term-chip">&middot; <strong>NIC</strong> (Network Interface Card: the hardware port sending/receiving packets)</span>
+      </div>
 
       <ul>
         <li><strong>Throughput:</strong> Work per second (drives server count &amp; cost).</li>
@@ -661,6 +668,8 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Client fixes:</strong> <strong>Exponential backoff + random jitter</strong>, <strong>circuit breakers</strong>, and <strong>token bucket</strong> retry budgets.</li>
         <li><strong>Server fixes:</strong> <strong>Load shedding</strong> (reject excess requests early) and <strong>backpressure</strong> (tell callers to slow down).</li>
       </ul>
+    
+      <div class="callout-watchout"><strong>Common Trap (Retry Storms):</strong> Fixed, immediate retries turn a brief 2-second hiccup into a self-inflicted DDoS. Always pair timeouts with <strong>exponential backoff + random jitter</strong> (and a retry budget) so queues actually drain.</div>
     `,
     tip: "Stays broken even after traffic drops back to normal? Suspect a <strong>metastable retry storm</strong>. Break the loop by shedding load or pausing retries.",
     selfCheck: [
@@ -676,6 +685,14 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.2b Response Time vs. Service Time & Queueing Delay (JFR X-Ray)",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> If you wait 8 minutes in line at a coffee shop for a 30-second latte, your <strong>service time</strong> is 30 seconds, but your <strong>response time</strong> is 8m 30s. A timer inside the server only sees the barista; only the <em>client</em> sees the whole wait.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>JFR</strong> (Java Flight Recorder: built-in low-overhead Java profiler)</span>
+        <span class="term-chip">&middot; <strong>JMC</strong> (JDK Mission Control: visual desktop app for opening <code>.jfr</code> recordings)</span>
+        <span class="term-chip">&middot; <strong>k6</strong> (open-source load-testing tool acting as the client)</span>
+        <span class="term-chip">&middot; <strong>HikariCP</strong> (Spring Boot&rsquo;s database connection pool)</span>
+      </div>
 
       <h4>Perspective A: End-to-End Request X-Ray (What JFR Sees vs. Misses)</h4>
       <div class="svg-wrap">
@@ -792,6 +809,12 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.3 Percentiles, Tail Latency Amplification & SLOs / SLAs",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Averages lie when a few requests are painfully slow. Use <strong>p50</strong> for the typical wait and <strong>p95/p99/p999</strong> for the worst tail. Never average percentiles together!</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>p50 / p95 / p99</strong> (latency below which 50%, 95%, or 99% of requests finish)</span>
+        <span class="term-chip">&middot; <strong>SLO</strong> (Service Level Objective: internal reliability target)</span>
+        <span class="term-chip">&middot; <strong>SLA</strong> (Service Level Agreement: contract with penalties if missed)</span>
+      </div>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 640 126" width="640" height="126" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bar chart comparing p50, mean, p95, and p99 response times">
@@ -854,6 +877,8 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>How to compute cheaply:</strong> <strong>HdrHistogram, t-digest, OpenHistogram, DDSketch</strong>. To combine metrics across servers or minutes, <strong>merge histograms</strong>, never average percentiles!</li>
         <li><strong>SLO vs. SLA:</strong> <strong>SLO</strong> = measurable target (e.g., p99 &lt; 1s, 99.9% valid responses). <strong>SLA</strong> = contract specifying penalties/refunds if you miss it.</li>
       </ul>
+    
+      <div class="callout-watchout"><strong>Common Trap (Averaging Percentiles):</strong> You cannot average five servers&rsquo; <code>p99</code> values together to get the true fleet <code>p99</code>. Always combine raw counts or histograms (like Prometheus/HdrHistogram buckets) before computing percentiles.</div>
     `,
     tip: "Any dashboard labeled <em>avg(p99)</em> is lying to you. Sum/merge histogram buckets first, then compute the percentile.",
     selfCheck: [
@@ -869,6 +894,14 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.4 Faults vs. Failures, Hardware, Software & Human Reliability",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> One broken part is a <em>fault</em>. The whole app stopping is a <em>failure</em>. Disks fail independently, software bugs hit every server at once, and human mistakes usually reveal missing guardrails.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>SPOF</strong> (Single Point of Failure)</span>
+        <span class="term-chip">&middot; <strong>RAID</strong> (Redundant Array of Independent Disks)</span>
+        <span class="term-chip">&middot; <strong>DRAM</strong> (main RAM memory)</span>
+        <span class="term-chip">&middot; <strong>ECC</strong> (Error-Correcting Code RAM that catches bit flips)</span>
+        <span class="term-chip">&middot; <strong>SSD</strong> (solid-state drive)</span>
+      </div>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 640 118" width="640" height="118" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Independent hardware fault tolerated versus correlated software bug causing system failure">
@@ -914,6 +947,12 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.5 Scalability: Load, Linear Scaling & Shared-X Architectures",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> "Is it scalable?" is meaningless without saying <em>how</em> load grows. Vertical scaling hits a ceiling fast; horizontal shared-nothing scales best but adds distributed complexity.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>NAS</strong> (Network-Attached Storage: shared file storage over network)</span>
+        <span class="term-chip">&middot; <strong>SAN</strong> (Storage Area Network: high-speed shared block storage)</span>
+        <span class="term-chip">&middot; <strong>SLO</strong> (Service Level Objective)</span>
+      </div>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shared-memory versus shared-disk versus shared-nothing scaling architectures">
@@ -1038,6 +1077,15 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.7 Hands-On Lab: Pull vs. Push vs. Hybrid",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Textbook diagrams say "hybrid wins," but real code shows <em>exact</em> row flows. Follow the <code>[R]</code> (read) and <code>[W]</code> (write) pills below to see where every millisecond goes in our Java 21 + Postgres 17 repo.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>k6</strong> (client-side HTTP load tester)</span>
+        <span class="term-chip">&middot; <strong>req/s</strong> (requests completed per second)</span>
+        <span class="term-chip">&middot; <strong>PK</strong> (primary key)</span>
+        <span class="term-chip">&middot; <strong>EXPLAIN ANALYZE</strong> (runs a Postgres query and prints its real plan, row counts, and timings)</span>
+        <span class="term-chip">&middot; <strong>CROSS JOIN LATERAL</strong> (runs a subquery per outer row so <code>LIMIT</code> stops early)</span>
+      </div>
 
       <h4>Write Path (<code>POST /api/alerts?mode=...</code>)</h4>
       <div class="svg-wrap">
@@ -1181,6 +1229,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Hybrid (<code>LATERAL</code>)</strong></td><td><strong>8,384 req/s (1.14 ms read / 1.37 ms write)</strong></td><td><strong>10,437 req/s (0.92 ms avg)</strong></td><td><strong>Best balance for mixed + broadcast</strong></td></tr>
       </table>
       <p><strong>Repo detail:</strong> <code>getFeedHybrid</code> uses <code>UNION</code> (not <code>UNION ALL</code>) to deduplicate any leftover push-era broadcast rows still sitting in <code>clinician_feed</code>.</p>
+    
+      <div class="callout-watchout"><strong>When to prefer <code>UNION ALL</code>:</strong> Our lab uses <code>UNION</code> only to deduplicate leftover pre-hybrid broadcast rows in <code>clinician_feed</code>. On a clean database where broadcasts never enter <code>clinician_feed</code>, switch to <code>UNION ALL</code> to skip the extra deduplication sort.</div>
     `,
     tip: "Always tag reads and writes separately in load tests. A single blended average hides a broken hot path.",
     selfCheck: [
@@ -1196,6 +1246,17 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.8 Hands-On Lab: Composite Index Rule & JFR Triage",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> A composite index is a phone book sorted by <em>(Last Name, First Name)</em>. Filtering only by First Name still forces you to flip through every single page.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Seq Scan</strong> (sequential scan: reading every row in the table)</span>
+        <span class="term-chip">&middot; <strong>Index Scan</strong> (jumping straight to matching rows via a B-tree index)</span>
+        <span class="term-chip">&middot; <strong>JFR</strong> (Java Flight Recorder profiler)</span>
+        <span class="term-chip">&middot; <strong>JMC</strong> (JDK Mission Control visual viewer for <code>.jfr</code> files)</span>
+        <span class="term-chip">&middot; <strong>JVM</strong> (Java Virtual Machine)</span>
+        <span class="term-chip">&middot; <strong>GC</strong> (garbage collection: automatic JVM memory cleanup)</span>
+        <span class="term-chip">&middot; <strong>ZGC</strong> (Z Garbage Collector: ultra-low-pause Java GC)</span>
+      </div>
 
       <h4>Inside <code>idx_feed_clinician_created (clinician_id, created_at DESC)</code></h4>
       <div class="svg-wrap">
@@ -1254,6 +1315,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><code>jdk.CPULoad</code></td><td>JVM busy or whole box busy?</td><td>Low <code>jvmUser</code> + high <code>machineTotal</code> = noisy neighbor (e.g., Postgres)</td></tr>
       </table>
       <p><strong>4-step JFR habit:</strong> <code>jfr summary</code> (top 3 events) &rarr; check I/O waits &rarr; check GC pauses &rarr; check CPU and locks.</p>
+    
+      <div class="callout-watchout"><strong>When NOT to add another index:</strong> Every index speeds up matching reads, <em>but slows down every write</em> and consumes RAM. Check <code>EXPLAIN ANALYZE</code> and query shape first (like our zero-new-index <code>CROSS JOIN LATERAL</code> win) before adding indexes.</div>
     `,
     tip: "Do not waste time tuning GC when jdk.SocketRead dominates your JFR profile. Fix the slow database work first.",
     selfCheck: [
@@ -1268,7 +1331,7 @@ window.QUIZ_STUDY_GUIDE = [
     level: "beginner",
     title: "2.9 Hands-On Lab: How Postgres TIMESTAMPTZ Really Works",
     body: `
-      <div class="plain-anchor"><strong>In plain English:</strong> Despite its name, Postgres <code>TIMESTAMPTZ</code> does <em>not</em> store a timezone sticker. It stores one universal UTC stopwatch tick and converts it to your local clock only when displaying it.</div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Despite its name, Postgres <code>TIMESTAMPTZ</code> does <em>not</em> store a timezone sticker. It stores one universal <strong>UTC</strong> (Coordinated Universal Time) stopwatch tick and converts it to your local clock only when displaying it.</div>
 
       <h4>On-Disk Bytes vs. What pgAdmin Prints</h4>
       <div class="svg-wrap">
