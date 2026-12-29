@@ -377,5 +377,317 @@ ls -la jvm/img/</code></pre>
       { q: "Why did ZGC record more jdk.GCPhasePause events (163) than G1GC (55) yet feel far smoother?", a: "Each ZGC pause phase lasts only fractions of a millisecond (max 0.709 ms vs. G1GC's 4.713 ms), so total count alone is misleading." },
       { q: "What does the Memory tab in JMC reveal for GcLab.java?", a: "That short-lived byte[] allocations inside simulateRequest() are the dominant source of allocation pressure driving GC cycles." }
     ]
+  },
+  {
+    chapter: 2,
+    level: "beginner",
+    title: "2.1 Why Allocation Rate Matters (Even With Fast GC)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Even when every single object dies instantly in young generation, allocating gigabytes per second burns CPU cycles, evicts hot data from CPU L1/L2 caches, and forces GC to run constantly.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Allocation rate</strong> (MB/s or GB/s of new objects created by Java threads)</span>
+        <span class="term-chip">&middot; <strong>TLAB</strong> (Thread-Local Allocation Buffer: private bump-pointer chunk per thread)</span>
+        <span class="term-chip">&middot; <strong>Eden / Young Gen</strong> (heap area where nearly all short-lived objects are born and die)</span>
+      </div>
+
+      <h4>How Fast Allocation Still Costs Real Performance</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 120" width="640" height="120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TLAB bump-pointer allocation flowing into Young Gen fill, cache eviction, and GC cycle cost">
+          <defs>
+            <marker id="jvmM2a" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="10" y="20" width="136" height="62" rx="5" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="78" y="42" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">1. TLAB Alloc</text>
+          <text x="78" y="57" text-anchor="middle" font-size="6.9" fill="#334155">Just ptr += size</text>
+          <text x="78" y="70" text-anchor="middle" font-size="6.8" fill="#1c5b2a">(tiny, lock-free!)</text>
+
+          <line class="anim-flow" x1="146" y1="51" x2="172" y2="51" stroke="#003366" stroke-width="1.5" marker-end="url(#jvmM2a)"/>
+
+          <rect x="176" y="20" width="136" height="62" rx="5" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="244" y="42" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">2. Zeroing + Cache</text>
+          <text x="244" y="57" text-anchor="middle" font-size="6.9" fill="#334155">OS/JVM zeroes bytes</text>
+          <text x="244" y="70" text-anchor="middle" font-size="6.8" fill="#8f5600">evicts hot L1/L2 lines</text>
+
+          <line class="anim-flow" x1="312" y1="51" x2="338" y2="51" stroke="#003366" stroke-width="1.5" marker-end="url(#jvmM2a)"/>
+
+          <rect x="342" y="20" width="136" height="62" rx="5" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+          <text x="410" y="42" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">3. Eden Fills Faster</text>
+          <text x="410" y="57" text-anchor="middle" font-size="6.9" fill="#7f1d1d">GC fires every 50 ms</text>
+          <text x="410" y="70" text-anchor="middle" font-size="6.8" fill="#7f1d1d">instead of every 5 s</text>
+
+          <line class="anim-flow" x1="478" y1="51" x2="504" y2="51" stroke="#003366" stroke-width="1.5" marker-end="url(#jvmM2a)"/>
+
+          <rect x="508" y="20" width="122" height="62" rx="5" fill="#003366"/>
+          <text x="569" y="42" text-anchor="middle" font-size="8" font-weight="700" fill="#fcba19">4. Real Pain</text>
+          <text x="569" y="57" text-anchor="middle" font-size="6.9" fill="#fff">Higher CPU %, worse</text>
+          <text x="569" y="70" text-anchor="middle" font-size="6.8" fill="#cbd5e1">p99 &amp; cloud bills</text>
+
+          <text x="320" y="106" text-anchor="middle" font-size="7.4" fill="#475569">Even ZGC with sub-ms pauses still pays CPU &amp; memory-bandwidth taxes for high GB/s garbage churn.</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Symptom in JFR / JMC</th><th>Likely Cause</th><th>Fix Direction</th></tr>
+        <tr><td><code>byte[]</code> / <code>char[]</code> dominates Alloc Total</td><td>Temp buffers, JSON/log formatting, <code>split()</code></td><td>Reuse buffer or stream directly</td></tr>
+        <tr><td><code>java.lang.Integer</code> / <code>Long</code> spikes</td><td>Autoboxing inside tight loops</td><td>Switch to primitive <code>int</code> / <code>long</code></td></tr>
+        <tr><td>Frequent young GC every few ms</td><td>High GB/s Eden fill rate</td><td>Cut hot-path allocations first</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap ("ZGC Fixes High Churn"):</strong> ZGC shrinks pause <em>duration</em>, not the bytes your app allocates. High allocation rate still burns CPU, floods RAM bandwidth, and risks allocation stalls on tight heaps.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>/opt/homebrew/opt/openjdk@21/bin/jfr summary run.jfr | grep ObjectAllocationSample</code></pre>
+    `,
+    tip: "Lower allocation rate helps EVERY garbage collector (G1GC, ZGC, Parallel) simultaneously: less garbage collected means less CPU burned and more headroom.",
+    selfCheck: [
+      { q: "Why is allocating an object in a TLAB initially cheap, yet high GB/s churn still hurts performance?", a: "TLAB bump-pointer allocation is fast, but zeroing memory, polluting CPU caches, and triggering frequent GC cycles consume real CPU and bandwidth." },
+      { q: "Why doesn't switching from G1GC to ZGC eliminate the cost of allocating 30 GB/s of garbage?", a: "ZGC makes pauses shorter by working concurrently, yet it still has to collect all 30 GB/s using background CPU threads and load barriers." },
+      { q: "What heap area catches nearly all short-lived objects in generational collectors?", a: "The young generation (Eden space), where most temporary request objects are born and die." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "intermediate",
+    title: "2.2 Hidden Allocation Culprits in Everyday Java Code",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Most surprise garbage in Java comes from innocent-looking one-liners: <code>String.format</code>, <code>String.split</code>, autoboxed <code>Integer</code> loops, un-sized collections, and Stream pipelines on hot paths.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Autoboxing</strong> (compiler silently wraps primitive <code>int</code> into heap <code>Integer</code>)</span>
+        <span class="term-chip">&middot; <strong>Humongous / outside-TLAB</strong> (large array skipping TLAB straight into heap/Old Gen)</span>
+        <span class="term-chip">&middot; <strong><code>ThreadLocal</code></strong> (one reusable scratch object per thread, avoiding contention)</span>
+      </div>
+
+      <h4>Before vs. After: Four Everyday Churn Culprits</h4>
+      <table class="guide-table">
+        <tr><th>Hidden Culprit</th><th>What It Silently Allocates</th><th>Leaner Replacement</th></tr>
+        <tr><td><code>String.format("id=%d", i)</code></td><td><code>Formatter</code>, regex parser, <code>StringBuilder</code>, boxed args</td><td><code>StringBuilder.append(...)</code> (reused or sized)</td></tr>
+        <tr><td><code>line.split(",")</code></td><td>Array + substring objects (+ regex work)</td><td><code>indexOf(',')</code> + <code>append(line, start, end)</code></td></tr>
+        <tr><td><code>Integer sum = 0; sum += i;</code></td><td>Unboxes, adds, allocates a brand-new <code>Integer</code> per iteration!</td><td><code>int sum = 0;</code> (pure register arithmetic)</td></tr>
+        <tr><td><code>new byte[4096]</code> per call</td><td><code>2 GB</code> of garbage per 500K calls</td><td><code>ThreadLocal&lt;byte[]&gt;</code> scratch buffer (or pool)</td></tr>
+      </table>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 104" width="640" height="104" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing boxing loop allocating Integer objects on heap versus primitive int staying in CPU registers">
+          <rect x="12" y="14" width="300" height="76" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="26" y="34" font-size="8.2" font-weight="700" fill="#a61b1b">BEFORE: Integer sum = 0; sum += i;</text>
+          <text x="26" y="52" font-size="7.2" fill="#7f1d1d">Each loop step: unbox &rarr; add &rarr; new Integer()</text>
+          <text x="26" y="68" font-size="7.2" font-weight="700" fill="#a61b1b">Outside -128..127 cache = heap object!</text>
+
+          <rect x="328" y="14" width="300" height="76" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="342" y="34" font-size="8.2" font-weight="700" fill="#1c5b2a">AFTER: int sum = 0; sum += i;</text>
+          <text x="342" y="52" font-size="7.2" fill="#334155">Single CPU register ADD instruction</text>
+          <text x="342" y="68" font-size="7.2" font-weight="700" fill="#1c5b2a">Zero heap allocations · instant</text>
+        </svg>
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Leaking Huge <code>ThreadLocal</code> Buffers):</strong> Never store unbounded or growing objects inside <code>ThreadLocal</code> on shared thread pools (e.g., Tomcat) without resetting length or calling <code>remove()</code>. Also avoid <code>ThreadLocal</code> pools with millions of Java 21 virtual threads!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># In JMC Memory tab, sort by "Alloc Total" (NOT just "Max Live Size"!)
+# High Alloc Total + tiny Max Live Size = pure temporary object churn!</code></pre>
+    `,
+    tip: "Optimize ONLY the hot loops JFR actually flags; keep cold startup/config code simple, readable, and idiomatic.",
+    selfCheck: [
+      { q: "Why does Integer sum = 0; sum += i; allocate heap objects when i passes 127?", a: "Java caches boxed Integers only for -128 to 127 by default; every larger value triggers a fresh heap Integer allocation on each assignment." },
+      { q: "Why should you sort JMC's Memory tab by Alloc Total instead of Max Live Size when hunting churn?", a: "Temporary garbage dies immediately so Max Live Size looks tiny, while Alloc Total exposes the huge cumulative GiB allocated." },
+      { q: "Why is ThreadLocal buffer pooling risky with millions of Java 21 virtual threads?", a: "Each virtual thread would hold its own private buffer copy, multiplying RAM usage instead of sharing a small fixed pool." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "intermediate",
+    title: "2.3 Escape Analysis & Scalar Replacement (JIT Magic)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> If the Java C2 JIT compiler proves a tiny object never leaves the method that created it, it skips heap allocation completely and puts the object's fields straight into CPU registers ("scalar replacement").</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Escape Analysis (EA)</strong> (JIT proof tracking whether an object reference escapes its method/thread)</span>
+        <span class="term-chip">&middot; <strong>Scalar Replacement</strong> (breaking an object into plain local primitive fields in registers)</span>
+        <span class="term-chip">&middot; <strong>C2</strong> (OpenJDK's optimizing JIT compiler that kicks in on hot methods)</span>
+      </div>
+
+      <h4>Does Your Object Escape?</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing non-escaping object scalar-replaced in CPU registers versus escaping object allocated on the heap">
+          <!-- NoEscape -->
+          <rect x="12" y="12" width="300" height="100" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="162" y="31" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1c5b2a">NoEscape (Stays Inside Method)</text>
+          <rect x="26" y="42" width="132" height="44" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="92" y="59" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">new Pair(i, i + 7)</text>
+          <text x="92" y="73" text-anchor="middle" font-size="6.7" fill="#334155">return p.a ^ p.b;</text>
+          <text x="172" y="68" font-size="11" font-weight="700" fill="#1c5b2a">&rarr;</text>
+          <rect x="188" y="42" width="110" height="44" rx="4" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="243" y="59" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">CPU Registers</text>
+          <text x="243" y="73" text-anchor="middle" font-size="6.6" fill="#1c5b2a">r1=i, r2=i+7 (0 B heap!)</text>
+          <text x="162" y="102" text-anchor="middle" font-size="7.1" font-weight="700" fill="#1c5b2a">50M iters: 30 ms (1 Young GC)</text>
+
+          <!-- GlobalEscape -->
+          <rect x="328" y="12" width="300" height="100" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+          <text x="478" y="31" text-anchor="middle" font-size="8.4" font-weight="700" fill="#a61b1b">Escapes (Returned / Stored / Logged)</text>
+          <rect x="342" y="42" width="132" height="44" rx="4" fill="#fff" stroke="#dc2626"/>
+          <text x="408" y="59" text-anchor="middle" font-size="7" font-weight="700" fill="#a61b1b">cache.add(p);</text>
+          <text x="408" y="73" text-anchor="middle" font-size="6.7" fill="#7f1d1d">or return p; (escaped!)</text>
+          <text x="488" y="68" font-size="11" font-weight="700" fill="#a61b1b">&rarr;</text>
+          <rect x="504" y="42" width="110" height="44" rx="4" fill="#fee2e2" stroke="#dc2626"/>
+          <text x="559" y="59" text-anchor="middle" font-size="7" font-weight="700" fill="#991b1b">Heap Allocation</text>
+          <text x="559" y="73" text-anchor="middle" font-size="6.6" fill="#7f1d1d">header + fields + GC</text>
+          <text x="478" y="102" text-anchor="middle" font-size="7.1" font-weight="700" fill="#a61b1b">EA OFF: 160 ms (5.3x slower!)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>EA State</th><th>What Happened to Object</th><th>Can C2 Scalar-Replace?</th></tr>
+        <tr><td><strong><code>NoEscape</code></strong></td><td>Stays inside one method (after inlining)</td><td><strong>Yes</strong> (fields live in registers!)</td></tr>
+        <tr><td><strong><code>ArgEscape</code></strong></td><td>Passed to another method but doesn't escape globally</td><td>Only if callee gets inlined</td></tr>
+        <tr><td><strong><code>GlobalEscape</code></strong></td><td>Returned, stored in static/field, or sent to another thread</td><td><strong>No</strong> (must allocate on heap)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Giant Methods Block Inlining &amp; EA):</strong> Escape Analysis relies heavily on C2 method inlining. If a helper method is huge or polymorphic (too many implementations), C2 cannot inline it and the object suddenly escapes to the heap!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>java -Xms1g -Xmx1g -XX:+DoEscapeAnalysis jvm/lab/ChurnLab.java escape
+java -Xms1g -Xmx1g -XX:-DoEscapeAnalysis jvm/lab/ChurnLab.java escape</code></pre>
+    `,
+    tip: "Do not hand-ruin clean code just to avoid every tiny helper object: C2 Escape Analysis eliminates non-escaping records/pairs automatically once methods inline cleanly.",
+    selfCheck: [
+      { q: "What is scalar replacement in OpenJDK's C2 compiler?", a: "Splitting a non-escaping object into plain primitive local variables stored directly in CPU registers, completely eliminating the heap allocation." },
+      { q: "Why does returning a newly created Pair object force a heap allocation?", a: "Returning it lets callers outside the method hold its reference (GlobalEscape), so C2 cannot erase the object's lifetime." },
+      { q: "How does method inlining enable Escape Analysis?", a: "If a callee is small enough to inline, C2 sees the entire object lifecycle inside one compiled frame and can prove it never escapes." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "intermediate",
+    title: "2.4 Hands-On Lab: ChurnLab.java (12.3x Speedup & 5.3x EA Proof)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Running <code>ChurnLab.java</code> locally on Apple Silicon OpenJDK 21 turned theory into crisp JFR proof: eliminating hot-loop waste cut runtime 12.3x (382 ms &rarr; 31 ms), and turning Escape Analysis off slowed <code>new Pair()</code> 5.3x (30 ms &rarr; 160 ms).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>sink</code></strong> (running sum printed at exit so JIT cannot delete the loop as dead code)</span>
+        <span class="term-chip">&middot; <strong><code>-XX:-DoEscapeAnalysis</code></strong> (flag turning EA off strictly for learning/comparison)</span>
+      </div>
+
+      <h4>Measured OpenJDK 21 Results (Apple Silicon Mac Mini, 1 GB Heap)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 144" width="640" height="144" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Measured ChurnLab.java results showing 12.3x speedup removing object churn and 5.3x speedup from JIT Escape Analysis">
+          <!-- Churn panel -->
+          <rect x="12" y="12" width="300" height="120" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="162" y="30" text-anchor="middle" font-size="8.4" font-weight="700" fill="#003366">500K Requests: Churn Before vs. After</text>
+          <text x="26" y="56" font-size="7.6" font-weight="700" fill="#a61b1b">before</text>
+          <rect x="74" y="44" width="222" height="20" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="185" y="58" text-anchor="middle" font-size="7.3" font-weight="700" fill="#991b1b">382 ms · 240 alloc · 7 Young GC</text>
+          <text x="26" y="92" font-size="7.6" font-weight="700" fill="#1c5b2a">after</text>
+          <rect x="74" y="80" width="20" height="20" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="102" y="94" font-size="7.3" font-weight="700" fill="#1c5b2a">31 ms · 71 alloc · 1 Young GC</text>
+          <text x="162" y="118" text-anchor="middle" font-size="7.3" font-weight="700" fill="#1c5b2a">12.3x faster (identical sink=18084308!)</text>
+
+          <!-- EA panel -->
+          <rect x="328" y="12" width="300" height="120" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="478" y="30" text-anchor="middle" font-size="8.4" font-weight="700" fill="#003366">50M new Pair(): Escape Analysis</text>
+          <text x="342" y="56" font-size="7.6" font-weight="700" fill="#a61b1b">EA OFF</text>
+          <rect x="392" y="44" width="220" height="20" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="502" y="58" text-anchor="middle" font-size="7.3" font-weight="700" fill="#991b1b">160 ms · 180 alloc · 4 Young GC</text>
+          <text x="342" y="92" font-size="7.6" font-weight="700" fill="#1c5b2a">EA ON</text>
+          <rect x="392" y="80" width="42" height="20" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="442" y="94" font-size="7.3" font-weight="700" fill="#1c5b2a">30 ms · 72 alloc · 1 Young GC</text>
+          <text x="478" y="118" text-anchor="middle" font-size="7.3" font-weight="700" fill="#1c5b2a">5.3x faster with EA ON (default!)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Run (<code>ChurnLab.java</code>)</th><th>Time</th><th>Throughput</th><th><code>ObjectAllocationSample</code></th><th>Young GCs</th></tr>
+        <tr><td><strong><code>before</code></strong></td><td><code>382 ms</code></td><td><code>1.31M req/s</code></td><td><code>240</code></td><td><code>7</code></td></tr>
+        <tr><td><strong><code>after</code></strong></td><td><strong><code>31 ms</code></strong></td><td><strong><code>16.13M req/s</code></strong></td><td><strong><code>71</code></strong></td><td><strong><code>1</code></strong></td></tr>
+        <tr><td><strong><code>escape</code> (EA OFF)</strong></td><td><code>160 ms</code></td><td>50M iters</td><td><code>180</code></td><td><code>4</code></td></tr>
+        <tr><td><strong><code>escape</code> (EA ON)</strong></td><td><strong><code>30 ms</code></strong></td><td>50M iters</td><td><strong><code>72</code></strong></td><td><strong><code>1</code></strong></td></tr>
+      </table>
+
+      <h4>Real Side-by-Side JMC Capture: <code>churn-before.jfr</code> vs. <code>churn-after.jfr</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/jmc-churn-compare.jpg" alt="JDK Mission Control side-by-side Memory view comparing churn-before.jfr peaking at 896 MiB allocation and 576 MiB sawtooth heap against churn-after.jfr peaking at 20 MiB startup allocation and flat 44 MiB heap" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+      <p class="fig-caption">Click to expand and compare the Y-axes. Left (<code>churn-before.jfr</code>): <code>Allocation</code> hits <strong>896 MiB</strong> and <code>Memory Usage</code> climbs repeatedly to <strong>576 MiB</strong> with repeated thick orange GC bands. Right (<code>churn-after.jfr</code>): <code>Allocation</code> drops to a <strong>20 MiB</strong> startup spike (~<strong>45x lower peak</strong>) with tiny <code>2 to 8 MiB</code> bars after, and <code>Memory Usage</code> stays flat near <strong>44 MiB</strong> (just 1 startup/javac GC band; <code>byte[]</code> totals <code>31 MiB</code> vs. <code>String</code> <code>2 MiB</code>). Notice how the bottom Stack Trace panel (from <code>churn-after.jfr</code>, 71 total samples) mostly shows JDK <code>jimage</code> / startup work rather than hot-loop waste.</p>
+
+      <div class="callout-watchout"><strong>Common Trap (Microbenchmark Dead-Code Elimination):</strong> Without accumulating and printing <code>sink</code>, the JIT compiler proves the loop result is unused and deletes the entire calculation (fake 0 ms result!). For production-grade Java benchmarks, graduate to <strong>JMH</strong>.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>java -Xms1g -Xmx1g -XX:+UseG1GC -XX:StartFlightRecording=filename=churn-before.jfr,settings=profile,dumponexit=true jvm/lab/ChurnLab.java before
+java -Xms1g -Xmx1g -XX:+UseG1GC -XX:StartFlightRecording=filename=churn-after.jfr,settings=profile,dumponexit=true jvm/lab/ChurnLab.java after
+open -a "JDK Mission Control" churn-before.jfr churn-after.jfr</code></pre>
+    `,
+    tip: "Always assert an identical output checksum (sink) before celebrating a performance speedup: it proves the faster code did the exact same work.",
+    selfCheck: [
+      { q: "Why does ChurnLab print sink=18084308 for both before and after?", a: "It verifies correctness (both paths computed the exact same result) and stops the JIT compiler from deleting the loop as dead code." },
+      { q: "Why did even after mode still show 71 ObjectAllocationSample events in JFR?", a: "Single-file java execution runs javac compilation and JVM startup inside the same process before measuring the hot loop." },
+      { q: "What Java tool should you reach for when writing formal production microbenchmarks?", a: "JMH (Java Microbenchmark Harness), which handles warmup, forking, Blackhole consumption, and statistical confidence automatically." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "beginner",
+    title: "2.5 Decision Checklist: When to Optimize Churn (and When Not To)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Optimize allocations only when JFR points directly at a hot path burning real CPU or causing GC pressure; readable, immutable objects everywhere else are a feature, not a bug.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>JMH</strong> (Java Microbenchmark Harness: OpenJDK's standard benchmark tool)</span>
+        <span class="term-chip">&middot; <strong>Allocation Flame Graph</strong> (visual stack view sizing bars by bytes allocated)</span>
+      </div>
+
+      <h4>Safe Order of Operations</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 94" width="640" height="94" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four-step safe allocation optimization workflow: profile with JFR, check top allocator, apply simplest fix, re-measure with identical checksum">
+          <defs>
+            <marker id="jvmM2c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="10" y="18" width="136" height="58" rx="5" fill="#eef3f8" stroke="#003366"/>
+          <text x="78" y="40" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">1. Profile First</text>
+          <text x="78" y="56" text-anchor="middle" font-size="6.9" fill="#334155">JFR Memory / Flame</text>
+          <line class="anim-flow" x1="146" y1="47" x2="170" y2="47" stroke="#003366" stroke-width="1.4" marker-end="url(#jvmM2c)"/>
+          <rect x="174" y="18" width="136" height="58" rx="5" fill="#fef6df" stroke="#b45309"/>
+          <text x="242" y="40" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">2. Rank Top 1%</text>
+          <text x="242" y="56" text-anchor="middle" font-size="6.9" fill="#334155">Alloc Total (GiB)</text>
+          <line class="anim-flow" x1="310" y1="47" x2="334" y2="47" stroke="#003366" stroke-width="1.4" marker-end="url(#jvmM2c)"/>
+          <rect x="338" y="18" width="136" height="58" rx="5" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="406" y="40" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">3. Clean Fix</text>
+          <text x="406" y="56" text-anchor="middle" font-size="6.9" fill="#334155">primitives / presize</text>
+          <line class="anim-flow" x1="474" y1="47" x2="498" y2="47" stroke="#003366" stroke-width="1.4" marker-end="url(#jvmM2c)"/>
+          <rect x="502" y="18" width="128" height="58" rx="5" fill="#003366"/>
+          <text x="566" y="40" text-anchor="middle" font-size="8" font-weight="700" fill="#fcba19">4. Re-Measure</text>
+          <text x="566" y="56" text-anchor="middle" font-size="6.9" fill="#fff">same inputs + sink</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Situation</th><th>Optimize?</th><th>Why</th></tr>
+        <tr><td>Cold startup code / admin endpoint (1 req/min)</td><td>No</td><td>Zero measurable impact; clarity wins</td></tr>
+        <tr><td>Hot loop allocating GB/s inside <code>byte[]</code> / boxing</td><td><strong>Yes</strong></td><td>Big win on CPU, caches, and GC pauses</td></tr>
+        <tr><td>Tiny helper object inside a small inlineable method</td><td>Usually No</td><td>C2 Escape Analysis erases it automatically</td></tr>
+        <tr><td>Pre-sizing <code>new ArrayList&lt;&gt;(expected)</code></td><td>Yes (free win)</td><td>Avoids repeated internal array copies cleanly</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Premature Object Pooling):</strong> Hand-rolling custom pools for small DTOs often makes GC <em>worse</em>! Long-lived pooled objects survive into Old Gen, create cross-gen references, and add thread-synchronization bugs. Reserve reuse for genuinely heavy buffers inside tight hot paths.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Print top allocating classes straight from the CLI (zero GUI needed):
+/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.ObjectAllocationSample churn-before.jfr | head -n 45</code></pre>
+    `,
+    tip: "Fix the single hottest allocator in JFR (often 80%+ of all garbage), verify with a fresh recording, and stop before code gets ugly.",
+    selfCheck: [
+      { q: "Why can hand-rolling an object pool for small Java DTOs actually make GC worse?", a: "Pooled objects stay alive in Old Gen creating cross-generation references and synchronization overhead, whereas short-lived DTOs die cheaply in Eden (or disappear via Escape Analysis)." },
+      { q: "What is one zero-complexity habit that cuts ArrayList/HashMap churn safely?", a: "Pre-sizing collections with expected capacity when known, avoiding repeated resize-and-copy array allocations." },
+      { q: "Why do allocation flame graphs help faster than reading raw code?", a: "They visually show exact stack traces weighted by bytes allocated, guiding you straight to the real top offender." }
+    ]
   }
 ];

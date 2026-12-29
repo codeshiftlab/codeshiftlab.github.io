@@ -124,7 +124,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; JVM Performance Companion</span>
-    <span>1 of 5 modules live &middot; 16 quiz questions</span>
+    <span>2 of 5 modules live &middot; 32 quiz questions</span>
   </footer>
 
   <script>
@@ -143,16 +143,20 @@
       },
       {
         num: "02",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Allocation Rate, Escape Analysis & Object Churn",
-        desc: "Why short-lived garbage burns CPU even with tiny GC pauses, reading TLAB events in JMC, and spotting hidden allocations in Java hot loops.",
-        pills: ["TLAB", "Object Churn", "Escape Analysis"]
+        desc: "Why short-lived garbage still burns CPU even with ZGC, hidden boxing/regex traps, C2 scalar replacement, and a live 12.3x speedup lab (ChurnLab.java).",
+        pills: ["TLAB", "Object Churn", "Escape Analysis", "ChurnLab.java"],
+        labPill: "Java 21 Lab",
+        href: "m02-allocation-escape-analysis-churn.html",
+        quizHref: "m02-allocation-escape-analysis-churn.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "03",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "HikariCP Pool Sizing & Thread Parking",
         desc: "Right-sizing DB connection pools against Postgres max_connections and spotting pool starvation with jdk.ThreadPark.",
         pills: ["HikariCP", "ThreadPark", "Pool Sizing"]

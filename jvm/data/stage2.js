@@ -54,5 +54,61 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>JMC's Automated Analysis Results runs built-in heuristics over your recording and flags the biggest GC, CPU, lock, and I/O issues immediately.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Start on Automated Analysis, then zoom into the flagged tab to verify the stack trace.</p>"
+  },
+  {
+    "id": "jvm_m2_m1",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Medium",
+    "question": "What does OpenJDK's C2 compiler do via <em>scalar replacement</em> when an object is proven <code>NoEscape</code>?",
+    "options": [
+      "Puts fields in CPU registers (no heap).",
+      "Compresses the object into an off-heap memory-mapped file.",
+      "Promotes the object immediately into Old Gen at startup.",
+      "Serializes fields as compact Protobuf bytes inside TLAB."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>When an object never escapes the compiled method, C2 eliminates the heap allocation entirely and keeps its fields in registers/stack slots.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Clean small non-escaping helper objects are often completely free after JIT warmup.</p>"
+  },
+  {
+    "id": "jvm_m2_m2",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Medium",
+    "question": "Which everyday Java call is famous for creating hidden regex/formatter garbage inside hot loops?",
+    "options": [
+      "<code>str.indexOf(',')</code> on a constant String.",
+      "<code>String.format(\"id=%d\", i)</code> per request.",
+      "<code>sb.setLength(0)</code> on an existing StringBuilder.",
+      "<code>arr[0] = (byte) i;</code> inside a fixed buffer."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>String.format</code> parses format specifiers, builds a <code>Formatter</code>, boxes primitive args, and allocates intermediate buffers on every call.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Prefer <code>StringBuilder.append</code> on measured hot paths.</p>"
+  },
+  {
+    "id": "jvm_m2_m3",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Medium",
+    "question": "Why does <code>ChurnLab.java</code> accumulate and print a <code>sink</code> value at exit?",
+    "options": [
+      "To force G1GC to run an extra full compaction before exit.",
+      "To flush JFR buffers synchronously every 1,000 requests.",
+      "To verify output parity and prevent dead-code elimination.",
+      "To disable Escape Analysis on the warmup loop iterations."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Without observing the computed result, JIT proves the loop has no side effect and deletes it completely (giving fake 0 ms timings).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Check output parity in every benchmark; use JMH for formal microbenchmarks.</p>"
+  },
+  {
+    "id": "jvm_m2_m4",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Medium",
+    "question": "Does switching from G1GC to Generational ZGC remove the CPU cost of allocating 30 GB/s of garbage?",
+    "options": [
+      "Yes, ZGC deletes Eden objects before allocating them.",
+      "Yes, ZGC skips zeroing TLAB pages on Apple Silicon CPUs.",
+      "Yes, colored pointers turn heap arrays into free stack ints.",
+      "No, ZGC still spends CPU on churn."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>ZGC dramatically lowers pause <em>durations</em>, not total bytes allocated. Cutting churn still slashes CPU usage and stall risk.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fix excessive allocation rate before blaming the collector.</p>"
   }
 ];

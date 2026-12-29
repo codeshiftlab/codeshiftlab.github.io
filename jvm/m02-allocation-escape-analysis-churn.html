@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Module 02: Allocation Rate, Escape Analysis &amp; Object Churn &middot; JVM Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Module 02</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=2">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Module</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Module Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 2;
+    window.CHAPTER_META = {
+      titleHtml: 'Allocation Rate, Escape Analysis &amp; <span class="accent">Object Churn</span>',
+      intro: "Why temporary garbage still burns CPU even with ZGC, hidden allocation traps (boxing, split, String.format), how C2 Escape Analysis eliminates heap allocations, and a live 12.3x speedup lab in ChurnLab.java.",
+      prevHref: "m01-jfr-jmc-g1gc-zgc.html",
+      prevLabel: "Module 01: JFR, JMC & G1GC vs. ZGC",
+      appendixTitle: "Quick Reference: Run ChurnLab.java &amp; Inspect Allocations",
+      appendixLead: "Reproduce both the 12.3x churn speedup and the 5.3x Escape Analysis proof locally on Java 21.",
+      appendixHtml: `
+        <h4>1. Before vs. After Object Churn (500K Requests)</h4>
+        <pre><code>java -Xms1g -Xmx1g -XX:+UseG1GC \\
+  -XX:StartFlightRecording=filename=churn-before.jfr,settings=profile,dumponexit=true \\
+  jvm/lab/ChurnLab.java before
+
+java -Xms1g -Xmx1g -XX:+UseG1GC \\
+  -XX:StartFlightRecording=filename=churn-after.jfr,settings=profile,dumponexit=true \\
+  jvm/lab/ChurnLab.java after</code></pre>
+
+        <h4>2. Escape Analysis Proof (50M <code>new Pair()</code> Calls)</h4>
+        <pre><code>java -Xms1g -Xmx1g -XX:+DoEscapeAnalysis jvm/lab/ChurnLab.java escape   # 30 ms
+java -Xms1g -Xmx1g -XX:-DoEscapeAnalysis jvm/lab/ChurnLab.java escape   # 160 ms</code></pre>
+
+        <h4>3. Quick CLI &amp; JMC Check</h4>
+        <pre><code>/opt/homebrew/opt/openjdk@21/bin/jfr summary churn-before.jfr | grep -E "ObjectAllocation|GarbageCollection"
+open -a "JDK Mission Control" churn-before.jfr churn-after.jfr</code></pre>
+
+        <div class="guide-tip"><strong>OpenJDK 21 Measured Summary:</strong> <code>before</code> <code>382 ms</code> (<code>240</code> alloc samples, <code>7</code> Young GCs) &rarr; <code>after</code> <strong><code>31 ms</code></strong> (<code>71</code> samples, <code>1</code> Young GC, <strong>12.3x faster</strong>!). Escape Analysis ON <strong><code>30 ms</code></strong> vs OFF <code>160 ms</code> (<strong>5.3x faster</strong>!).</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=6"></script>
+  <script src="data/stage1.js?v=2"></script>
+  <script src="data/stage2.js?v=2"></script>
+  <script src="data/stage3.js?v=2"></script>
+  <script src="data/stage4.js?v=2"></script>
+  <script src="chapter.js?v=4"></script>
+</body>
+</html>

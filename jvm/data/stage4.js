@@ -54,5 +54,61 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>JFR clearly points to downstream Postgres latency (port <code>5432</code>), not the JVM. Use <code>EXPLAIN (ANALYZE, BUFFERS)</code> on the slow queries instead of chasing GC flags.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> The best JVM tuning session often ends with zero JVM flag changes and one great SQL index.</p>"
+  },
+  {
+    "id": "jvm_m2_v1",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Very Hard",
+    "question": "In <code>ChurnLab.java</code>, turning off Escape Analysis (<code>-XX:-DoEscapeAnalysis</code>) jumped 50M <code>new Pair()</code> iterations from <strong>30 ms</strong> to <strong>160 ms</strong>. What caused the extra 130 ms?",
+    "options": [
+      "Real heap allocations + 4 Young GCs replacing register ops.",
+      "Disabling EA turned off C2 loop bounds checks completely.",
+      "JFR stopped sampling CPU stacks while EA was disabled.",
+      "JVM switched G1GC dynamically to serial collector mode."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Without EA, all 50M tiny <code>Pair</code> objects hit the heap, jumping JFR allocation samples from <code>72</code> to <code>180</code> and Young GCs from <code>1</code> to <code>4</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Scalar replacement saves both allocation work and downstream GC pauses.</p>"
+  },
+  {
+    "id": "jvm_m2_v2",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Very Hard",
+    "question": "Which Escape Analysis state lets C2 scalar-replace an object cleanly with zero heap allocation?",
+    "options": [
+      "<code>GlobalEscape</code> (stored inside a static cache map).",
+      "<code>NoEscape</code> (never leaves the compiled method).",
+      "<code>ThreadEscape</code> (passed via a queue to another worker).",
+      "<code>HeapEscape</code> (returned to external callers as a DTO)."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Only <code>NoEscape</code> guarantees the object's lifetime ends strictly inside the compiled frame, unlocking scalar replacement into CPU registers.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Keep tiny intermediate wrappers local if you want C2 to erase them.</p>"
+  },
+  {
+    "id": "jvm_m2_v3",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Very Hard",
+    "question": "You see high <code>Alloc Total</code> inside a Spring endpoint running 1 req/minute alongside another endpoint running 8,000 req/sec with modest churn. Where should you spend engineering time?",
+    "options": [
+      "Rewrite both with unsafe off-heap direct byte buffers.",
+      "Fix the 1 req/min endpoint first to keep code clean.",
+      "Fix the 8,000 req/sec hot path; total GB/s matters.",
+      "Disable G1GC young generation entirely across prod."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Total pressure equals <em>bytes per request × requests per second</em>. Optimizing a cold endpoint wastes time and risks hurting maintainability.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always weight profiling findings by real request frequency.</p>"
+  },
+  {
+    "id": "jvm_m2_v4",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Very Hard",
+    "question": "Which benchmark tool should replace ad-hoc <code>System.nanoTime()</code> loops when publishing formal Java microbenchmark numbers?",
+    "options": [
+      "<code>jps -l</code> looped inside a bash <code>while true</code> script.",
+      "<code>jcmd GC.run</code> called before every single iteration.",
+      "<code>EXPLAIN ANALYZE</code> piped through a JDBC test runner.",
+      "JMH (handles forks, warmup, and Blackhole consumption)."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>OpenJDK's JMH isolates JVM forks, stabilizes JIT warmup, and uses <code>Blackhole</code> to prevent dead-code elimination rigorously.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use quick single-file scripts for learning; use JMH for rigorous microbenchmarks.</p>"
   }
 ];

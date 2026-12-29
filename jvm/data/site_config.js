@@ -10,10 +10,10 @@ window.QUIZ_CONFIG = {
   guideTab: {
     desktopLabel: "Study Guide",
     mobileLabel: "Guide",
-    subLabel: "Mod. 1 of 5 · Live",
+    subLabel: "Mod. 1–2 of 5 · Live",
     heading: "JVM Performance & Profiling",
-    intro: "Practical notes, local Java 21 labs, JFR/JMC walkthroughs, and G1GC vs. Generational ZGC comparisons.",
-    searchPlaceholder: "Search JFR, JMC, G1GC, ZGC, allocation, SocketRead, ThreadPark..."
+    intro: "Practical notes, local Java 21 labs, JFR/JMC walkthroughs, G1GC vs. ZGC, allocation rate, and Escape Analysis.",
+    searchPlaceholder: "Search JFR, JMC, G1GC, ZGC, TLAB, Escape Analysis, boxing..."
   },
 
   stages: [
@@ -24,27 +24,29 @@ window.QUIZ_CONFIG = {
   ],
 
   topics: [
-    "Ch. 1: JFR, JMC & G1GC vs. ZGC"
+    "Ch. 1: JFR, JMC & G1GC vs. ZGC",
+    "Ch. 2: Allocation Rate & Escape Analysis"
   ],
 
   chapterNames: {
-    1: "JFR, JDK Mission Control & G1GC vs. ZGC"
+    1: "JFR, JDK Mission Control & G1GC vs. ZGC",
+    2: "Allocation Rate, Escape Analysis & Object Churn"
   },
 
   mockExam: {
     enabled: true,
-    desktopBtnLabel: "Sprint Mock (16 Q)",
-    mobileBtnLabel: "Mock 16Q",
+    desktopBtnLabel: "Sprint Mock (24 Q)",
+    mobileBtnLabel: "Mock 24Q",
     badge: "JVM REVIEW",
     title: "JVM Performance Timed Review",
-    description: "Timed review drawn across Module 1 (JFR, JMC, G1GC vs. ZGC) and all difficulty stages.",
-    totalQuestions: 16,
-    durationMinutes: 20,
+    description: "Timed review drawn across Modules 1–2 (JFR/JMC, G1GC vs. ZGC, Allocation Rate & Escape Analysis).",
+    totalQuestions: 24,
+    durationMinutes: 25,
     passingPercent: 80,
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · JVM Performance & Profiling · Module 1",
+  footerText: "CodeShift Lab · JVM Performance & Profiling · Mod. 1–2",
   tipLabel: "Architect's Takeaway",
   explanationTitle: "Reasoning & Profiling Notes",
   defaultStage: 1

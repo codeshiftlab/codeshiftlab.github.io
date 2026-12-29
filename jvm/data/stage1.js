@@ -54,5 +54,61 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Fixing an N+1 query or missing SQL index typically yields 10x to 100x gains, far eclipsing minor GC flag tweaks.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Climb top-down: architecture &amp; DB first, JVM/GC only when proven guilty.</p>"
+  },
+  {
+    "id": "jvm_m2_e1",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Easy",
+    "question": "Even if every object dies instantly in Eden, why does allocating 30 GB/s still hurt Java performance?",
+    "options": [
+      "Zeroing RAM, cache eviction, and frequent GC burn CPU.",
+      "Eden refuses to accept arrays larger than 64 bytes total.",
+      "Every young object writes synchronously to disk WAL logs.",
+      "TLABs take a global mutex lock on every single allocation."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Fast bump-pointer allocation does not make churn free: memory zeroing, CPU cache pollution, and constant GC cycles still consume real CPU and bandwidth.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Lower allocation rate speeds up every collector at once.</p>"
+  },
+  {
+    "id": "jvm_m2_e2",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Easy",
+    "question": "Which JMC Memory column should you sort by first to spot temporary garbage churn?",
+    "options": [
+      "Max Live Count sorted strictly descending.",
+      "Alloc Total (cumulative GiB allocated).",
+      "Class Loader package name sorted alphabetically.",
+      "Total JVM committed Metaspace bytes at exit."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Temporary garbage dies immediately, so <em>Max Live Size</em> looks tiny while <em>Alloc Total</em> exposes the huge cumulative GiB allocated.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Live Size finds leaks; Alloc Total finds churn.</p>"
+  },
+  {
+    "id": "jvm_m2_e3",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Easy",
+    "question": "What does <code>ThreadLocal</code> allow inside <code>ChurnLab.java</code>'s optimized path?",
+    "options": [
+      "Automatic compression of JSON payloads inside HTTP pipes.",
+      "Compiling Java bytecode directly without C2 warmup.",
+      "One reusable scratch buffer per thread with no lock.",
+      "Sharing one global byte[] across all threads lock-free."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Each thread reuses its own private <code>byte[]</code> and <code>StringBuilder</code> without fighting other threads for a lock or allocating per call.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Avoid <code>ThreadLocal</code> pooling on millions of virtual threads; keep it to bounded pools.</p>"
+  },
+  {
+    "id": "jvm_m2_e4",
+    "topic": "Ch. 2: Allocation Rate & Escape Analysis",
+    "grade": "Mod. 2 • Easy",
+    "question": "Which Java code pattern silently allocates boxed heap objects inside a hot loop?",
+    "options": [
+      "<code>int sum = 0; sum += i;</code>",
+      "<code>long acc = 0L; acc ^= i;</code>",
+      "<code>StringBuilder sb = new StringBuilder(64);</code>",
+      "<code>Integer sum = 0; sum += i;</code> (above 127)"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Autoboxing wraps primitive ints above the <code>-128..127</code> cache into fresh heap <code>Integer</code> objects on every single iteration.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use primitive <code>int</code>/<code>long</code> inside tight arithmetic loops.</p>"
   }
 ];
