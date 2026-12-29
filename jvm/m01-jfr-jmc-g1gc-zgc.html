@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Module 01: JFR, JDK Mission Control &amp; G1GC vs. ZGC &middot; JVM Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=4" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Module 01</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=1">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Module</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Module Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 1;
+    window.CHAPTER_META = {
+      titleHtml: 'JFR, JDK Mission Control &amp; <span class="accent">G1GC vs. ZGC</span>',
+      intro: "How to record ~1% overhead Java Flight Recorder profiles, decode the 8 events that matter, run the zero-dependency GcLab.java benchmark, and inspect real G1GC vs. Generational ZGC pause timelines in JDK Mission Control.",
+      appendixTitle: "Quick Reference: JFR &amp; GC CLI Cheat Sheet",
+      appendixLead: "Keep these commands handy whenever a Java service spikes p99 latency.",
+      appendixHtml: `
+        <h4>1. Live Recording Commands</h4>
+        <pre><code>jps -l
+jcmd &lt;PID&gt; JFR.start name=test duration=20s settings=profile filename=run.jfr
+jcmd &lt;PID&gt; JFR.check
+jcmd &lt;PID&gt; JFR.stop name=test</code></pre>
+
+        <h4>2. Run GcLab.java Locally (Java 21 LTS)</h4>
+        <pre><code># Download or run from devquiz/jvm/lab/GcLab.java
+java -Xms2g -Xmx2g -XX:+UseG1GC \\
+  -XX:StartFlightRecording=filename=g1gc.jfr,settings=profile,dumponexit=true \\
+  jvm/lab/GcLab.java
+
+java -Xms2g -Xmx2g -XX:+UseZGC -XX:+ZGenerational \\
+  -XX:StartFlightRecording=filename=zgc.jfr,settings=profile,dumponexit=true \\
+  jvm/lab/GcLab.java</code></pre>
+
+        <h4>3. Inspect .jfr Files Without Leaving the Terminal</h4>
+        <pre><code>/opt/homebrew/opt/openjdk@21/bin/jfr summary g1gc.jfr
+/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.GCPhasePause g1gc.jfr | head -n 40
+/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.SocketRead run.jfr | head -n 40</code></pre>
+
+        <div class="guide-tip"><strong>Screenshot Drop-In Slots:</strong> Save your JDK Mission Control captures to <code>jvm/img/jmc-overview.png</code>, <code>jvm/img/jmc-gc-compare.png</code>, and <code>jvm/img/jmc-alloc.png</code> and share them anytime to embed right into Section 1.5!</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=4"></script>
+  <script src="data/stage1.js?v=1"></script>
+  <script src="data/stage2.js?v=1"></script>
+  <script src="data/stage3.js?v=1"></script>
+  <script src="data/stage4.js?v=1"></script>
+  <script src="chapter.js?v=2"></script>
+</body>
+</html>
