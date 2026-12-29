@@ -726,5 +726,61 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>Together these patterns keep heap memory strictly bounded in <code>O(1)</code> space while guaranteeing downstream readers never observe a half-written corrupt file.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> That is the blueprint for production-grade Python data pipelines.</p>"
+  },
+  {
+    "id": "py_d14_v1",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Very Hard",
+    "question": "Why is calling <code>std::str::from_utf8_unchecked()</code> sound after calling <code>bytes.par_split(|&amp;b| b == b'\\n')</code> on a valid UTF-8 <code>&amp;str</code>?",
+    "options": [
+      "UTF-8 allows arbitrary splits.",
+      "<code>0x0A</code> never inside multi-byte.",
+      "<code>rayon</code> re-validates every byte.",
+      "CPython forces pure ASCII text."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>In UTF-8, multi-byte continuation bytes always have the high bit set (<code>0x80–0xFF</code>). Splitting on ASCII <code>0x0A</code> can never split inside a character.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Document every <code>unsafe</code> invariant right above the call site.</p>"
+  },
+  {
+    "id": "py_d14_v2",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Very Hard",
+    "question": "In free-threaded Python (no GIL), why should a shared Rust <code>#[pyclass]</code> prefer <code>Mutex&lt;T&gt;</code> over raw <code>&amp;mut self</code> methods?",
+    "options": [
+      "Raw <code>&amp;mut self</code> fails to link.",
+      "<code>Mutex</code> enables SIMD math.",
+      "<code>&amp;mut self</code> skips refcounting.",
+      "Prevents concurrent borrow errors."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Multiple OS threads can call methods on the same Python instance concurrently without the GIL; unsynchronized <code>&amp;mut self</code> triggers runtime <code>Already borrowed</code> errors.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Interior mutability keeps <code>#[pyclass]</code> types truly thread-safe.</p>"
+  },
+  {
+    "id": "py_d14_v3",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Very Hard",
+    "question": "In our 200k-record benchmark, why did <code>Rust file stream (128K)</code> beat <code>PyO3 batch (Vec)</code> yet trail <code>blob + rayon</code>?",
+    "options": [
+      "1-thread disk read, low RSS.",
+      "File reader skipped <code>serde_json</code>.",
+      "Disk reader copied into Python.",
+      "<code>rayon</code> disabled UTF-8 checks."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>BufReader</code> avoided copying 200k Python strings (beating <code>Vec&lt;String&gt;</code>) and kept RAM strictly <code>O(1)</code>, while running single-threaded instead of fanning across 10 cores.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Combine chunked disk reads with <code>rayon</code> for both <code>O(1)</code> RAM and multi-core speed.</p>"
+  },
+  {
+    "id": "py_d14_v4",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Very Hard",
+    "question": "Which real-world scenario most clearly justifies maintaining a custom <code>PyO3 + maturin</code> extension?",
+    "options": [
+      "Slow HTTPS REST calls via sync lib",
+      "Simple SQL joins over Parquet files",
+      "Custom HL7/VCF CPU parser hot loop",
+      "Small CLI reading one 10 KB config"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>I/O waits belong in <code>asyncio</code>/threads, Parquet joins belong in <code>polars</code>/<code>DuckDB</code>, and 10 KB configs stay pure Python. Custom high-volume wire formats earn custom PyO3.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Use Rust surgically where measured CPU work justifies dual-language CI.</p>"
   }
 ];

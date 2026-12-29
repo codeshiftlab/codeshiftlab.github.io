@@ -726,5 +726,61 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "<p><code>sys.intern()</code> stores one canonical copy in CPython's intern table and returns pointers to that singleton for repeated low-cardinality strings.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Never intern unique UUIDs or unbounded user text.</p>"
+  },
+  {
+    "id": "py_d14_e1",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Easy",
+    "question": "Which build tool compiles a Rust PyO3 crate and installs it directly into a Python virtual environment?",
+    "options": [
+      "<code>cargo-pip</code>",
+      "<code>maturin</code>",
+      "<code>rustc-whl</code>",
+      "<code>setuptools-rs</code>"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>maturin</code> is the standard PyO3 build backend: <code>maturin develop --release</code> compiles optimized Rust and installs it straight into your active venv.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Always include <code>--release</code> before benchmarking.</p>"
+  },
+  {
+    "id": "py_d14_e2",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Easy",
+    "question": "In the 90/10 Python + Rust hybrid architecture, what stays in Python?",
+    "options": [
+      "SIMD tight loops",
+      "Multi-core parse",
+      "Zero-copy codecs",
+      "API &amp; glue logic"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Python keeps high-leverage orchestration (CLI, FastAPI, tests, config), while Rust handles only the CPU-bound hot loop (as in <code>pydantic-core</code> and <code>polars</code>).</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Keep public APIs Pythonic so callers adopt speedups effortlessly.</p>"
+  },
+  {
+    "id": "py_d14_e3",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Easy",
+    "question": "Before writing custom PyO3 Rust code for slow JSON parsing, which drop-in library gave a measured <code>2.3x</code> FHIR R4 speedup?",
+    "options": [
+      "<code>orjson</code>",
+      "<code>json5</code>",
+      "<code>ujson2</code>",
+      "<code>tomlkit</code>"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Swapping stdlib <code>json.loads</code> for Rust-backed <code>orjson.loads</code> dropped 200k FHIR R4 parses from <code>441.3 ms</code> to <code>194.1 ms</code> with zero custom build steps.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Always try drop-in Rust-backed packages before maintaining custom FFI.</p>"
+  },
+  {
+    "id": "py_d14_e4",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Easy",
+    "question": "Which Rust crate provides work-stealing multi-core parallelism inside a PyO3 extension?",
+    "options": [
+      "<code>serde</code>",
+      "<code>tokio</code>",
+      "<code>rayon</code>",
+      "<code>clap</code>"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p><code>rayon</code> turns sequential iterators into parallel work-stealing pipelines (<code>par_iter()</code>, <code>par_split()</code>) across all available CPU cores.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Pair <code>rayon</code> with <code>py.detach()</code> so the GIL stays released.</p>"
   }
 ];

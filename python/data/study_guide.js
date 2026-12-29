@@ -2991,5 +2991,472 @@ print("passed:", passed)'  # ['chr1\t10\tA\tC\t95.0']</code></pre>
       { q: "Why combine yield generators, slots=True, sys.intern(), and os.replace() in one pipeline?", a: "Constant O(1) RAM, minimal per-record overhead, deduplicated categorical strings, and crash-safe atomic outputs." },
       { q: "How should a streaming parser handle one malformed row mid-file?", a: "Log a warning with the line number and skip cleanly instead of crashing hours into a batch job." }
     ]
+  },
+  {
+    chapter: 14,
+    level: "beginner",
+    title: "14.1 Why Keep Python? The 90/10 Hybrid Architecture",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Engineers rarely rewrite entire applications in Rust. Instead, they keep <strong>Python for the 90% orchestration layer</strong> (APIs, CLI, tests, notebooks) and port only the <strong>10% CPU/parsing hot loop to Rust</strong>, compiled into a normal <code>import</code>able Python wheel!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>pydantic-core</code> / <code>ruff</code> / <code>polars</code> / <code>orjson</code></strong> (real Python + Rust libraries)</span>
+        <span class="term-chip">&middot; <strong><code>PyO3</code></strong> (Rust bindings)</span>
+        <span class="term-chip">&middot; <strong><code>maturin</code></strong> (builds &amp; installs wheels)</span>
+      </div>
+
+      <h4>The 90/10 Python + Rust Hybrid Stack</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 245" width="100%" style="display:block;width:100%;height:auto;" role="img" aria-label="90/10 hybrid architecture: Python orchestration layer calling a thin PyO3 boundary into Rust hot loops using rayon and serde_json">
+          <rect x="8" y="8" width="624" height="229" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">THE 90 / 10 HYBRID ARCHITECTURE</text>
+          <text x="614" y="34" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10" fill="#6b6457">import clinbridge</text>
+
+          <rect x="26" y="48" width="588" height="62" rx="8" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="42" y="70" font-family="Noto Sans, sans-serif" font-size="12" font-weight="700" fill="#1e3563">Python Orchestration Layer (90% of code, fast iteration)</text>
+          <rect x="42" y="80" width="102" height="22" rx="4" fill="#ffffff" stroke="#a6b9df"/><text x="93" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1e3563">CLI / FastAPI</text>
+          <rect x="154" y="80" width="110" height="22" rx="4" fill="#ffffff" stroke="#a6b9df"/><text x="209" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1e3563">Config / Auth</text>
+          <rect x="274" y="80" width="108" height="22" rx="4" fill="#ffffff" stroke="#a6b9df"/><text x="328" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1e3563">pytest / mypy</text>
+          <rect x="392" y="80" width="206" height="22" rx="4" fill="#ffffff" stroke="#a6b9df"/><text x="495" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1e3563">Logging / Workflow Glue</text>
+
+          <line x1="210" y1="110" x2="210" y2="128" stroke="#9a5514" stroke-width="2"/>
+          <polygon points="205,124 215,124 210,131" fill="#9a5514"/>
+          <line x1="430" y1="131" x2="430" y2="113" stroke="#1f6b33" stroke-width="2"/>
+          <polygon points="425,117 435,117 430,110" fill="#1f6b33"/>
+
+          <rect x="118" y="128" width="404" height="24" rx="12" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.3"/>
+          <text x="320" y="144" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">PyO3 0.30 + maturin ABI Boundary (coarse call, ~52 ns scalar)</text>
+
+          <rect x="26" y="160" width="588" height="62" rx="8" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="42" y="182" font-family="Noto Sans, sans-serif" font-size="12" font-weight="700" fill="#185227">Rust Hot-Loop Core (10% of code, native speed &amp; safety)</text>
+          <rect x="42" y="192" width="128" height="22" rx="4" fill="#ffffff" stroke="#8ec49e"/><text x="106" y="207" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#185227">HL7 v2 Parser</text>
+          <rect x="180" y="192" width="146" height="22" rx="4" fill="#ffffff" stroke="#8ec49e"/><text x="253" y="207" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#185227">FHIR serde_json</text>
+          <rect x="336" y="192" width="128" height="22" rx="4" fill="#ffffff" stroke="#8ec49e"/><text x="400" y="207" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#185227">py.detach()</text>
+          <rect x="474" y="192" width="124" height="22" rx="4" fill="#ffffff" stroke="#8ec49e"/><text x="536" y="207" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#185227">rayon (10 cores)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Library</th><th>What Stays in Python</th><th>What Moved to Rust</th></tr>
+        <tr><td><code>pydantic</code> v2</td><td>Model class API &amp; user validators</td><td><code>pydantic-core</code> JSON validation</td></tr>
+        <tr><td><code>polars</code></td><td>DataFrame query builder &amp; expr API</td><td>Arrow columnar execution + Rayon</td></tr>
+        <tr><td><code>orjson</code></td><td><code>orjson.loads()</code> / <code>dumps()</code></td><td>SIMD-friendly Rust JSON codec</td></tr>
+        <tr><td><code>ruff</code></td><td>CLI distribution via pip wheel</td><td>Entire linter &amp; formatter in Rust</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Rewriting I/O-Bound Code in Rust):</strong> If your service spends 95% of wall time waiting on PostgreSQL or HTTPS APIs, moving parsing to Rust barely moves the needle. Profile first with <code>cProfile</code>!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>cd /Users/karthik/dev/py-rust-lab
+.venv/bin/python -c 'import clinbridge; print(dir(clinbridge))'</code></pre>
+    `,
+    tip: "Keep your Python public API unchanged and swap in a Rust core behind the same function signature so callers get 10-25x speedups with zero code changes.",
+    selfCheck: [
+      { q: "What is the 90/10 hybrid architecture used by pydantic v2, polars, and orjson?", a: "Python owns orchestration, API ergonomics, and tests (~90%), while Rust implements the tight CPU/parsing hot loop (~10%) via a native wheel." },
+      { q: "When does porting a Python function to Rust produce almost zero speedup?", a: "When the bottleneck is network/database I/O wait rather than CPU parsing or computation." },
+      { q: "Which two tools form the standard modern Rust-to-Python workflow?", a: "PyO3 (Rust bindings to CPython) and maturin (builds and installs standard Python wheels)." }
+    ]
+  },
+  {
+    chapter: 14,
+    level: "intermediate",
+    title: "14.2 Binding Tech Landscape &amp; Wheel Packaging (<code>abi3</code> vs. Free-Threaded)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Before writing a single line of PyO3, pick the simplest acceleration rung that solves your bottleneck: <strong>drop-in Rust-powered packages</strong> (<code>orjson</code>, <code>polars</code>, <code>DuckDB</code>) beat custom FFI maintenance every time!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>abi3</code></strong> (one wheel across GIL-enabled Python 3.10+)</span>
+        <span class="term-chip">&middot; <strong><code>cp313t</code> / <code>cp314t</code></strong> (version-specific free-threaded wheels)</span>
+        <span class="term-chip">&middot; <strong>Apache Arrow</strong> (zero-copy columnar handoff)</span>
+      </div>
+
+      <h4>Python Acceleration Options: From Drop-In to Native Rust</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 220" width="100%" style="display:block;width:100%;height:auto;" role="img" aria-label="Spectrum of Python acceleration technologies from drop-in Rust libraries to Arrow zero-copy to PyO3 plus maturin to ctypes and subprocess">
+          <rect x="8" y="8" width="624" height="204" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">BINDING &amp; ACCELERATION LANDSCAPE (LOWEST -&gt; HIGHEST CONTROL)</text>
+
+          <rect x="26" y="52" width="112" height="118" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="82" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">DROP-IN</text>
+          <text x="82" y="96" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">orjson</text>
+          <text x="82" y="113" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">Polars</text>
+          <text x="82" y="130" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">DuckDB</text>
+          <text x="82" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">0 Rust code</text>
+
+          <rect x="148" y="52" width="118" height="118" rx="7" fill="#eef2fb" stroke="#6f8cc7" stroke-width="1.6"/>
+          <text x="207" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">BEST CUSTOM</text>
+          <text x="207" y="98" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">PyO3 0.30</text>
+          <text x="207" y="116" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">+ maturin</text>
+          <text x="207" y="136" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#2c4980">py.detach()</text>
+          <text x="207" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1e3563">rayon + serde</text>
+
+          <rect x="276" y="52" width="112" height="118" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="332" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">COLUMNAR</text>
+          <text x="332" y="98" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">Apache</text>
+          <text x="332" y="116" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">Arrow</text>
+          <text x="332" y="136" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">PyCapsule</text>
+          <text x="332" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">0-copy buffers</text>
+
+          <rect x="398" y="52" width="108" height="118" rx="7" fill="#f3f1ec" stroke="#b9b09f" stroke-width="1.3"/>
+          <text x="452" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#524d44">C ABI</text>
+          <text x="452" y="98" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">ctypes /</text>
+          <text x="452" y="116" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">cffi / Cython</text>
+          <text x="452" y="136" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">manual unsafe</text>
+          <text x="452" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">legacy C libs</text>
+
+          <rect x="516" y="52" width="98" height="118" rx="7" fill="#f3f1ec" stroke="#b9b09f" stroke-width="1.3"/>
+          <text x="565" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#524d44">ISOLATED</text>
+          <text x="565" y="98" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">Standalone</text>
+          <text x="565" y="116" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="11" font-weight="700" fill="#151412">Rust CLI</text>
+          <text x="565" y="136" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">stdin/stdout</text>
+          <text x="565" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">no wheel ABI</text>
+
+          <line x1="26" y1="190" x2="606" y2="190" stroke="#7d7567" stroke-width="1.5"/>
+          <polygon points="602,186 614,190 602,194" fill="#7d7567"/>
+          <text x="320" y="205" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#5d584f">More custom control &amp; build/wheel complexity ---&gt;</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Wheel Strategy</th><th>Target</th><th>Why It Matters</th></tr>
+        <tr><td><code>abi3-py310</code></td><td>Standard GIL CPython 3.10+</td><td>One wheel covers 3.10–3.14+ (cuts CI matrix)</td></tr>
+        <tr><td><code>cp313t</code> / <code>cp314t</code></td><td>Free-threaded Python (PEP 703)</td><td>Standard <code>abi3</code> does not cover 3.13t/3.14t; ship explicit wheels</td></tr>
+        <tr><td><code>maturin develop --release</code></td><td>Local benchmark dev</td><td>Debug Rust builds can be 10x–30x slower!</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Benchmarking Debug Builds!):</strong> Running plain <code>maturin develop</code> compiles unoptimized Rust with bounds checks and zero inlining. Always pass <code>--release</code> before measuring anything!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>cd /Users/karthik/dev/py-rust-lab
+.venv/bin/maturin develop --release
+.venv/bin/python -c 'import orjson, clinbridge; print(orjson.loads(b"{\"ok\":true}"), clinbridge.noop_int(7))'</code></pre>
+    `,
+    tip: "In free-threaded builds (3.13t/3.14t), protect shared mutable state inside #[pyclass] structs with Mutex or RwLock rather than relying on &mut self.",
+    selfCheck: [
+      { q: "What is the single most common beginner benchmarking mistake with maturin + PyO3?", a: "Forgetting --release on maturin develop/build and accidentally benchmarking an unoptimized Rust debug build." },
+      { q: "Why do free-threaded Python 3.13t / 3.14t releases need explicit wheels alongside abi3?", a: "Standard abi3 targets GIL-enabled CPython assumptions; 3.13t and 3.14t require version-specific free-threaded wheels." },
+      { q: "When is Apache Arrow preferred over converting structs across PyO3?", a: "When transferring millions of typed columnar rows between Python/Polars/DuckDB and Rust with zero-copy buffer sharing." }
+    ]
+  },
+  {
+    chapter: 14,
+    level: "hard",
+    title: "14.3 Crossing the FFI Boundary &amp; the <code>Vec&lt;String&gt;</code> Copy Trap",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Our local benchmark uncovered a classic systems surprise! Calling PyO3 <code>batch(lines: Vec&lt;String&gt;)</code> was actually <strong>slower</strong> than calling <code>parse_fhir_one(line: &amp;str)</code> 200,000 times (<code>115.9 ms</code> vs. <code>112.2 ms</code>), because converting 200k Python strings into <code>Vec&lt;String&gt;</code> <strong>copied 69.5 MiB into Rust heap RAM!</strong></div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Scalar FFI delta</strong> (<code>37.5 ns</code> Python vs. <code>49.8 ns</code> PyO3 = <code>+12.3 ns</code>)</span>
+        <span class="term-chip">&middot; <strong><code>Vec&lt;String&gt;</code></strong> (clones every string)</span>
+        <span class="term-chip">&middot; <strong><code>blob: &amp;str</code></strong> (zero-copy borrow)</span>
+      </div>
+
+      <h4>Why <code>Vec&lt;String&gt;</code> Copies 69.5 MiB While <code>&amp;str</code> Borrows Zero Bytes</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 240" width="100%" style="display:block;width:100%;height:auto;" role="img" aria-label="Memory diagram comparing Vec&lt;String&gt; copying 200,000 Python strings into Rust heap versus borrowing a single &amp;str UTF-8 buffer with zero copies">
+          <rect x="8" y="8" width="624" height="224" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#9a5514">THE FFI BOUNDARY COPY TRAP (MEASURED ON 200k FHIR R4 LINES)</text>
+
+          <rect x="26" y="50" width="588" height="78" rx="8" fill="#fdf2ef" stroke="#d4806e" stroke-width="1.4"/>
+          <text x="42" y="72" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8f2f1e">SLOW: fn summarize(lines: Vec&lt;String&gt;)   --&gt;   115.85 ms (3.8x)</text>
+          <rect x="42" y="84" width="150" height="32" rx="5" fill="#ffffff" stroke="#d99a8e"/><text x="117" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8f2f1e">200k PyUnicode</text>
+          <line x1="194" y1="100" x2="262" y2="100" stroke="#b33f2a" stroke-width="2" stroke-dasharray="4,3"/>
+          <polygon points="258,96 266,100 258,104" fill="#b33f2a"/>
+          <text x="228" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#8f2f1e">CLONE 69.5 MiB</text>
+          <rect x="268" y="84" width="166" height="32" rx="5" fill="#ffffff" stroke="#d99a8e"/><text x="351" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8f2f1e">200k Rust Strings</text>
+          <rect x="448" y="84" width="150" height="32" rx="5" fill="#ffffff" stroke="#d99a8e"/><text x="523" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8f2f1e">200k malloc/free!</text>
+
+          <rect x="26" y="140" width="588" height="78" rx="8" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="42" y="162" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">FAST: fn summarize_blob(py, blob: &amp;str)   --&gt;   17.87 ms (24.7x!)</text>
+          <rect x="42" y="174" width="194" height="32" rx="5" fill="#ffffff" stroke="#8ec49e"/><text x="139" y="194" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#185227">1 PyUnicode / bytes (69.5M)</text>
+          <line x1="238" y1="190" x2="316" y2="190" stroke="#1f6b33" stroke-width="2.2"/>
+          <polygon points="312,186 320,190 312,194" fill="#1f6b33"/>
+          <text x="277" y="184" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#185227">BORROW &amp;str</text>
+          <rect x="322" y="174" width="276" height="32" rx="5" fill="#ffffff" stroke="#8ec49e"/><text x="460" y="194" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#185227">par_split(b'\n') -&gt; 0 bytes copied!</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Parameter Type in PyO3</th><th>Copies Memory?</th><th>Can Detach GIL?</th></tr>
+        <tr><td><code>msg: &amp;str</code> (per-call)</td><td><strong>No</strong> (borrows UTF-8)</td><td>Only while holding <code>&amp;str</code> borrow on valid buffer</td></tr>
+        <tr><td><code>msgs: Vec&lt;String&gt;</code></td><td><strong>Yes</strong> (clones every item!)</td><td>Yes (owned Rust memory)</td></tr>
+        <tr><td><code>blob: &amp;str</code> + <code>par_split(b'\n')</code></td><td><strong>No</strong> (single borrowed slice)</td><td>Yes via <code>py.detach()</code> (immutable read-only)</td></tr>
+        <tr><td><code>path: String</code> + <code>BufReader</code></td><td><strong>No Python strings at all</strong></td><td>Yes (reads 128 KiB chunks in Rust)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Safety Invariant (<code>from_utf8_unchecked</code> on <code>b'\n'</code>):</strong> Splitting valid UTF-8 bytes strictly on ASCII newline <code>b'\n'</code> (<code>0x0A</code>) always preserves UTF-8 validity because <code>0x0A</code> never appears inside a multi-byte UTF-8 sequence.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>cd /Users/karthik/dev/py-rust-lab
+.venv/bin/python -c 'import time, clinbridge
+t0=time.perf_counter(); [clinbridge.noop_int(i) for i in range(500_000)]
+print(f"PyO3 noop: {(time.perf_counter()-t0)*1e9/500_000:.1f} ns/call")'</code></pre>
+    `,
+    tip: "On modern PyO3, scalar calls cost only ~12 ns over Python (37.5 vs. 49.8 ns). The real FFI tax is allocating and cloning collections like Vec<String> across the boundary.",
+    selfCheck: [
+      { q: "Why was PyO3 batch(Vec<String>) slower than per-line(&str) on 200k FHIR R4 resources?", a: "Vec<String> copied all 200,000 strings (~69.5 MiB) into 200,000 new Rust heap allocations, whereas &str borrowed Python's UTF-8 buffer directly." },
+      { q: "How much extra overhead did a PyO3 scalar noop_int() call add over a plain Python function in our benchmark?", a: "Only +12.3 ns/call (49.8 ns vs. 37.5 ns across 1,000,000 calls)." },
+      { q: "Why is splitting valid UTF-8 bytes on b'\\n' safe for from_utf8_unchecked?", a: "ASCII 0x0A never appears as a continuation byte inside any multi-byte UTF-8 code point." }
+    ]
+  },
+  {
+    chapter: 14,
+    level: "hard",
+    title: "14.4 Releasing the GIL: <code>py.detach()</code> (PyO3 0.26+/0.30+) &amp; <code>rayon</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> In PyO3 <strong>0.26+ / 0.30+</strong>, <code>py.allow_threads(...)</code> was refactored to <strong><code>py.detach(|| { ... })</code></strong>! Inside the detached closure, Rust lets other Python threads run AND fans work cleanly across all CPU cores with <code>rayon</code>, while the Rust compiler <strong>forbids touching Python objects</strong> at compile time!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>py.detach(|| ...)</code></strong> (releases GIL / detaches in free-threaded mode)</span>
+        <span class="term-chip">&middot; <strong><code>rayon::par_split</code></strong> (work-stealing data parallelism)</span>
+        <span class="term-chip">&middot; <strong><code>Send + Sync</code></strong> (compile-time race prevention)</span>
+      </div>
+
+      <h4><code>py.detach()</code> + <code>rayon</code> Work-Stealing Timeline</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 218" width="100%" style="display:block;width:100%;height:auto;" role="img" aria-label="Timeline showing Thread 1 calling py.detach() to release the GIL, rayon fanning work across cores 1 to 10 in parallel while Python Thread 2 runs concurrently, then reattaching to return summary tuple">
+          <rect x="8" y="8" width="624" height="202" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">PYO3 0.30: py.detach() + RAYON MULTI-CORE TIMELINE</text>
+
+          <text x="26" y="72" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">Py Thread 1</text>
+          <rect x="114" y="56" width="84" height="26" rx="4" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="156" y="73" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1e3563">GIL held</text>
+
+          <rect x="202" y="56" width="302" height="26" rx="4" fill="#fbf4e9" stroke="#d99a56" stroke-dasharray="4,2"/>
+          <text x="353" y="73" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#85450b">detached (no Python objects allowed!)</text>
+
+          <rect x="508" y="56" width="106" height="26" rx="4" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="561" y="73" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1e3563">return tuple</text>
+
+          <text x="26" y="109" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">Rayon Pool</text>
+          <rect x="202" y="92" width="302" height="20" rx="3" fill="#1f6b33"/><text x="353" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#ffffff">Cores 1-3: par_split HL7 / FHIR chunk</text>
+          <rect x="202" y="116" width="302" height="20" rx="3" fill="#2e8546"/><text x="353" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#ffffff">Cores 4-7: par_split HL7 / FHIR chunk</text>
+          <rect x="202" y="140" width="302" height="20" rx="3" fill="#469d5e"/><text x="353" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#ffffff">Cores 8-10: work-stealing + reduce()</text>
+
+          <text x="26" y="185" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">Py Thread 2</text>
+          <rect x="114" y="169" width="84" height="24" rx="4" fill="#ece8df" stroke="#c8c1b2"/>
+          <text x="156" y="185" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#6b6457">waiting</text>
+          <rect x="202" y="169" width="302" height="24" rx="4" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="353" y="185" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#1e3563">Acquires GIL &amp; runs Python concurrently!</text>
+        </svg>
+      </div>
+
+      <pre><code>#[pyfunction]
+fn summarize_fhir_blob_parallel(py: Python&lt;'_&gt;, blob: &amp;str) -&gt; (usize, usize, f64) {
+    let bytes = blob.as_bytes();
+    py.detach(|| {
+        bytes
+            .par_split(|&amp;b| b == b'\n')
+            .filter(|s| !s.is_empty())
+            .map(|s| parse_fhir_record(unsafe { std::str::from_utf8_unchecked(s) }))
+            .reduce(|| (0, 0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2))
+    })
+}</code></pre>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>allow_threads</code> Examples in PyO3 0.30):</strong> Tutorials written before PyO3 0.26 call <code>py.allow_threads(|| ...)</code>. In PyO3 0.26+/0.30+, prefer <code>py.detach(|| ...)</code>, which aligns cleanly with both classic GIL and free-threaded Python GC barriers!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>cd /Users/karthik/dev/py-rust-lab
+grep -n "detach" src/lib.rs</code></pre>
+    `,
+    tip: "With #[serde(borrow)] inside FhirObservation<'a>, serde_json parses resourceType, status, and interpretation codes as zero-copy &'a str slices with zero String heap allocations per row!",
+    selfCheck: [
+      { q: "What method replaced py.allow_threads() in PyO3 0.26+ / 0.30+?", a: "py.detach(|| { ... })." },
+      { q: "What happens if you try to access a Python object inside a py.detach() closure?", a: "The Rust compiler rejects it at compile time, preventing GIL-violation data races." },
+      { q: "Why does #[serde(borrow)] speed up FHIR R4 parsing in Rust?", a: "It deserializes JSON strings like resourceType and code as borrowed &'a str slices directly from the input buffer with zero heap String allocations." }
+    ]
+  },
+  {
+    chapter: 14,
+    level: "intermediate",
+    title: "14.5 Real Local Benchmark Lab: HL7 v2 (<code>16.4x</code>) &amp; FHIR R4 (<code>24.7x</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Measured live on <code>Python 3.12.16</code> (Apple Silicon <code>arm64</code>, 10 CPUs, <code>PyO3 0.30.1</code>, <code>rayon 1.12.0</code>, <code>serde_json 1.0.157</code>) with <strong>exact numerical parity verified across every engine</strong>: HL7 v2 hit <strong>16.49M rec/s (16.4x)</strong> and FHIR R4 hit <strong>11.19M rec/s (24.7x)</strong>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Measured datasets:</span>
+        <span class="term-chip"><strong>HL7 v2</strong> (<code>200,000</code> <code>ORU^R01</code> msgs, 41.9 MiB, <code>400,000</code> OBX, <code>160,000</code> abnormal)</span>
+        <span class="term-chip">&middot; <strong>FHIR R4</strong> (<code>200,000</code> <code>Observation</code> NDJSON, 69.5 MiB, <code>190,000</code> final, <code>80,000</code> abnormal)</span>
+      </div>
+
+      <h4>Real Terminal Output (Click to Expand)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day14/pyo3-benchmark-terminal.jpg" alt="Terminal screenshot showing Python 3.12.16 arm64 benchmark of HL7 v2 (16.4x, 16.49M rec/s) and FHIR R4 NDJSON (24.7x, 11.19M rec/s) with all parity checks passed" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <h4>Chart 1: HL7 v2 <code>ORU^R01</code> (200,000 Messages, Lower Is Faster)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 242" width="100%" style="display:block;width:100%;height:auto;" role="img" aria-label="Bar chart of measured HL7 v2 benchmark times across 200,000 messages: Pure Python 198.8 ms, PyO3 per-message 76.1 ms, PyO3 batch 67.5 ms, Rust file stream 63.6 ms, PyO3 parallel 17.5 ms, PyO3 zero-copy blob + rayon 12.1 ms (16.4x)">
+          <rect x="8" y="8" width="624" height="226" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">HL7 v2 ORU^R01 (200k msgs / 41.9 MiB)  -  WALL TIME (ms)</text>
+
+          <text x="232" y="66" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">Pure Python (split)</text>
+          <rect x="242" y="53" width="300" height="19" rx="4" fill="#c9bfb0"/>
+          <text x="550" y="66" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#524d44">198.8 ms (1.0x)</text>
+
+          <text x="232" y="96" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">PyO3 per-msg (&amp;str x200k)</text>
+          <rect x="242" y="83" width="115" height="19" rx="4" fill="#6f8cc7"/>
+          <text x="365" y="96" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">76.1 ms (2.6x)</text>
+
+          <text x="232" y="126" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">PyO3 batch (Vec&lt;String&gt;)</text>
+          <rect x="242" y="113" width="102" height="19" rx="4" fill="#6f8cc7"/>
+          <text x="352" y="126" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">67.5 ms (2.9x)</text>
+
+          <text x="232" y="156" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">Rust file (128K BufReader)</text>
+          <rect x="242" y="143" width="96" height="19" rx="4" fill="#4f74b8"/>
+          <text x="346" y="156" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">63.6 ms (3.1x)</text>
+
+          <text x="232" y="186" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">PyO3 Vec + rayon</text>
+          <rect x="242" y="173" width="26" height="19" rx="4" fill="#2e8546"/>
+          <text x="276" y="186" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">17.5 ms (11.4x)</text>
+
+          <text x="232" y="216" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">PyO3 blob + rayon</text>
+          <rect x="242" y="203" width="18" height="19" rx="4" fill="#1f6b33"/>
+          <text x="268" y="216" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">12.1 ms (16.4x, 16.5M rec/s)</text>
+        </svg>
+      </div>
+
+      <h4>Chart 2: FHIR R4 NDJSON (200,000 Resources, Lower Is Faster)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 272" width="100%" style="display:block;width:100%;height:auto;" role="img" aria-label="Bar chart of measured FHIR R4 NDJSON benchmark times across 200,000 resources: stdlib json 441.3 ms, orjson 194.1 ms, PyO3 batch Vec 115.9 ms, PyO3 per-line 112.2 ms, Rust file stream 102.9 ms, PyO3 parallel Vec 26.7 ms, PyO3 zero-copy blob + rayon 17.9 ms (24.7x)">
+          <rect x="8" y="8" width="624" height="256" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">FHIR R4 OBSERVATION NDJSON (200k / 69.5 MiB)  -  WALL TIME (ms)</text>
+
+          <text x="232" y="66" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">Pure Python (json.loads)</text>
+          <rect x="242" y="53" width="290" height="19" rx="4" fill="#c9bfb0"/>
+          <text x="540" y="66" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#524d44">441.3 ms (1.0x)</text>
+
+          <text x="232" y="96" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">Python + orjson.loads</text>
+          <rect x="242" y="83" width="128" height="19" rx="4" fill="#d99a56"/>
+          <text x="378" y="96" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">194.1 ms (2.3x)</text>
+
+          <text x="232" y="126" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">PyO3 batch (Vec&lt;String&gt;)</text>
+          <rect x="242" y="113" width="76" height="19" rx="4" fill="#b86b5c"/>
+          <text x="326" y="126" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8f2f1e">115.9 ms (3.8x - copy tax)</text>
+
+          <text x="232" y="156" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">PyO3 per-line (&amp;str x200k)</text>
+          <rect x="242" y="143" width="74" height="19" rx="4" fill="#6f8cc7"/>
+          <text x="324" y="156" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">112.2 ms (3.9x)</text>
+
+          <text x="232" y="186" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">Rust file (128K + serde)</text>
+          <rect x="242" y="173" width="68" height="19" rx="4" fill="#4f74b8"/>
+          <text x="318" y="186" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">102.9 ms (4.3x)</text>
+
+          <text x="232" y="216" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#151412">PyO3 Vec + rayon</text>
+          <rect x="242" y="203" width="18" height="19" rx="4" fill="#2e8546"/>
+          <text x="268" y="216" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">26.7 ms (16.5x)</text>
+
+          <text x="232" y="246" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">PyO3 blob + rayon</text>
+          <rect x="242" y="233" width="12" height="19" rx="4" fill="#1f6b33"/>
+          <text x="262" y="246" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">17.9 ms (24.7x, 11.2M rec/s)</text>
+        </svg>
+      </div>
+
+      <div class="callout-watchout"><strong>Key Engineering Insight (<code>orjson</code> Alone Was 2.3x With Zero Rust Code!):</strong> Simply swapping <code>json.loads</code> for Rust-powered <code>orjson.loads</code> cut FHIR R4 time from <code>441.3 ms</code> to <code>194.1 ms</code> in one line! Custom PyO3 + Rayon earned the next <strong>10.9x</strong> jump down to <code>17.9 ms</code>.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>cd /Users/karthik/dev/py-rust-lab
+.venv/bin/python benchmark.py</code></pre>
+    `,
+    tip: "Always verify exact output parity across Python and Rust implementations (in our run, HL7 matched (400000, 160000, 27964840.0) and FHIR matched (190000, 80000, 2179760.0) across every single variant).",
+    selfCheck: [
+      { q: "In our measured FHIR R4 benchmark, how much faster was dropping in orjson.loads alone?", a: "2.3x faster (441.3 ms down to 194.1 ms) with zero custom Rust code." },
+      { q: "What peak throughput did PyO3 zero-copy blob + rayon achieve on HL7 v2 and FHIR R4?", a: "16.49M rec/s (16.4x) on HL7 v2 (12.1 ms) and 11.19M rec/s (24.7x) on FHIR R4 (17.9 ms)." },
+      { q: "Why is the Rust 128K BufReader file streamer slightly slower than blob + rayon?", a: "It runs single-threaded AND reads from disk, keeping RSS strictly O(1) while avoiding loading the full file into memory." }
+    ]
+  },
+  {
+    chapter: 14,
+    level: "intermediate",
+    title: "14.6 Decision Matrix: When <em>Not</em> to Rewrite in Rust",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Rust is a surgical scalpel, not a default hammer. Every PyO3 crate adds a second compiler, cross-platform wheel CI, and harder stack traces. Walk this 4-step ladder first: <strong>Profile &rarr; Fix Python algorithm/streaming &rarr; Drop-in Rust libs &rarr; Custom PyO3</strong>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Costs to weigh:</span>
+        <span class="term-chip"><strong>Dual toolchain</strong> (<code>cargo</code> + <code>maturin</code>)</span>
+        <span class="term-chip">&middot; <strong>Wheel matrix</strong> (Linux/macOS/Win + <code>abi3</code> + <code>3.13t</code>)</span>
+        <span class="term-chip">&middot; <strong>Team onboarding</strong> (ownership &amp; lifetimes)</span>
+      </div>
+
+      <h4>Decision Flowchart: Should This Hot Path Move to Rust?</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 210" width="100%" style="display:block;width:100%;height:auto;" role="img" aria-label="Decision flowchart starting with cProfile, checking I/O vs CPU bottleneck, checking algorithmic fixes, checking drop-in Rust libraries like orjson/polars/DuckDB, and finally building a custom PyO3 + maturin extension">
+          <rect x="8" y="8" width="624" height="194" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="34" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">DECISION LADDER: DO YOU ACTUALLY NEED CUSTOM PYO3?</text>
+
+          <rect x="26" y="54" width="112" height="48" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="82" y="75" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="10.5" font-weight="700" fill="#1e3563">1. Profile First</text>
+          <text x="82" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1e3563">cProfile / RSS</text>
+
+          <line x1="138" y1="78" x2="162" y2="78" stroke="#5d584f" stroke-width="1.8"/><polygon points="158,74 166,78 158,82" fill="#5d584f"/>
+
+          <rect x="166" y="54" width="120" height="48" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="226" y="75" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="10.5" font-weight="700" fill="#85450b">2. Fix Python</text>
+          <text x="226" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">O(1) / slots / set</text>
+
+          <line x1="286" y1="78" x2="310" y2="78" stroke="#5d584f" stroke-width="1.8"/><polygon points="306,74 314,78 306,82" fill="#5d584f"/>
+
+          <rect x="314" y="54" width="136" height="48" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="382" y="75" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="10.5" font-weight="700" fill="#85450b">3. Drop-In Libs</text>
+          <text x="382" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">orjson / polars</text>
+
+          <line x1="450" y1="78" x2="474" y2="78" stroke="#5d584f" stroke-width="1.8"/><polygon points="470,74 478,78 470,82" fill="#5d584f"/>
+
+          <rect x="478" y="54" width="136" height="48" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.6"/>
+          <text x="546" y="75" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="10.5" font-weight="700" fill="#185227">4. Custom PyO3</text>
+          <text x="546" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">detach + rayon</text>
+
+          <line x1="82" y1="102" x2="82" y2="128" stroke="#9a5514" stroke-width="1.5"/>
+          <rect x="26" y="128" width="112" height="54" rx="6" fill="#f3f1ec" stroke="#c8c1b2"/>
+          <text x="82" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#524d44">I/O-bound?</text>
+          <text x="82" y="164" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">Use asyncio or</text>
+          <text x="82" y="175" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">ThreadPool</text>
+
+          <line x1="226" y1="102" x2="226" y2="128" stroke="#9a5514" stroke-width="1.5"/>
+          <rect x="166" y="128" width="120" height="54" rx="6" fill="#f3f1ec" stroke="#c8c1b2"/>
+          <text x="226" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#524d44">Often 5x-50x</text>
+          <text x="226" y="164" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">Zero build</text>
+          <text x="226" y="175" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">complexity!</text>
+
+          <line x1="382" y1="102" x2="382" y2="128" stroke="#9a5514" stroke-width="1.5"/>
+          <rect x="314" y="128" width="136" height="54" rx="6" fill="#f3f1ec" stroke="#c8c1b2"/>
+          <text x="382" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#524d44">2x-10x instant</text>
+          <text x="382" y="164" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">DuckDB / Arrow</text>
+          <text x="382" y="175" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">pip install only</text>
+
+          <line x1="546" y1="102" x2="546" y2="128" stroke="#1f6b33" stroke-width="1.5"/>
+          <rect x="478" y="128" width="136" height="54" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="546" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#185227">10x-25x+ real</text>
+          <text x="546" y="164" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">Custom formats</text>
+          <text x="546" y="175" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">(HL7, VCF, BAM)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Scenario</th><th>Recommended Move</th></tr>
+        <tr><td>Slow REST/DB calls</td><td>Stay in Python (<code>asyncio</code> / <code>ThreadPoolExecutor</code>)</td></tr>
+        <tr><td>Standard JSON hot path</td><td>Swap <code>json</code> &rarr; <code>orjson</code> (2.3x measured!)</td></tr>
+        <tr><td>Tabular joins &amp; aggregations</td><td><code>polars</code> or <code>DuckDB</code> (already Rust/C++!)</td></tr>
+        <tr><td>Custom parsers (HL7 v2, VCF, binary logs)</td><td>Custom <code>PyO3</code> + <code>maturin</code> + <code>py.detach()</code> + <code>rayon</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting Cross-Platform Wheel CI):</strong> If you ship a PyO3 package without prebuilt wheels via <code>maturin</code> / GitHub Actions, users installing via <code>pip</code> must install Rust/Cargo themselves just to compile your dependency.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Bootstrap a cross-platform GitHub Actions wheel matrix:
+cd /Users/karthik/dev/py-rust-lab
+.venv/bin/maturin generate-ci github --help</code></pre>
+    `,
+    tip: "Next step on CodeShift Lab: head over to the Rust track to master ownership, lifetimes (&'a str zero-copy structs), traits, and Send/Sync behind our clinbridge crate.",
+    selfCheck: [
+      { q: "What are the 4 rungs of the decision ladder before writing a custom PyO3 extension?", a: "1) Profile first (cProfile/RSS), 2) Fix Python algorithms/streaming/slots, 3) Adopt drop-in Rust-backed libs (orjson/polars/DuckDB), 4) Build custom PyO3." },
+      { q: "What happens for end users if a PyO3 package ships without prebuilt wheels?", a: "pip falls back to building from source, requiring every user to have Rust/Cargo installed locally." },
+      { q: "Why does custom PyO3 shine on HL7 v2, VCF, or custom binary protocols?", a: "No generic drop-in library covers domain-specific wire formats, so borrowed-slice Rust parsing + rayon delivers 10x-25x gains cleanly." }
+    ]
   }
 ];

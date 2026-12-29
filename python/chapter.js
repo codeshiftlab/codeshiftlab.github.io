@@ -183,9 +183,9 @@
   // Bottom nav
   const navEl = document.getElementById("chNav");
   navEl.innerHTML = `
-    ${meta.prevHref ? `<a href="${meta.prevHref}">&larr; ${meta.prevLabel}</a>` : `<a href="index.html">&larr; All 13 Days</a>`}
+    ${meta.prevHref ? `<a href="${meta.prevHref}">&larr; ${meta.prevLabel}</a>` : `<a href="index.html">&larr; All 14 Days</a>`}
     <a href="quiz.html?quiz=${ch}">Sprint Quiz Mode &rarr;</a>
-    ${meta.nextHref ? `<a href="${meta.nextHref}">${meta.nextLabel} &rarr;</a>` : `<a href="index.html">All 13 Days &rarr;</a>`}
+    ${meta.nextHref ? `<a href="${meta.nextHref}">${meta.nextLabel} &rarr;</a>` : `<a href="index.html">All 14 Days &rarr;</a>`}
   `;
 
   // Subtle attribution disclaimer footer

@@ -726,5 +726,61 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 2,
     "explanation": "<p><code>io.StringIO</code> (text) and <code>io.BytesIO</code> (binary) implement full file-like interfaces in RAM for fast, deterministic unit tests.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Pair with small <code>tmp_path</code> <code>.gz</code> files to cover decompression paths.</p>"
+  },
+  {
+    "id": "py_d14_m1",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Medium",
+    "question": "In PyO3 0.26+ / 0.30+, which method replaces <code>py.allow_threads()</code> to release the GIL safely?",
+    "options": [
+      "<code>py.unlock_gil()</code>",
+      "<code>py.no_gil()</code>",
+      "<code>py.detach()</code>",
+      "<code>py.spawn_free()</code>"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>PyO3 0.26+ refactored <code>allow_threads</code> to <code>py.detach(|| ...)</code>, working uniformly across standard GIL builds and free-threaded Python GC barriers.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Always check your PyO3 version when reading older tutorials.</p>"
+  },
+  {
+    "id": "py_d14_m2",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Medium",
+    "question": "What happens if you run <code>maturin develop</code> <em>without</em> <code>--release</code> before benchmarking?",
+    "options": [
+      "Benchmarks debug Rust build.",
+      "Fails to import in Python.",
+      "Skips compiling Rust code.",
+      "Disables Python typing."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Without <code>--release</code>, Cargo compiles an unoptimized debug binary (often 10x–30x slower) with full overflow checks and no inlining.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Never publish performance numbers from debug builds.</p>"
+  },
+  {
+    "id": "py_d14_m3",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Medium",
+    "question": "In our Apple Silicon micro-benchmark (1M calls), how much extra overhead did calling PyO3 <code>noop_int(i)</code> add over Python?",
+    "options": [
+      "~<code>+12,300 ns</code>/call",
+      "~<code>+1,230 ns</code>/call",
+      "~<code>+123 ns</code>/call",
+      "~<code>+12.3 ns</code>/call"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Measured directly: Python took <code>37.5 ns/call</code> vs. PyO3 <code>49.8 ns/call</code> (<code>+12.3 ns</code> delta). Collection copying, not scalar calls, causes real FFI overhead.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Profile boundary data conversion first.</p>"
+  },
+  {
+    "id": "py_d14_m4",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Medium",
+    "question": "In HL7 v2 <code>ORU^R01</code> messages, which character separates standard segments like <code>MSH</code>, <code>PID</code>, and <code>OBX</code>?",
+    "options": [
+      "Tab character (<code>\\t</code>)",
+      "Carriage return (<code>\\r</code>)",
+      "Pipe delimiter (<code>|</code>)",
+      "Semicolon break (<code>;</code>)"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Standard HL7 v2 terminates segments with <code>\\r</code> (0x0D) and separates fields inside each segment with <code>|</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Split segments on <code>['\\r', '\\n']</code> to handle normalized test files too.</p>"
   }
 ];

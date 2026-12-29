@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 14: Accelerating Python With Rust (PyO3, HL7 v2 &amp; FHIR R4) &middot; Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All 14 Days</a>
+        <span>&middot;</span>
+        <span>Day 14 &middot; Bridge</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn" href="../rust/">Rust Track &rarr;</a>
+        <a class="nav-btn primary" href="quiz.html?quiz=14">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Day 14 &middot; Python &rarr; Rust Bridge</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Day Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 14;
+    window.CHAPTER_META = {
+      titleHtml: 'Accelerating Python With <span class="accent">Rust (PyO3)</span>',
+      intro: "Keep Python for orchestration and push the CPU-bound hot loop to Rust: PyO3 0.30 + maturin, py.detach() (replacing allow_threads), rayon work-stealing parallelism, avoiding the Vec<String> boundary copy trap, abi3 vs. free-threaded wheels (3.13t/3.14t), and real measured local benchmarks on 200,000 HL7 v2 ORU^R01 messages (16.4x) and 200,000 FHIR R4 Observations (24.7x).",
+      prevHref: "day13-high-throughput-pipelines-and-production-robustness.html",
+      prevLabel: "Day 13: High-Throughput Pipelines & Robustness",
+      nextHref: "../rust/",
+      nextLabel: "Continue to Rust Track",
+      appendixTitle: "Day 14 Quick Reference: Run the Local PyO3 Benchmark Lab",
+      appendixLead: "Reproduce every HL7 v2 and FHIR R4 measurement on your own machine using the standalone clinbridge lab crate.",
+      appendixHtml: `
+        <h4>1. Build &amp; Run the Benchmark Suite</h4>
+        <pre><code>cd /Users/karthik/dev/py-rust-lab
+source .venv/bin/activate
+maturin develop --release
+python benchmark.py</code></pre>
+
+        <h4>2. Measured Environment &amp; Exact Versions</h4>
+        <table class="guide-table">
+          <tr><th>Component</th><th>Measured Value</th></tr>
+          <tr><td>Python runtime</td><td>CPython <code>3.12.16</code> (<code>arm64</code>, 10 CPUs)</td></tr>
+          <tr><td>Rust toolchain</td><td><code>rustc 1.100.0</code> / <code>cargo 1.100.0</code></td></tr>
+          <tr><td>Bridge tooling</td><td><code>pyo3 0.30.1</code> + <code>maturin 1.17.3</code></td></tr>
+          <tr><td>Rust crates</td><td><code>rayon 1.12.0</code>, <code>serde_json 1.0.157</code></td></tr>
+          <tr><td>Dataset scale</td><td><code>200,000</code> HL7 v2 (41.9 MiB) &amp; <code>200,000</code> FHIR R4 (69.5 MiB)</td></tr>
+          <tr><td>No-op call overhead</td><td>Python <code>37.5 ns</code> vs. PyO3 FFI <code>49.8 ns</code> (<code>+12.3 ns</code>)</td></tr>
+        </table>
+
+        <h4>3. Modern PyO3 Wheel Build Commands</h4>
+        <pre><code># Standard GIL-enabled stable ABI wheel (Python 3.10+):
+maturin build --release --interpreter python3.10
+
+# Version-specific free-threaded wheels (PEP 703):
+maturin build --release --interpreter python3.13t
+maturin build --release --interpreter python3.14t</code></pre>
+
+        <div class="guide-tip"><strong>Ready for Ownership, Lifetimes &amp; Fearless Concurrency?</strong> This chapter doubles as Module 00 of the Rust track. <a href="../rust/" style="color:inherit;font-weight:700;text-decoration:underline;">Continue to Rust Track &rarr;</a></div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=15"></script>
+  <script src="data/stage1.js?v=15"></script>
+  <script src="data/stage2.js?v=15"></script>
+  <script src="data/stage3.js?v=15"></script>
+  <script src="data/stage4.js?v=15"></script>
+  <script src="chapter.js?v=6"></script>
+</body>
+</html>

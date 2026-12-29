@@ -726,5 +726,61 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Because both strings point to the exact same canonical heap object, <code>is</code> executes a single pointer comparison instead of scanning characters.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Use <code>is</code> only when you explicitly interned both operands.</p>"
+  },
+  {
+    "id": "py_d14_h1",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Hard",
+    "question": "Why did PyO3 <code>batch(lines: Vec&lt;String&gt;)</code> run <em>slower</em> than per-line <code>parse_fhir_one(&amp;str)</code> on 200k FHIR R4 lines?",
+    "options": [
+      "Cloned 200k strings (69.5 MiB).",
+      "Skipped <code>serde_json</code> SIMD.",
+      "Held the GIL longer per line.",
+      "Converted JSON to Python dicts."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Extracting <code>Vec&lt;String&gt;</code> allocates and copies 200,000 Rust heap strings (~69.5 MiB) before parsing even starts, wiping out batch savings. Borrowing a single <code>&amp;str</code> blob eliminated that copy completely.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Watch allocation counts across the FFI seam.</p>"
+  },
+  {
+    "id": "py_d14_h2",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Hard",
+    "question": "What does the Rust compiler enforce inside a PyO3 <code>py.detach(|| { ... })</code> closure?",
+    "options": [
+      "All values must be <code>String</code>.",
+      "Only one CPU core may execute.",
+      "No Python objects may be used.",
+      "Exceptions become panics only."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Because the thread no longer holds the GIL (or is detached from GC coordination), Rust's type system forbids touching Python-managed objects inside the closure.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Compile-time safety replaces subtle C-extension segfaults.</p>"
+  },
+  {
+    "id": "py_d14_h3",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Hard",
+    "question": "Why do free-threaded Python <code>3.13t</code> and <code>3.14t</code> builds require separate wheels instead of one standard <code>abi3</code> wheel?",
+    "options": [
+      "Rust drops support for PEP 703.",
+      "<code>abi3</code> targets GIL-enabled ABI.",
+      "<code>maturin</code> lacks macOS ARM.",
+      "<code>rayon</code> requires Python 3.15."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Standard limited API (<code>abi3</code>) assumes traditional GIL-enabled CPython ABI details; ship explicit <code>cp313t</code>/<code>cp314t</code> wheels alongside your <code>abi3</code> wheel.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Guard mutable <code>#[pyclass]</code> state with <code>Mutex</code> or <code>RwLock</code>.</p>"
+  },
+  {
+    "id": "py_d14_h4",
+    "topic": "Day 14: Python to Rust (PyO3)",
+    "grade": "Day 14 • Hard",
+    "question": "What does <code>#[serde(borrow)]</code> achieve when parsing FHIR R4 <code>Observation</code> JSON in Rust?",
+    "options": [
+      "Caches parsed JSON on disk.",
+      "Auto-generates Python stubs.",
+      "Converts floats to integers.",
+      "Slices <code>&amp;'a str</code> with 0 copies."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Borrowing directly from the input buffer avoids allocating new Rust <code>String</code> objects for every <code>resourceType</code>, <code>status</code>, and interpretation code.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Lifetimes (<code>'a</code>) are Rust's superpower for zero-copy parsers.</p>"
   }
 ];

@@ -10,10 +10,10 @@ window.QUIZ_CONFIG = {
   guideTab: {
     desktopLabel: "Study Guide",
     mobileLabel: "Guide",
-    subLabel: "All 13 of 13 Days · Complete",
+    subLabel: "All 14 of 14 Days · Complete",
     heading: "Comprehensive Python (Java → Python)",
-    intro: "Complete 13-day track: CPython internals, memory, collections, generators, OOP, dataclasses, mypy, buffered I/O, GIL/asyncio, pytest, profiling, pymalloc, memoryview, and production pipelines.",
-    searchPlaceholder: "Search bytecode, dataclass, mypy, GIL, pytest, pymalloc, memoryview, sys.intern, SIGTERM..."
+    intro: "Complete 14-day track: CPython internals, memory, collections, generators, OOP, dataclasses, mypy, buffered I/O, GIL/asyncio, pytest, pymalloc, memoryview, and the Rust/PyO3 acceleration bridge (HL7 v2 & FHIR R4 benchmarks).",
+    searchPlaceholder: "Search bytecode, dataclass, mypy, GIL, pytest, pymalloc, PyO3, maturin, rayon, HL7, FHIR..."
   },
 
   stages: [
@@ -36,7 +36,8 @@ window.QUIZ_CONFIG = {
     "Day 10: File I/O & Parsing",
     "Day 11: Concurrency, GIL & Asyncio",
     "Day 12: Testing, Profiling & Packaging",
-    "Day 13: Production Pipelines"
+    "Day 13: Production Pipelines",
+    "Day 14: Python to Rust (PyO3)"
   ],
 
   chapterNames: {
@@ -52,7 +53,8 @@ window.QUIZ_CONFIG = {
     10: "File I/O, Context Managers, and Parsing",
     11: "Concurrency, GIL, Threading, and Asyncio",
     12: "Testing with Pytest, Profiling, and Packaging",
-    13: "High-Throughput Pipelines and Production Robustness"
+    13: "High-Throughput Pipelines and Production Robustness",
+    14: "Accelerating Python With Rust (PyO3, HL7 v2 & FHIR R4)"
   },
 
   mockExam: {
@@ -61,14 +63,14 @@ window.QUIZ_CONFIG = {
     mobileBtnLabel: "Mock 40Q",
     badge: "PYTHON REVIEW",
     title: "Comprehensive Python Timed Review",
-    description: "Complete 13-day timed review covering Execution through Production Pipelines, pymalloc, memoryview & SIGTERM.",
+    description: "Complete 14-day timed review covering Execution through Production Pipelines and the Rust/PyO3 acceleration bridge.",
     totalQuestions: 40,
     durationMinutes: 40,
     passingPercent: 80,
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · Comprehensive Python · Complete 13/13",
+  footerText: "CodeShift Lab · Comprehensive Python · Complete 14/14",
   tipLabel: "Systems Takeaway",
   explanationTitle: "CPython Internals & Reasoning",
   defaultStage: 1
