@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 01: Execution Model and Memory Architecture &middot; Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All 13 Days</a>
+        <span>&middot;</span>
+        <span>Day 01</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=1">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Day 01</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Day Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 1;
+    window.CHAPTER_META = {
+      titleHtml: 'Execution Model and <span class="accent">Memory Architecture</span>',
+      intro: "How CPython compiles source to bytecode and evaluates it on a stack VM, why variables are name pointers instead of Java memory boxes, id() / is vs. ==, small-int and string interning, refcounting plus cyclic GC, PyFrameObject, the GIL, weakref, and aliasing/mutable-default traps.",
+      appendixTitle: "Day 01 Quick Reference: Run the Companion Repo &amp; CLI Checks",
+      appendixLead: "All runnable demos and unit tests live inside your local comprehensive-python repository.",
+      appendixHtml: `
+        <h4>1. Run Day 01 CLI &amp; Unit Tests</h4>
+        <pre><code>cd /Users/karthik/dev/comprehensive-python
+PYTHONPATH=src python3 -m comprehensive_python.cli --day 1
+PYTHONPATH=src python3 -m unittest discover tests -v</code></pre>
+
+        <h4>2. Quick One-Liners to Test Mental Models</h4>
+        <pre><code># Inspect bytecode of any function:
+python3 -c 'import dis; dis.dis(lambda a, b: a + b * 2)'
+
+# Check small-int cache vs heap allocation:
+python3 -c 'print(int("250") is int("250"), int("1000") is int("1000"))'</code></pre>
+
+        <div class="guide-tip"><strong>Java &rarr; Python Cheat Line:</strong> In Java, <code>==</code> compares primitive bits or object references and <code>.equals()</code> compares value. In Python, <code>is</code> compares object address (<code>id()</code>) and <code>==</code> compares value (<code>__eq__</code>)!</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=1"></script>
+  <script src="data/stage1.js?v=1"></script>
+  <script src="data/stage2.js?v=1"></script>
+  <script src="data/stage3.js?v=1"></script>
+  <script src="data/stage4.js?v=1"></script>
+  <script src="chapter.js?v=4"></script>
+</body>
+</html>

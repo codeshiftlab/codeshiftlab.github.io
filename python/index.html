@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Python (Java &rarr; Python) &middot; 13-Day Track</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #faf8f4;
+      --surface: #ffffff;
+      --border: #e2ddd2;
+      --border-strong: #c8c1b2;
+      --ink: #272522;
+      --ink-strong: #151412;
+      --muted: #5d584f;
+      --blue: #2c4980;
+      --blue-soft: #eef2fb;
+      --amber: #9a5514;
+      --amber-soft: #fbf4e9;
+      --green: #1f6b33;
+      --green-soft: #eaf5ed;
+      --serif: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Noto Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    body.dark {
+      --bg: #111620;
+      --surface: #182030;
+      --border: #2a3448;
+      --border-strong: #3c4a66;
+      --ink: #e4e6ec;
+      --ink-strong: #f6f7fa;
+      --muted: #a3aec2;
+      --blue: #8eb0ff;
+      --blue-soft: #1b253b;
+      --amber: #e09f5a;
+      --amber-soft: #2a2117;
+      --green: #7dd396;
+      --green-soft: #172b1e;
+    }
+    * { box-sizing: border-box; touch-action: manipulation; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--serif);
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, rgba(168, 158, 140, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(168, 158, 140, 0.14) 1px, transparent 1px);
+      background-size: 24px 24px;
+      line-height: 1.6;
+    }
+    body.dark {
+      background-image:
+        linear-gradient(to right, rgba(110, 140, 210, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(110, 140, 210, 0.08) 1px, transparent 1px);
+    }
+    .topbar { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--border); }
+    .topbar-inner { max-width: 820px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .eyebrow-bar { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+    .eyebrow-bar a { color: var(--blue); text-decoration: none; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .nav-btn { font-family: var(--sans); font-size: 0.78rem; font-weight: 600; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-strong); text-decoration: none; cursor: pointer; }
+    .nav-btn.primary { background: var(--blue-soft); border-color: rgba(44, 73, 128, 0.35); color: var(--blue); }
+    main { max-width: 820px; margin: 0 auto; padding: 36px 20px 64px; }
+    .hero { margin-bottom: 30px; }
+    .hero-eyebrow { font-family: var(--mono); font-size: 0.74rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--blue); margin-bottom: 8px; }
+    .hero h1 { margin: 0 0 10px; font-size: clamp(1.9rem, 4.5vw, 2.65rem); font-weight: 600; line-height: 1.12; color: var(--ink-strong); }
+    .hero p { margin: 0; font-size: 1.08rem; color: var(--muted); max-width: 660px; }
+    .list { display: flex; flex-direction: column; gap: 18px; }
+    .ch-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px 26px; box-shadow: 0 2px 10px rgba(39, 37, 34, 0.035); }
+    .ch-card.planned { opacity: 0.82; }
+    .ch-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .ch-num { font-family: var(--mono); font-size: 0.74rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--blue); }
+    .status { font-family: var(--mono); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid transparent; }
+    .status.live { background: var(--green-soft); color: var(--green); border-color: rgba(31, 107, 51, 0.28); }
+    .status.next { background: var(--amber-soft); color: var(--amber); border-color: rgba(154, 85, 20, 0.28); }
+    .status.planned { background: var(--bg); color: var(--muted); border-color: var(--border); }
+    .ch-title { margin: 0 0 8px; font-size: 1.5rem; font-weight: 600; color: var(--ink-strong); }
+    .ch-desc { margin: 0 0 16px; font-size: 1.02rem; color: var(--muted); }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill { font-family: var(--mono); font-size: 0.67rem; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--bg); }
+    .pill.accent { border-color: rgba(154, 85, 20, 0.35); color: var(--amber); background: var(--amber-soft); }
+    .ch-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .ch-actions { display: flex; gap: 10px; margin-left: auto; }
+    .ch-link { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; text-decoration: none; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--ink-strong); background: var(--surface); }
+    .ch-link:hover { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+    .ch-link.quiz { background: var(--amber-soft); border-color: rgba(154, 85, 20, 0.35); color: var(--amber); }
+    footer { max-width: 820px; margin: 0 auto; padding: 0 20px 44px; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="eyebrow-bar">
+        <a href="../">CodeShift Lab</a>
+        <span>&middot;</span>
+        <span>Comprehensive Python</span>
+        <span>&middot;</span>
+        <span>13 Days</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Systems-Oriented Python &middot; For Java / C / Go Engineers</div>
+      <h1>Comprehensive Python (13-Day Track)</h1>
+      <p>CPython internals, memory layout, bytecode, reference counting, generators, protocols, typing, GIL, asyncio, and production pipelines, paired with Aquascope diagrams and output-prediction puzzles.</p>
+    </div>
+
+    <div class="list" id="dayList"></div>
+  </main>
+
+  <footer>
+    <span>CodeShift Lab &middot; Comprehensive Python</span>
+    <span>1 of 13 days live &middot; 16 quiz questions</span>
+  </footer>
+
+  <script>
+    const days = [
+      {
+        num: "01",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
+        title: "Execution Model and Memory Architecture",
+        desc: "CPython bytecode & evaluation stack, names vs. boxes, id() / is vs. ==, small-int & string interning, refcounting + cyclic GC, PyFrameObject, GIL, weakref, and aliasing/mutable-default traps.",
+        pills: ["Bytecode", "Refcount & GC", "GIL", "weakref", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day01-execution-model-and-memory.html",
+        quizHref: "day01-execution-model-and-memory.html#exercises",
+        quizLabel: "Exercises (16) →"
+      },
+      {
+        num: "02",
+        status: "next",
+        statusLabel: "Next Up",
+        title: "Types, Mutability, and Memory Layout",
+        desc: "PyObject C structs, arbitrary-precision ints, IEEE 754 floats, Unicode string representations, mutability, and shallow vs. deep copy.",
+        pills: ["PyObject", "Mutability", "Unicode", "Shallow/Deep Copy"]
+      },
+      {
+        num: "03",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Collections and Data Structures",
+        desc: "Dynamic list over-allocation, tuple vs. list footprints, and compact hash tables powering dict and set.",
+        pills: ["List Growth", "Tuple", "Hash Tables", "Big-O"]
+      },
+      {
+        num: "04",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Control Flow, Comprehensions, and Scopes",
+        desc: "Structural pattern matching (match/case), LEGB scope resolution, and comprehension bytecode efficiency.",
+        pills: ["match/case", "LEGB", "Comprehensions"]
+      },
+      {
+        num: "05",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Functions, Closures, and Decorators",
+        desc: "First-class functions, pass-by-object-reference, mutable defaults, __closure__ cells, and functools.wraps decorators.",
+        pills: ["Closures", "Decorators", "Mutable Defaults"]
+      },
+      {
+        num: "06",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Iterators, Generators, and Data Streaming",
+        desc: "__iter__/__next__, yield frame suspension, gigabyte-scale streaming pipelines, and itertools.",
+        pills: ["Generators", "yield", "itertools", "Streaming"]
+      },
+      {
+        num: "07",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "OOP, Dunder Methods, and Protocols",
+        desc: "__new__ vs. __init__, __repr__ vs. __str__, descriptors, @property, and C3 MRO linearization.",
+        pills: ["Dunders", "Descriptors", "MRO"]
+      },
+      {
+        num: "08",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Dataclasses, Slots, and Modern Classes",
+        desc: "@dataclass, eliminating __dict__ with __slots__, frozen immutables, and typing.Protocol.",
+        pills: ["dataclass", "__slots__", "Protocol"]
+      },
+      {
+        num: "09",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Type Hints, Mypy, and Defensive Patterns",
+        desc: "Gradual typing, mypy strict mode, generics, unions, custom exceptions, chaining (from e), and PEP 8.",
+        pills: ["mypy", "TypeVar", "Exceptions"]
+      },
+      {
+        num: "10",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "File I/O, Context Managers, and Parsing",
+        desc: "__enter__/__exit__, @contextmanager, buffering, mmap, and high-speed CSV/JSON/log parsing.",
+        pills: ["Context Managers", "mmap", "Parsing"]
+      },
+      {
+        num: "11",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Concurrency, GIL, Threading, and Asyncio",
+        desc: "GIL mechanics, ThreadPoolExecutor vs. ProcessPoolExecutor, asyncio event loop, and task cancellation.",
+        pills: ["GIL", "Threading", "Multiprocessing", "asyncio"]
+      },
+      {
+        num: "12",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Testing with Pytest, Profiling, and Packaging",
+        desc: "pytest fixtures & parametrize, cProfile/tracemalloc profiling, and modern pyproject.toml packaging.",
+        pills: ["pytest", "tracemalloc", "pyproject.toml"]
+      },
+      {
+        num: "13",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "High-Throughput Pipelines and Production Robustness",
+        desc: "End-to-end streaming pipelines, backpressure, structured logging, retries, and memory bounds in production.",
+        pills: ["Pipelines", "Backpressure", "Production"]
+      }
+    ];
+
+    const list = document.getElementById("dayList");
+    days.forEach(d => {
+      const el = document.createElement("div");
+      el.className = "ch-card" + (d.status === "planned" ? " planned" : "");
+      const pillsHtml = d.pills.map(p => `<span class="pill">${p}</span>`).join("")
+        + (d.labPill ? `<span class="pill accent">${d.labPill}</span>` : "");
+      const foot = d.href
+        ? `<div class="ch-footer"><div class="pills">${pillsHtml}</div><div class="ch-actions"><a class="ch-link" href="${d.href}">Read Day ${d.num} &rarr;</a><a class="ch-link quiz" href="${d.quizHref}">${d.quizLabel}</a></div></div>`
+        : `<div class="pills">${pillsHtml}</div>`;
+      const titleHtml = d.href ? `<h2 class="ch-title"><a href="${d.href}" style="color:inherit;text-decoration:none;">${d.title}</a></h2>` : `<h2 class="ch-title">${d.title}</h2>`;
+      el.innerHTML = `<div class="ch-top"><span class="ch-num">Day ${d.num}</span><span class="status ${d.status}">${d.statusLabel}</span></div>${titleHtml}<p class="ch-desc">${d.desc}</p>${foot}`;
+      list.appendChild(el);
+    });
+
+    const themeKey = "devquiz_dark_mode_v1";
+    const btn = document.getElementById("themeBtn");
+    if (localStorage.getItem(themeKey) === "1") document.body.classList.add("dark");
+    btn.addEventListener("click", () => {
+      const dark = document.body.classList.toggle("dark");
+      localStorage.setItem(themeKey, dark ? "1" : "0");
+    });
+  </script>
+</body>
+</html>
