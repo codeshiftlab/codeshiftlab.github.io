@@ -19,6 +19,7 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip">&middot; <strong>BI</strong> (Business Intelligence dashboards)</span>
         <span class="term-chip">&middot; <strong>ETL / ELT</strong> (Extract, Transform, Load pipelines)</span>
         <span class="term-chip">&middot; <strong>QPS</strong> (queries per second)</span>
+        <span class="term-chip">&middot; <strong>PK</strong> (Primary Key: unique row ID in a table)</span>
       </div>
 
       <h4>Diagram Key</h4>
@@ -129,6 +130,21 @@ window.QUIZ_STUDY_GUIDE = [
       </div>
 
       <p><strong>Key nuance:</strong> A database product itself is neutral. Whether Redis or Postgres is a system of record or derived data depends strictly on <em>how your app uses it</em>.</p>
+
+      <h4>Concrete Example: One E-Commerce Order Across Layers</h4>
+      <ul>
+        <li><strong>Truth (database write):</strong> Inserting the order row into Postgres commits the authoritative record inside one ACID transaction.</li>
+        <li><strong>Derived copy (in-memory cache read):</strong> Redis caches the hot product page for 60 seconds so repeat reads avoid database load.</li>
+        <li><strong>Derived copy (search index read):</strong> Elasticsearch indexes product titles and descriptions for typo-tolerant filtering.</li>
+        <li><strong>Derived copy (warehouse analytical scan):</strong> A nightly pipeline copies orders into a columnar warehouse so BI dashboards never touch live Postgres.</li>
+      </ul>
+
+      <h4>How to Verify It (Postgres)</h4>
+      <pre><code>-- Compare a PK point lookup (OLTP) vs. a full scan (OLAP)
+EXPLAIN ANALYZE SELECT * FROM orders WHERE id = 42;
+-- Look for: "Index Scan using orders_pkey" (sub-millisecond)
+EXPLAIN ANALYZE SELECT customer_id, SUM(total) FROM orders GROUP BY customer_id;
+-- Look for: "Seq Scan on orders" (reads every row from disk/cache)</code></pre>
     
       <div class="callout-watchout"><strong>Common Trap (Mixing OLTP &amp; OLAP):</strong> Running heavy reporting/BI scans directly against your live OLTP production database steals CPU, RAM, and disk I/O from real users. Route analytics to a replica, warehouse, or batch rollup instead.</div>
     `,
@@ -152,6 +168,8 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip">&middot; <strong>PII</strong> (Personally Identifiable Information, e.g., email, SSN)</span>
         <span class="term-chip">&middot; <strong>ML / NLP</strong> (Machine Learning / Natural Language Processing)</span>
         <span class="term-chip">&middot; <strong>Reverse ETL</strong> (syncing warehouse outputs back into live app DBs/CRMs)</span>
+        <span class="term-chip">&middot; <strong>CRM</strong> (Customer Relationship Management, e.g., Salesforce)</span>
+        <span class="term-chip">&middot; <strong>Parquet / Avro</strong> (compact columnar / row file formats for data lakes)</span>
       </div>
 
       <p>Companies separate OLTP from OLAP for four practical reasons: <strong>data silos</strong> across many apps, <strong>heavy scan interference</strong>, <strong>different schemas</strong> (normalized vs. analytics-friendly), and <strong>security boundaries</strong> keeping PII isolated.</p>
@@ -213,6 +231,16 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>HTAP:</strong> Hybrid systems blending OLTP + analytics in one product (useful for fraud detection), though many pair separate engines under the hood and still don't replace a company-wide warehouse across dozens of microservices.</li>
         <li><strong>Reverse ETL:</strong> Pushing derived analytical outputs (risk scores, recommendations) back into live operational apps.</li>
       </ul>
+
+      <h4>Warehouse vs. Data Lake vs. Lakehouse</h4>
+      <table class="guide-table">
+        <tr><th>Approach</th><th>Schema Timing</th><th>Best For</th><th>Watch Out For</th></tr>
+        <tr><td><strong>Data Warehouse</strong></td><td>Schema-on-write (structured first)</td><td>Fast BI SQL, finance, executive dashboards</td><td>Higher storage/compute cost for raw blobs</td></tr>
+        <tr><td><strong>Data Lake</strong></td><td>Schema-on-read (raw files first)</td><td>ML training, logs, images, reprocessing history</td><td>"Data swamp" without catalog &amp; ownership</td></tr>
+        <tr><td><strong>Lakehouse</strong></td><td>Table format over lake files (e.g., Iceberg, Delta)</td><td>One copy serving both SQL BI and Spark/Python ML</td><td>Extra compaction &amp; metadata tuning</td></tr>
+      </table>
+
+      <p><strong>How to verify a pipeline:</strong> Check two numbers daily: <strong>freshness lag</strong> (newest timestamp in the warehouse vs. newest write in the OLTP database) and <strong>row-count reconciliation</strong> (source DB rows written vs. target rows landed for yesterday's partition).</p>
     
       <div class="callout-watchout"><strong>Common Trap (Unguarded Reverse ETL):</strong> Pushing bulk warehouse updates straight back into an OLTP database or external API without rate limits and idempotency keys can trigger write spikes and duplicate records.</div>
     `,
@@ -236,6 +264,8 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip">&middot; <strong>VM</strong> (virtual machine)</span>
         <span class="term-chip">&middot; <strong>SRE</strong> (Site Reliability Engineer)</span>
         <span class="term-chip">&middot; <strong>RAID</strong> (Redundant Array of Independent Disks)</span>
+        <span class="term-chip">&middot; <strong>IaaS / SaaS</strong> (rented raw VMs vs. vendor-operated software APIs)</span>
+        <span class="term-chip">&middot; <strong>FinOps</strong> (managing cloud spend as part of engineering)</span>
       </div>
 
       <h4>The Build vs. Buy &amp; Operations Spectrum</h4>
@@ -340,7 +370,10 @@ window.QUIZ_STUDY_GUIDE = [
       <ul>
         <li><strong>Multitenant systems:</strong> Multiple customers share hardware for efficiency, requiring strict security isolation and noisy-neighbor limits.</li>
         <li><strong>Cloud ops shift (DevOps/SRE):</strong> Less racking disks, more automation, service integration, monitoring <strong>quotas</strong>, and <strong>FinOps</strong> (capacity planning becomes cost optimization).</li>
+        <li><strong>Cross-AZ and egress surprise:</strong> Cloud storage looks cheap per GB, yet network bytes transferred across Availability Zones (AZs) or out to the internet add both <em>HTTP/TCP latency</em> and recurring egress fees.</li>
       </ul>
+
+      <p><strong>How to verify it:</strong> Before committing to a cloud DB tier, check (1) your <strong>connection limit</strong> against app replica count, (2) <strong>provisioned IOPS / network disk p99</strong> under write bursts, and (3) whether cross-region backups or chatty replicas trigger hidden data-transfer charges.</p>
     
       <div class="callout-watchout"><strong>Common Trap ("Managed = Zero Ops"):</strong> Cloud-managed databases remove patching and backups, <em>not</em> schema design, bad SQL, missing indexes, or connection-pool exhaustion. You still own query performance and cost runaway.</div>
     `,
@@ -364,6 +397,8 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip">&middot; <strong>HA</strong> (High Availability: staying up when one node fails)</span>
         <span class="term-chip">&middot; <strong>RAM</strong> (Random-Access Memory)</span>
         <span class="term-chip">&middot; <strong>COST</strong> (Configuration that Outperforms a Single Thread)</span>
+        <span class="term-chip">&middot; <strong>ACID</strong> (Atomicity, Consistency, Isolation, Durability: transaction guarantees)</span>
+        <span class="term-chip">&middot; <strong>GC</strong> (Garbage Collection pause that briefly freezes a process)</span>
       </div>
 
       <h4>9 Legitimate Reasons to Distribute</h4>
@@ -443,6 +478,16 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>COST tax:</strong> Coordination and network shuffling can make a 100-core cluster slower than one well-tuned thread (modern single-node engines like <strong>DuckDB, SQLite, and KuzuDB</strong> handle huge datasets!).</li>
         <li><strong>Observability &amp; consistency:</strong> Debugging hops requires distributed tracing (<strong>OpenTelemetry, Jaeger, Zipkin</strong>). Separate DBs per service push consistency work up to your app.</li>
       </ul>
+
+      <h4>How to Make Retries Safe (Idempotency Key Pattern)</h4>
+      <pre><code>-- Store a client-generated unique key alongside the write in Postgres
+CREATE TABLE payments (
+  id              BIGSERIAL PRIMARY KEY,
+  idempotency_key UUID NOT NULL UNIQUE,
+  amount_cents    INT  NOT NULL
+);
+-- On HTTP timeout retry: duplicate key returns the existing payment instead of charging twice.</code></pre>
+      <p><strong>Single-node sanity check:</strong> Before building a distributed cluster for analytics, try running the same aggregation on one laptop or VM with DuckDB over local Parquet files. Only distribute when single-node RAM, disk, or CPU genuinely falls short.</p>
     
       <div class="callout-watchout"><strong>Common Trap (Premature Distribution):</strong> Splitting a problem across multiple machines before one strong node genuinely hits a limit trades simple local bugs for partial failures, network partitions, retries, and consistency headaches.</div>
     `,
@@ -466,6 +511,9 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip">&middot; <strong>SOA</strong> (Service-Oriented Architecture)</span>
         <span class="term-chip">&middot; <strong>HPC</strong> (High-Performance Computing / supercomputers)</span>
         <span class="term-chip">&middot; <strong>API</strong> (Application Programming Interface)</span>
+        <span class="term-chip">&middot; <strong>gRPC</strong> (binary RPC framework over HTTP/2)</span>
+        <span class="term-chip">&middot; <strong>TLS</strong> (Transport Layer Security: encrypted network links)</span>
+        <span class="term-chip">&middot; <strong>RDMA</strong> (Remote Direct Memory Access: direct node-to-node memory reads/writes)</span>
       </div>
 
       <ul>
@@ -509,6 +557,9 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Failure handling</strong></td><td>Route around failed node, stay online</td><td>Stop batch job, replace node, resume from checkpoint</td></tr>
         <tr><td><strong>Geography</strong></td><td>Multi-region / global</td><td>Tightly co-located in one facility</td></tr>
       </table>
+
+      <p><strong>Companion mental model (Conway&rsquo;s Law):</strong> System boundaries tend to mirror how your engineering teams communicate. If one small team owns a feature end to end, keeping it inside a modular monolith avoids paying network serialization and cross-repo coordination costs on every change.</p>
+      <p><strong>How to verify a microservice split is healthy:</strong> Ask whether one team can deploy, test, and roll back their service independently without coordinating a shared database migration or simultaneous release with another team.</p>
     
       <div class="callout-watchout"><strong>Common Trap (Distributed Monolith):</strong> Creating 20 microservices that share the same database tables or must all deploy together gives you <em>all</em> the network latency and debugging pain with <em>none</em> of the independent deployment benefits.</div>
     `,
@@ -573,6 +624,16 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="398" y="106" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9e1c20">Erasure must account for downstream derived &amp; immutable artifacts too!</text>
         </svg>
       </div>
+
+      <h4>How Crypto-Shredding Works (Practical Deletion Pattern)</h4>
+      <p>Encrypt each user&rsquo;s personal fields with a unique per-user encryption key stored in a separate key vault. When the user requests deletion, you delete that single key rather than rewriting terabytes of immutable backups and append-only logs; old copies remain permanently unreadable.</p>
+
+      <h4>3-Point Pre-Ship PII Checklist</h4>
+      <ul>
+        <li><strong>Retention TTL:</strong> Does every table, log bucket, and warehouse partition have an automatic expiry window?</li>
+        <li><strong>No secrets in logs:</strong> Are emails, tokens, and IP addresses stripped or hashed before hitting HTTP/application logs?</li>
+        <li><strong>Deletion map:</strong> Can you list every derived store (cache, search index, lake, backup) that receives a copy of user data?</li>
+      </ul>
     
       <div class="callout-watchout"><strong>Common Trap (Incomplete Deletion):</strong> Deleting a user row from Postgres while leaving copies forever in search indexes, analytics lakes, or backups can silently violate "right to be forgotten" rules. Design deletion propagation early (or use crypto-shredding).</div>
     `,
@@ -593,6 +654,12 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.1 Case Study: Home Timelines, Fan-Out & Celebrity Hybrid",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> When <strong>database reads</strong> are painfully expensive (joining and sorting rows across 200 followed accounts on every feed refresh), precompute each user's feed on <strong>database write</strong> (inserting into a materialized feed table), except for mega-celebrities where you merge at read time.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>JOIN</strong> (combining rows across related DB tables on read)</span>
+        <span class="term-chip">&middot; <strong>Materialized view / inbox</strong> (precomputed copy stored for fast reads)</span>
+        <span class="term-chip">&middot; <strong>HTTP</strong> (web request/response protocol between client and API)</span>
+      </div>
 
       <p><strong>Functional requirements</strong> say <em>what</em> the app does. <strong>Nonfunctional requirements</strong> say <em>how well</em> it runs: <strong>performance, reliability, scalability, and maintainability</strong>.</p>
       <ul>
@@ -643,6 +710,8 @@ window.QUIZ_STUDY_GUIDE = [
         </svg>
       </div>
     
+      <p><strong>How to verify it:</strong> Log the downstream fan-out row count per write (<code>rows_written</code>) and track p99 separately for reads vs. writes; alert whenever one incoming event fans out past your threshold (e.g., 100+ rows).</p>
+    
       <div class="callout-watchout"><strong>Common Trap (When NOT to use pure Push):</strong> Synchronous fan-out inside one HTTP request works smoothly at ~25 followers, then collapses on one celebrity/broadcast account. Use hybrid routing (flag high-fan-out accounts) or move fan-out off the request path onto an async queue.</div>
     `,
     tip: "<strong>Materialized views</strong> trade extra write work (queued asynchronously during spikes) for fast reads. Hybrid push + pull tames extreme skew.",
@@ -663,6 +732,8 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="terms-strip-label">Terms in this section:</span>
         <span class="term-chip"><strong>CPU</strong> (processor cores executing code)</span>
         <span class="term-chip">&middot; <strong>NIC</strong> (Network Interface Card: the hardware port sending/receiving packets)</span>
+        <span class="term-chip">&middot; <strong>I/O</strong> (disk or network input/output wait)</span>
+        <span class="term-chip">&middot; <strong>DDoS</strong> (Distributed Denial of Service: traffic flood)</span>
       </div>
 
       <ul>
@@ -723,6 +794,8 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Client fixes:</strong> <strong>Exponential backoff + random jitter</strong>, <strong>circuit breakers</strong>, and <strong>token bucket</strong> retry budgets.</li>
         <li><strong>Server fixes:</strong> <strong>Load shedding</strong> (reject excess requests early) and <strong>backpressure</strong> (tell callers to slow down).</li>
       </ul>
+    
+      <p><strong>How to verify it:</strong> Chart <em>incoming new requests/s</em> next to <em>retry requests/s</em> and client p99. If new traffic drops back to normal while latency and retries stay pinned high, you are in a metastable loop.</p>
     
       <div class="callout-watchout"><strong>Common Trap (Retry Storms):</strong> Fixed, immediate retries turn a brief 2-second hiccup into a self-inflicted DDoS. Always pair timeouts with <strong>exponential backoff + random jitter</strong> (and a retry budget) so queues actually drain.</div>
     `,
@@ -849,6 +922,10 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Queueing delay</strong></td><td>Standing in line (8 min)</td><td><code>jdk.ThreadPark</code> (inside) or gap vs client (outside)</td></tr>
         <tr><td><strong>Response time</strong></td><td>Total door-to-cup time (8m 30s+)</td><td><strong>Client side</strong> (<code>k6</code>, browser, mobile app)</td></tr>
       </table>
+
+      <p><strong>How to verify it:</strong> Run a short <code>k6</code> load test while recording JFR (<code>jcmd &lt;PID&gt; JFR.start duration=20s settings=profile filename=run.jfr</code>). Compare <code>k6</code> client p95/p99 against <code>jfr summary run.jfr</code>; any big unexplained gap is queueing delay or network wait outside your JVM.</p>
+
+      <div class="callout-watchout"><strong>Common Trap (Controller-Only Timers):</strong> A stopwatch placed inside your HTTP controller method misses TCP/TLS handshake time and OS/Tomcat accept-queue waits. It can report a cheerful 5 ms while real users wait 300 ms in line.</div>
     `,
     tip: "Never trust a server-only latency chart as your user experience metric. Always measure end-to-end response time on the client side.",
     selfCheck: [
@@ -869,6 +946,7 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip"><strong>p50 / p95 / p99</strong> (latency below which 50%, 95%, or 99% of requests finish)</span>
         <span class="term-chip">&middot; <strong>SLO</strong> (Service Level Objective: internal reliability target)</span>
         <span class="term-chip">&middot; <strong>SLA</strong> (Service Level Agreement: contract with penalties if missed)</span>
+        <span class="term-chip">&middot; <strong>RPC</strong> (Remote Procedure Call: a network call to another service)</span>
       </div>
 
       <div class="svg-wrap">
@@ -933,6 +1011,8 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>SLO vs. SLA:</strong> <strong>SLO</strong> = measurable target (e.g., p99 &lt; 1s, 99.9% valid responses). <strong>SLA</strong> = contract specifying penalties/refunds if you miss it.</li>
       </ul>
     
+      <p><strong>How to verify it:</strong> Aggregate latency with histogram buckets (for example, Prometheus <code>histogram_quantile(0.99, sum(rate(http_req_duration_bucket[5m])) by (le))</code>) instead of averaging per-instance <code>p99</code> gauges.</p>
+    
       <div class="callout-watchout"><strong>Common Trap (Averaging Percentiles):</strong> You cannot average five servers&rsquo; <code>p99</code> values together to get the true fleet <code>p99</code>. Always combine raw counts or histograms (like Prometheus/HdrHistogram buckets) before computing percentiles.</div>
     `,
     tip: "Any dashboard labeled <em>avg(p99)</em> is lying to you. Sum/merge histogram buckets first, then compute the percentile.",
@@ -956,6 +1036,7 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip">&middot; <strong>DRAM</strong> (main RAM memory)</span>
         <span class="term-chip">&middot; <strong>ECC</strong> (Error-Correcting Code RAM that catches bit flips)</span>
         <span class="term-chip">&middot; <strong>SSD</strong> (solid-state drive)</span>
+        <span class="term-chip">&middot; <strong>HDD</strong> (hard disk drive: spinning magnetic disk)</span>
       </div>
 
       <div class="svg-wrap">
@@ -987,6 +1068,10 @@ window.QUIZ_STUDY_GUIDE = [
       <div class="worked-example">
         <strong>Human Stakes (UK Post Office Horizon Scandal):</strong> Legal systems assumed software was infallible, leading to hundreds of wrongful convictions from silent accounting bugs. Brief downtime is frustrating; <em>silent data corruption</em> destroys lives.
       </div>
+
+      <p><strong>How to verify it:</strong> An untested backup is just a wish. Schedule a regular scratch-DB restore drill and at least one staging failover test to confirm redundancy actually works before a real outage hits.</p>
+
+      <div class="callout-watchout"><strong>Common Trap (Replication != Backup):</strong> Synchronous or streaming replication faithfully copies an accidental <code>DROP TABLE</code>, bad migration, or silent bug to every replica within milliseconds. Keep immutable point-in-time backups separately.</div>
     `,
     tip: "Reliability covers 4 things: expected behavior, tolerating user mistakes, solid speed under load, and blocking unauthorized abuse.",
     selfCheck: [
@@ -1042,6 +1127,10 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Cloud-native twist:</strong> Disaggregated compute nodes share a DB-specialized storage API instead of generic NAS/SAN locking.</li>
         <li><strong>No magic scaling sauce:</strong> Expect to rethink architecture every ~<strong>10× (order of magnitude)</strong> jump. Don't overbuild for mythical 10,000× scale on day one.</li>
       </ul>
+
+      <p><strong>How to verify it:</strong> Write down 3 explicit load parameters before sizing infrastructure: peak <code>req/s</code>, <code>read:write</code> ratio, and worst-case payload size or fan-out factor (e.g., max followers per user).</p>
+
+      <div class="callout-watchout"><strong>Common Trap (Reactive Autoscaling Surprises):</strong> Scaling out app pods automatically during a flash spike often hits a lag window and multiplies open database connections past Postgres&rsquo;s max limit, turning a traffic burst into a DB outage.</div>
     `,
     tip: "Prefer 5 simple services over 50 clever ones. Predictable load? Calm manual/scheduled scaling often beats surprising autoscalers.",
     selfCheck: [
@@ -1057,6 +1146,11 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.6 Maintainability: Operability, Simplicity & Evolvability",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Writing code is the cheap part; living with it for years is the real bill. Build systems that are calm to run, clear to read, and safe to change backward or forward.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>TDD</strong> (Test-Driven Development: write tests before code)</span>
+        <span class="term-chip">&middot; <strong>DDD</strong> (Domain-Driven Design: modeling code around business concepts)</span>
+      </div>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 640 108" width="640" height="108" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three pillars of maintainability: operability, simplicity, evolvability">
@@ -1114,6 +1208,10 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="580" y="81" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1c5b2a">Rollback ✓</text>
         </svg>
       </div>
+
+      <p><strong>How to verify it:</strong> Before merging any database migration, ask one question: <em>"If we roll back the app deploy 5 minutes after this migration runs, will the previous app version still work cleanly?"</em></p>
+
+      <div class="callout-watchout"><strong>Common Trap (One-Way Migrations):</strong> Dropping or renaming a column in the same release that removes it from code breaks old pods still serving traffic during a rolling deploy. Use expand-and-contract (add, dual-write, switch reads, drop later).</div>
     `,
     tip: "Good operations can rescue incomplete software; good software cannot survive bad operations. Always design a clean rollback path.",
     selfCheck: [
@@ -1284,6 +1382,7 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Hybrid (<code>LATERAL</code>)</strong></td><td><strong>8,384 req/s (1.14 ms read / 1.37 ms write)</strong></td><td><strong>10,437 req/s (0.92 ms avg)</strong></td><td><strong>Best balance for mixed + broadcast</strong></td></tr>
       </table>
       <p><strong>Repo detail:</strong> <code>getFeedHybrid</code> uses <code>UNION</code> (not <code>UNION ALL</code>) to deduplicate any leftover push-era broadcast rows still sitting in <code>clinician_feed</code>.</p>
+      <p><strong>How to verify it:</strong> Measure table growth before and after a broadcast test with <code>SELECT count(*) FROM clinician_feed;</code> (and check <code>pg_total_relation_size('clinician_feed')</code>) to confirm broadcasts are not multiplying rows.</p>
     
       <div class="callout-watchout"><strong>When to prefer <code>UNION ALL</code>:</strong> Our lab uses <code>UNION</code> only to deduplicate leftover pre-hybrid broadcast rows in <code>clinician_feed</code>. On a clean database where broadcasts never enter <code>clinician_feed</code>, switch to <code>UNION ALL</code> to skip the extra deduplication sort.</div>
     `,
@@ -1370,6 +1469,7 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><code>jdk.CPULoad</code></td><td>JVM busy or whole box busy?</td><td>Low <code>jvmUser</code> + high <code>machineTotal</code> = noisy neighbor (e.g., Postgres)</td></tr>
       </table>
       <p><strong>4-step JFR habit:</strong> <code>jfr summary</code> (top 3 events) &rarr; check I/O waits &rarr; check GC pauses &rarr; check CPU and locks.</p>
+      <p><strong>How to verify an index is actually used:</strong> Run <code>EXPLAIN ANALYZE</code> for the real query shape, or inspect hit counts over time with <code>SELECT indexrelname, idx_scan FROM pg_stat_user_indexes WHERE relname = 'clinician_feed';</code>.</p>
     
       <div class="callout-watchout"><strong>When NOT to add another index:</strong> Every index speeds up matching reads, <em>but slows down every write</em> and consumes RAM. Check <code>EXPLAIN ANALYZE</code> and query shape first (like our zero-new-index <code>CROSS JOIN LATERAL</code> win) before adding indexes.</div>
     `,
@@ -1387,6 +1487,12 @@ window.QUIZ_STUDY_GUIDE = [
     title: "2.9 Hands-On Lab: How Postgres TIMESTAMPTZ Really Works",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Despite its name, Postgres <code>TIMESTAMPTZ</code> does <em>not</em> store a timezone sticker. It stores one universal <strong>UTC</strong> (Coordinated Universal Time) stopwatch tick and converts it to your local clock only when displaying it.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>UTC</strong> (Coordinated Universal Time: global reference clock)</span>
+        <span class="term-chip">&middot; <strong>OID</strong> (Object Identifier: Postgres internal type ID)</span>
+        <span class="term-chip">&middot; <strong>int64</strong> (signed 64-bit integer)</span>
+      </div>
 
       <h4>On-Disk Bytes vs. What pgAdmin Prints</h4>
       <div class="svg-wrap">
@@ -1445,6 +1551,10 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td>Exact moment in time</td><td><code>TIMESTAMPTZ</code></td><td>Alert fired, payment, login</td></tr>
         <tr><td>Calendar date (no clock)</td><td><code>DATE</code></td><td>Date of birth, invoice due date, holiday</td></tr>
       </table>
+
+      <p><strong>How to verify it:</strong> Run <code>SET TimeZone = 'UTC'; SELECT created_at FROM alerts LIMIT 1;</code> then <code>SET TimeZone = 'America/Vancouver'; SELECT created_at FROM alerts LIMIT 1;</code>. The displayed string shifts, proving conversion happens on read while the stored bytes stay identical.</p>
+
+      <div class="callout-watchout"><strong>Common Trap (<code>TIMESTAMP</code> Without Time Zone):</strong> Storing event instants in plain <code>TIMESTAMP</code> drops timezone offset context. If a server moves regions or Daylight Saving Time shifts, past events silently become ambiguous or off by an hour.</div>
     `,
     tip: "Rule of thumb: instants get TIMESTAMPTZ, birthdays and calendar dates get DATE.",
     selfCheck: [
@@ -1529,6 +1639,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Schema change</strong></td><td>Explicit migrations enforced on write</td><td>Flexible fields, validated by app on read</td></tr>
         <tr><td><strong>Ecosystem fit</strong></td><td>Finance, ERP, reporting, multi-entity OLTP</td><td>Catalogs, user profiles, CMS, event payloads</td></tr>
       </table>
+
+      <p><strong>How to verify declarative optimization:</strong> Run <code>EXPLAIN SELECT ...</code> before and after adding an index on a SQL table. Notice the engine switches plans (e.g., <code>Seq Scan</code> &rarr; <code>Index Scan</code>) without you changing a single character of application code.</p>
     
       <div class="callout-watchout"><strong>Common Trap (Document DB for Connected Data):</strong> Nesting data into one big document works great when you always load the whole record by ID. The moment you need many-to-many joins or cross-document updates, you end up reimplementing joins slowly in application code.</div>
     `,
@@ -1551,6 +1663,7 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip">&middot; <strong>JPA</strong> (Java Persistence API)</span>
         <span class="term-chip">&middot; <strong>CRUD</strong> (Create, Read, Update, Delete)</span>
         <span class="term-chip">&middot; <strong>N+1 Query</strong> (1 query for N parents + N separate queries for each child)</span>
+        <span class="term-chip">&middot; <strong>RTT</strong> (Round-Trip Time: one network hop there and back)</span>
       </div>
 
       <h4>ORMs: Help vs. Hidden Cost</h4>
@@ -1619,6 +1732,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Write amplification</strong></td><td>Tiny single-row update</td><td>Potentially thousands of stale copies to fan out</td></tr>
         <tr><td><strong>System sweet spot</strong></td><td>OLTP &amp; small-to-moderate scale</td><td>Analytics &amp; read-heavy derived views</td></tr>
       </table>
+
+      <p><strong>How to verify no N+1 is hiding:</strong> Turn on SQL query logging in tests (e.g., <code>spring.jpa.show-sql=true</code> or a statement-count assertion) and load a page with 20 rows vs. 200 rows. If the query count grows with the row count, you have an N+1.</p>
     
       <div class="callout-watchout"><strong>Common Trap (Silent N+1 Queries):</strong> Lazy-loaded ORM relationships look clean in Java loops, but silently fire 101 database queries for 100 rows. Always log SQL counts in tests or use explicit <code>JOIN FETCH</code> / batch queries on hot paths.</div>
     `,
@@ -1640,6 +1755,8 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip"><strong>ID Hydration</strong> (fetching full names/objects in batch from IDs)</span>
         <span class="term-chip">&middot; <strong>Star / Snowflake</strong> (fact table linked to dimension tables for analytics)</span>
         <span class="term-chip">&middot; <strong>OBT</strong> (One Big Table: pre-joined wide analytics table)</span>
+        <span class="term-chip">&middot; <strong>FK</strong> (Foreign Key: ID pointing to another table&rsquo;s row)</span>
+        <span class="term-chip">&middot; <strong>MGET</strong> (multi-key batch cache read in one round trip)</span>
       </div>
 
       <h4>Many-to-One, Many-to-Many &amp; Direct Referencing</h4>
@@ -1754,6 +1871,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Snowflake</strong></td><td>Dimensions split into sub-dimensions</td><td>Strict governance &amp; less dim bloat</td><td>More JOINs per query</td></tr>
         <tr><td><strong>One Big Table</strong></td><td>Dims pre-joined into the fact table</td><td>Columnar scan speed (zero JOINs)</td><td>Rewriting history if a dim changes</td></tr>
       </table>
+
+      <p><strong>How to verify hydration stays fast:</strong> Check cache call counts per feed request alongside hit rate. Calling <code>GET</code> 50 times in a loop is a cache-level N+1; replace it with 1 batched <code>MGET</code>.</p>
     
       <div class="callout-watchout"><strong>Common Trap (Duplicating Mutable Names Everywhere):</strong> Copying a display name (like a clinician or unit name) into millions of feed rows makes reads fast, but a single rename turns into a massive bulk <code>UPDATE</code> across old rows. Decide upfront whether history should freeze old names or update them.</div>
     `,
@@ -1775,6 +1894,7 @@ window.QUIZ_STUDY_GUIDE = [
         <span class="term-chip"><strong>Schema-on-Read</strong> (app interprets flexible data at read time)</span>
         <span class="term-chip">&middot; <strong>Schema-on-Write</strong> (DB enforces column types/constraints before saving)</span>
         <span class="term-chip">&middot; <strong>BSON</strong> (MongoDB&rsquo;s Binary JSON format)</span>
+        <span class="term-chip">&middot; <strong>WAL</strong> (Write-Ahead Log: Postgres durability log written on changes)</span>
       </div>
 
       <h4>Schema-on-Write vs. Schema-on-Read</h4>
@@ -1835,6 +1955,7 @@ db.sightings.aggregate([
   } }
 ]);</code></pre>
       <p>XML databases use XPath and XQuery for similar queries; JSON equivalents are <strong>JSON Pointer</strong> and <strong>JSONPath</strong>.</p>
+      <p><strong>How to verify migration cost:</strong> Test your migration on a realistic staging copy and compare <code>SELECT pg_size_pretty(pg_relation_size('orders'));</code> before and after. A table that doubles in size means you triggered a full rewrite instead of a metadata-only change.</p>
     
       <div class="callout-watchout"><strong>Common Trap ("Schemaless = No Schema"):</strong> Even with <code>JSONB</code> or document DBs, your <em>code</em> still expects a shape. Instead of checking at write time, old/weird records blow up later at 2 AM during reads. Always version payloads and validate at your app boundary.</div>
     `,
@@ -1943,6 +2064,8 @@ JOIN inside_ca i ON w.head_id = i.id;</code></pre>
         <tr><td>Variable-depth hierarchy / path</td><td>Property Graph (Cypher / GQL)</td><td>Readable traversal + dedicated adjacency indexes</td></tr>
         <tr><td>Whole-object profile fetch</td><td>Document / JSONB</td><td>Zero traversal, single contiguous read</td></tr>
       </table>
+
+      <p><strong>How to verify recursive SQL terminates safely:</strong> Add Postgres&rsquo;s built-in cycle guard to your CTE: <code>CYCLE id SET is_cycle USING path</code>, then filter with <code>WHERE NOT is_cycle</code>.</p>
     
       <div class="callout-watchout"><strong>Common Trap (Infinite Loops in Recursive SQL):</strong> A single cycle in hierarchy data (A &rarr; B &rarr; A) makes <code>WITH RECURSIVE</code> spin forever until it runs out of memory or hits statement timeout. Always add a depth cap or Postgres&rsquo;s built-in <code>CYCLE</code> clause!</div>
     `,
@@ -1966,6 +2089,8 @@ JOIN inside_ca i ON w.head_id = i.id;</code></pre>
         <span class="term-chip">&middot; <strong>JSON-LD</strong> (JSON for Linked Data)</span>
         <span class="term-chip">&middot; <strong>REST</strong> (HTTP resource API style)</span>
         <span class="term-chip">&middot; <strong>GraphQL</strong> (client-specified API query language, <em>not</em> a graph DB)</span>
+        <span class="term-chip">&middot; <strong>URI</strong> (Uniform Resource Identifier: globally unique namespace string)</span>
+        <span class="term-chip">&middot; <strong>DataLoader</strong> (per-request batching helper that prevents GraphQL N+1 queries)</span>
       </div>
 
       <h4>Triple Stores &amp; GraphQL Side by Side</h4>
@@ -2037,6 +2162,8 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
         <tr><td><strong>Datalog</strong></td><td>Rules (<code>head :- body</code>)</td><td>Yes (native)</td><td>Recursive inference &amp; temporal facts</td></tr>
         <tr><td><strong>GraphQL</strong></td><td>Typed field selection tree</td><td>No (by design)</td><td>Client-driven OLTP API gateway</td></tr>
       </table>
+
+      <p><strong>How to verify a GraphQL endpoint is safe:</strong> Enforce a maximum query depth/complexity limit and run a nested integration test checking total SQL queries executed (should stay flat via <code>DataLoader</code> batching).</p>
     
       <div class="callout-watchout"><strong>Common Trap (GraphQL &ne; Graph Database):</strong> GraphQL is an API query layer, not a storage engine. Exposing flexible nested GraphQL queries without depth limits or DataLoader batching can trigger massive N+1 database storms from a single HTTP request!</div>
     `,
@@ -2058,6 +2185,7 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
         <span class="term-chip"><strong>CQRS</strong> (Command Query Responsibility Segregation: separate write &amp; read models)</span>
         <span class="term-chip">&middot; <strong>Event Sourcing</strong> (store every immutable state-change event, not just latest row)</span>
         <span class="term-chip">&middot; <strong>GDPR / PII</strong> (EU privacy law / Personally Identifiable Information)</span>
+        <span class="term-chip">&middot; <strong>FX</strong> (Foreign Exchange rate)</span>
       </div>
 
       <h4>Event Sourcing &amp; CQRS Flow</h4>
@@ -2180,6 +2308,8 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
         <li><strong>Sparse matrices &amp; array DBs:</strong> Matrices hold numbers only (dates scaled to floats, categories <strong>one-hot encoded</strong> into 0/1 columns). NumPy sparse arrays and <strong>array databases</strong> like TileDB handle geospatial rasters, medical imaging, and astronomy grids far better than wide SQL tables.</li>
         <li><strong>Other specialized models:</strong> Genome sequence similarity search (e.g., GenBank matching long DNA strings), double-entry accounting ledgers (e.g., TigerBeetle), and full-text / vector search indexes.</li>
       </ul>
+
+      <p><strong>How to verify replay determinism:</strong> Periodically replay your event log into a fresh staging projection and diff its final totals/rows against production. Any mismatch reveals a hidden live dependency or non-deterministic handler.</p>
     
       <div class="callout-watchout"><strong>Common Trap (Immutable Log vs. Deletion Law):</strong> Event logs never forget, which clashes directly with GDPR "right to be forgotten" requests. Never store raw PII inside permanent events without a deletion plan (for example, encrypting PII per user key and deleting the key: <em>crypto-shredding</em>).</div>
     `,
@@ -2251,6 +2381,8 @@ within_rec(LocID, Name) :- within(LocID, Via),                % Rule 2 (step)
       <li><strong>Smart optimizer choice:</strong> On the normalized reverse lookup, Postgres chose an 8-page <code>Seq Scan</code> on the tiny 1,000-row <code>ch03_clinicians</code> table instead of an index scan, while the <code>ch03_assignments</code> index lookup itself took only <code>0.003 ms</code> (<code>3</code> buffers).</li>
       <li><strong>Async stats lag:</strong> Immediately after the 200K-row <code>UPDATE</code>, <code>pg_stat_user_tables.n_dead_tup</code> still reported <code>0</code> even though the table physically grew to <code>25 MB</code> due to MVCC tuple duplication. Always inspect physical size with <code>pg_relation_size</code> alongside stats counters.</li>
     </ul>
+
+    <p><strong>How to reproduce these numbers:</strong> Run <code>EXPLAIN (ANALYZE, BUFFERS) SELECT ...;</code> to inspect exact shared-buffer hits, and compare physical table/index growth with <code>SELECT pg_size_pretty(pg_relation_size('ch03_clinicians_doc'));</code> and <code>SELECT pg_size_pretty(pg_indexes_size('ch03_clinicians_doc'));</code>.</p>
   
       <div class="callout-watchout"><strong>Common Trap (Giant JSONB Updates):</strong> Updating even one tiny field inside a large <code>JSONB</code> blob forces Postgres (via MVCC) to rewrite the <em>entire</em> document as a brand-new row version, causing heavy table bloat and extra <code>GIN</code> index churn.</div>
     `,

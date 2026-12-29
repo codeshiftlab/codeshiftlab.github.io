@@ -61,13 +61,22 @@
       <tr><td><strong>Primary source of truth?</strong></td><td>Single Postgres (OLTP) system of record</td><td>Write throughput or multi-region latency outgrows one leader</td></tr>
       <tr><td><strong>Heavy reporting / BI scans?</strong></td><td>Read replica or nightly batch rollup</td><td>Analytical queries hurt live OLTP p99 latency</td></tr>
       <tr><td><strong>Need faster reads?</strong></td><td>Proper composite index + query plan</td><td>Hot keys saturate DB CPU (add Redis / derived cache)</td></tr>
-      <tr><td><strong>Derived data out of sync?</strong></td><td>Rebuildable index / cache from system of record</td><td>Add idempotent event log or CDC stream</td></tr>
+      <tr><td><strong>Derived data out of sync?</strong></td><td>Rebuildable index / cache from system of record</td><td>Add idempotent event log or Change Data Capture (CDC) stream</td></tr>
+      <tr><td><strong>Single node vs. distributed?</strong></td><td>One strong VM + Postgres / SQLite / DuckDB</td><td>HA across AZs, legal residency, or proven CPU/RAM/write ceiling</td></tr>
+      <tr><td><strong>Deleting user data (GDPR/CCPA)?</strong></td><td>Delete from primary DB + propagate to derived stores</td><td>Add per-user key encryption (crypto-shredding) for immutable logs &amp; backups</td></tr>
     </table>
+    <h4>Before You Add a New Data Store or Service</h4>
+    <ul>
+      <li><strong>Truth or copy?</strong> Label it either system of record or rebuildable derived data.</li>
+      <li><strong>Which exact layer is slow?</strong> Prove with a measurement (database read, cache read, disk I/O, or HTTP network call) before adding infrastructure.</li>
+      <li><strong>Safe retries?</strong> Every remote write across a network hop needs an idempotency key or safe deduplication.</li>
+      <li><strong>Deletion &amp; retention?</strong> Know how long personal data lives there and how it gets erased.</li>
+    </ul>
     <div class="guide-tip"><strong>Golden Rule:</strong> Every extra data store you add brings dual-write drift, operational cost, and new failure modes. Make Postgres earn its retirement before replacing it.</div>
   `
 };
   </script>
-  <script src="data/study_guide.js?v=14"></script>
+  <script src="data/study_guide.js?v=15"></script>
   <script src="data/stage1.js?v=8"></script>
   <script src="data/stage2.js?v=8"></script>
   <script src="data/stage3.js?v=8"></script>
