@@ -307,8 +307,8 @@ main {
 }
 
 .guide-table th {
-  font-family: var(--sans);
-  font-size: 0.78rem;
+  font-family: var(--serif);
+  font-size: 0.95rem;
   font-weight: 700;
   text-align: left;
   padding: 9px 12px;
