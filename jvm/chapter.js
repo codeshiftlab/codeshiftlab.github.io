@@ -202,4 +202,39 @@
   };
   window.addEventListener("scroll", updateProg, { passive: true });
   updateProg();
+
+  // Click-to-expand image lightbox (Escape / backdrop / X to close)
+  const lb = document.createElement("div");
+  lb.className = "img-lightbox";
+  lb.setAttribute("role", "dialog");
+  lb.setAttribute("aria-modal", "true");
+  lb.innerHTML = `<button type="button" class="img-lightbox-close" aria-label="Close image">&times;</button><img alt="" /><div class="img-lightbox-cap"></div>`;
+  document.body.appendChild(lb);
+
+  const lbImg = lb.querySelector("img");
+  const lbCap = lb.querySelector(".img-lightbox-cap");
+  const closeLb = () => {
+    lb.classList.remove("open");
+    lbImg.removeAttribute("src");
+    document.body.style.overflow = "";
+  };
+
+  document.addEventListener("click", (e) => {
+    const target = e.target;
+    if (target.tagName === "IMG" && target.closest(".section-card, .svg-wrap") && !target.closest(".img-lightbox")) {
+      lbImg.src = target.currentSrc || target.src;
+      lbImg.alt = target.alt || "";
+      lbCap.textContent = target.alt ? `${target.alt} (Press Esc or click outside to close)` : "Press Esc or click outside to close";
+      lb.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+  });
+
+  lb.addEventListener("click", (e) => {
+    if (e.target === lb || e.target.classList.contains("img-lightbox-close")) closeLb();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && lb.classList.contains("open")) closeLb();
+  });
 })();
