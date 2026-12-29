@@ -590,5 +590,146 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>Exact codes/typos shine with inverted indexes (and trigrams/fuzzy automata), while paraphrased intent shines with dense floating-point vector embeddings searched via HNSW/IVF. Modern RAG pipelines combine both.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Hybrid search pairs lexical precision (inverted index) with semantic recall (vector index).</p>"
+  },
+  {
+    "id": "ddia_c5_v1",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "An engineer edits a live Temporal workflow definition by swapping the order of <code>check_fraud</code> and <code>fetch_profile</code> while older workflows are still in flight. What goes wrong?",
+    "options": [
+      "Replay expects RPC calls in the logged order and breaks.",
+      "Temporal drops the durable log and skips fraud checks.",
+      "The broker deletes pending Kafka offsets automatically.",
+      "JSON parsing switches all numbers to 32-bit integers."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Durable execution logs each step in exact sequence. Reordering activity calls in live code breaks replay determinism for in-flight runs; version new workflow code separately.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never reorder calls inside an active durable workflow; deploy a new workflow version.</p>"
+  },
+  {
+    "id": "ddia_c5_v2",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "Why must a durable payment workflow still pass a unique <em>idempotency key</em> to a third-party card gateway despite using Temporal?",
+    "options": [
+      "Gateways reject Protobuf payloads missing a random UUID field.",
+      "A crash right after charging (before logging) retries the call.",
+      "Temporal cannot run deterministic timers on Linux containers.",
+      "Idempotency keys compress HTTP headers down to 1-byte varints."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>There is always a tiny window where the remote card charge succeeded but the worker crashed before recording the result in its log. External idempotency closes that gap.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Durable workflows need idempotent external APIs for true end-to-end safety.</p>"
+  },
+  {
+    "id": "ddia_c5_v3",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "A microservice consumes Protobuf events from topic <code>orders</code>, adds a routing header, and republishes to <code>orders-enriched</code>. During a v2 rollout, old v1 consumers silently strip a new v2 field before republishing. How do you prevent this?",
+    "options": [
+      "Switch from Protobuf to CSV files uploaded via FTP batches.",
+      "Set JSON Schema additionalProperties to false across all topics.",
+      "Preserve unknown wire fields (or forward raw bytes untouched).",
+      "Disable Schema Registry checks until all consumers upgrade."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Any intermediary that decodes and re-encodes messages acts like the v1 database rewrite trap. Preserving unknown fields keeps downstream v2 consumers intact.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pass-through services must retain unknown fields or forward raw envelopes.</p>"
+  },
+  {
+    "id": "ddia_c5_v4",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "Look at the RPC timeout timeline below. A client sends <code>POST /charge</code>, receives no reply after 5s, and retries blindly. What is the core distributed flaw?",
+    "options": [
+      "HTTP POST requests cannot encode UTF-8 strings reliably.",
+      "TCP checksums always corrupt packets taking longer than 5s.",
+      "Local function calls suffer identical silent retry duplicates.",
+      "Timeout is ambiguous; blind retry duplicates."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>On a timeout, the client cannot distinguish a dropped request from a dropped response. Without an idempotency key, retrying can charge twice.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Timeouts mean 'outcome unknown', never 'definitely failed'.</p>",
+    "svg": "<svg viewBox=\"0 0 560 76\" width=\"560\" height=\"76\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"12\" y=\"14\" width=\"118\" height=\"48\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"71\" y=\"34\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#003366\">Client</text><text x=\"71\" y=\"48\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#a61b1b\">timeout after 5s</text><line x1=\"130\" y1=\"28\" x2=\"268\" y2=\"28\" stroke=\"#1c5b2a\" stroke-width=\"1.6\"/><text x=\"199\" y=\"23\" text-anchor=\"middle\" font-size=\"6.9\" font-weight=\"700\" fill=\"#1c5b2a\">POST /charge &rarr; OK!</text><line x1=\"268\" y1=\"48\" x2=\"175\" y2=\"48\" stroke=\"#a61b1b\" stroke-width=\"1.6\" stroke-dasharray=\"4 3\"/><text x=\"218\" y=\"60\" text-anchor=\"middle\" font-size=\"6.9\" font-weight=\"700\" fill=\"#a61b1b\">reply lost!</text><rect x=\"272\" y=\"14\" width=\"124\" height=\"48\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"334\" y=\"34\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">Server</text><text x=\"334\" y=\"48\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#1c5b2a\">card charged $100</text><rect x=\"410\" y=\"14\" width=\"138\" height=\"48\" rx=\"4\" fill=\"#fef2f2\" stroke=\"#dc2626\"/><text x=\"479\" y=\"34\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#a61b1b\">Blind retry = $200</text><text x=\"479\" y=\"48\" text-anchor=\"middle\" font-size=\"6.8\" fill=\"#7f1d1d\">needs Idempotency-Key</text></svg>"
+  },
+  {
+    "id": "ddia_c5_v5",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "A team compares Avro bytes decoded with a <em>slightly older</em> writer schema vs. the <em>exact</em> writer schema (field types swapped). Why does Avro break loudly or silently?",
+    "options": [
+      "Zero wire tags means positional bytes misparse into garbage.",
+      "Avro throws a strict tag-collision exception before reading.",
+      "Avro falls back to parsing raw bytes as Base64-encoded JSON.",
+      "Avro automatically queries DNS to locate the missing field."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Avro bytes carry no field identifiers or type markers. Misidentifying the writer schema reads wrong byte lengths and misinterprets every subsequent field.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> In Avro, pairing data with the exact writer schema is mandatory.</p>"
+  },
+  {
+    "id": "ddia_c5_v6",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "Why do systems exchanging data across unrelated external organizations still heavily favor plain JSON + OpenAPI over Protobuf or Avro?",
+    "options": [
+      "Protobuf cannot encode Unicode strings outside basic ASCII.",
+      "Broad agreement &amp; debuggability outweigh small byte savings.",
+      "OpenAPI schemas run 10x faster than gRPC on HTTP/2 links.",
+      "JSON forbids floating-point rounding bugs above 64-bit IDs."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Cross-org consensus is far harder than saving 30 bytes per call. JSON works in every browser, curl command, and language out of the box.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Internal polyglot hot paths &rarr; gRPC/Protobuf/Avro; public org boundaries &rarr; JSON/OpenAPI.</p>"
+  },
+  {
+    "id": "ddia_c5_v7",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "How does a message broker like Apache Kafka differ from a traditional destructive queue (like classic RabbitMQ work queues) when supporting event sourcing?",
+    "options": [
+      "Kafka deletes every message immediately after the first ACK.",
+      "Kafka embeds XML schemas inside every message header byte.",
+      "Kafka can retain ordered logs so consumers replay history.",
+      "Kafka forbids multiple subscriber groups from reading topics."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Traditional queues often discard messages once consumed. Log-based brokers retain ordered events so new projections can replay from offset 0.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Match broker retention to whether you need transient work delivery or replayable history.</p>"
+  },
+  {
+    "id": "ddia_c5_v8",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "Why do complex JSON Schema features (remote refs, conditional <code>if/then/else</code>) often hurt evolvability compared to simple Protobuf/Avro schemas?",
+    "options": [
+      "JSON Schema cannot express simple string or integer types.",
+      "JSON Schema forces binary Base64 encoding on all numbers.",
+      "PostgreSQL rejects every JSONB column using JSON Schema.",
+      "Harder to reason about &amp; verify forward/backward compat."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Rich conditional/remote validation rules make automated compatibility checking far harder than Protobuf's or Avro's deliberately simple field-and-type models.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Keep wire schemas simple so compatibility checks stay mechanical and reliable in CI.</p>"
+  },
+  {
+    "id": "ddia_c5_v9",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "Why do <em>zero-copy</em> formats like FlatBuffers or Cap'n Proto outperform traditional encoders on latency-sensitive reads?",
+    "options": [
+      "Wire layout matches RAM layout, skipping decode/copy steps.",
+      "They compress text strings with gzip inside network cards.",
+      "They skip TCP packets and write directly to browser caches.",
+      "They automatically convert JSON objects into B-tree pages."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Traditional encoding translates pointer graphs into flat bytes and back. Zero-copy formats read directly from the mapped byte buffer without allocating objects.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Zero-copy trades slightly more rigid APIs for blazing decode-free reads.</p>"
+  },
+  {
+    "id": "ddia_c5_v10",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Very Hard",
+    "question": "A legacy Java service uses <code>java.io.Serializable</code> for Redis session caching. The team plans to add a Go microservice that reads those sessions and rolls out zero-downtime updates. What is the cleanest fix?",
+    "options": [
+      "Compile the Go service inside the JVM using native JNI wrappers.",
+      "Move sessions to versioned JSON or Protobuf.",
+      "Disable Redis persistence so old Java class graphs never collide.",
+      "Wrap Java serialized bytes inside Base64 XML envelopes first."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Language-specific serialization traps you inside one runtime, risks CWE-502 bugs, and handles versioning poorly. Cross-language JSON or Protobuf unlocks Go cleanly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Replace native language serialization at the first sign of multi-language or long-term storage needs.</p>"
   }
 ];

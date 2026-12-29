@@ -10,10 +10,10 @@ window.QUIZ_CONFIG = {
   guideTab: {
     desktopLabel: "Study Guide",
     mobileLabel: "Guide",
-    subLabel: "Ch. 1–4 of 14 · Live",
+    subLabel: "Ch. 1–5 of 14 · Live",
     heading: "DDIA 2nd Edition Study Guide",
-    intro: "Chapters 1–4 live. Notes, trade-off tables, visual diagrams, and self-checks.",
-    searchPlaceholder: "Search OLTP, fan-out, JSONB, LSM, B-tree, Parquet, GIN, HNSW..."
+    intro: "Chapters 1–5 live. Notes, trade-off tables, visual diagrams, and self-checks.",
+    searchPlaceholder: "Search OLTP, LSM, B-tree, Parquet, JSON, Protobuf, Avro, gRPC, Temporal..."
   },
 
   stages: [
@@ -27,30 +27,32 @@ window.QUIZ_CONFIG = {
     "Ch. 1: Architecture Trade-Offs",
     "Ch. 2: Nonfunctional Requirements",
     "Ch. 3: Data Models & Query Languages",
-    "Ch. 4: Storage & Retrieval"
+    "Ch. 4: Storage & Retrieval",
+    "Ch. 5: Encoding & Evolution"
   ],
 
   chapterNames: {
     1: "Trade-Offs in Data Systems Architecture",
     2: "Defining Nonfunctional Requirements",
     3: "Data Models and Query Languages",
-    4: "Storage and Retrieval"
+    4: "Storage and Retrieval",
+    5: "Encoding and Evolution"
   },
 
   mockExam: {
     enabled: true,
-    desktopBtnLabel: "Sprint Mock (35 Q)",
-    mobileBtnLabel: "Mock 35Q",
+    desktopBtnLabel: "Sprint Mock (40 Q)",
+    mobileBtnLabel: "Mock 40Q",
     badge: "ARCHITECTURE REVIEW",
     title: "DDIA 2nd Ed Timed Review",
-    description: "Mixed timed review drawn across all published chapters (Ch. 1–4) and difficulty stages.",
-    totalQuestions: 35,
-    durationMinutes: 40,
+    description: "Mixed timed review drawn across all published chapters (Ch. 1–5) and difficulty stages.",
+    totalQuestions: 40,
+    durationMinutes: 45,
     passingPercent: 80,
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–4",
+  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–5",
   tipLabel: "Architect's Takeaway",
   explanationTitle: "Deep Reasoning & Trade-Off Analysis",
   defaultStage: 1

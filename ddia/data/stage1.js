@@ -590,5 +590,146 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Inverted indexes map tokens (or stemmed terms) to postings lists (or sparse bitmaps) of document IDs, making multi-word queries a fast list/bitmap intersection.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Think of full-text search as a giant term-to-document-IDs dictionary optimized for bitwise AND/OR.</p>"
+  },
+  {
+    "id": "ddia_c5_e1",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "During a rolling upgrade, what does <em>forward compatibility</em> require?",
+    "options": [
+      "Older code reads data written by newer code safely.",
+      "Newer code reads older database rows without migration.",
+      "All nodes upgrade simultaneously during downtime windows.",
+      "Every JSON record embeds a full OpenAPI schema header."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Forward compatibility lets older versions decode records written by newer versions while ignoring unknown additions safely.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Backward = new reads old; Forward = old reads new.</p>"
+  },
+  {
+    "id": "ddia_c5_e2",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "Why does DDIA prefer the term <em>encoding</em> over <em>serialization</em> for turning objects into bytes?",
+    "options": [
+      "Encoding only works for binary formats like Avro or Protobuf.",
+      "Clashes with transaction isolation serializability.",
+      "JSON and XML parsers do not support serialization terminology.",
+      "Encoding guarantees zero-copy reads directly inside CPU caches."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><em>Serialization</em> is overloaded in databases (transaction serializability in Chapter 8), so DDIA uses <em>encoding/decoding</em> for clarity.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Precision in naming avoids confusion between byte formats and ACID isolation.</p>"
+  },
+  {
+    "id": "ddia_c5_e3",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "Look at the rolling-upgrade flow below. What happens when v1 reads a v2 record, updates <code>severity</code>, and writes back without keeping unknown fields?",
+    "options": [
+      "The database rejects the write until v1 upgrades to v2.",
+      "The v2 record automatically migrates back to schema v1.",
+      "The newly added v2 field is silently erased on rewrite.",
+      "JSON Schema appends the missing field as an empty array."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Decoding into a rigid v1 DTO and re-encoding drops any unrecognized fields added by v2, silently destroying user data.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Old writers must preserve unknown fields untouched when updating newer records.</p>",
+    "svg": "<svg viewBox=\"0 0 560 72\" width=\"560\" height=\"72\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"14\" width=\"164\" height=\"44\" rx=\"4\" fill=\"#dbeafe\" stroke=\"#003366\"/><text x=\"92\" y=\"33\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#003366\">v2 writes</text><text x=\"92\" y=\"47\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#334155\">{id, sev, escalationNote}</text><rect x=\"198\" y=\"14\" width=\"164\" height=\"44\" rx=\"4\" fill=\"#fef2f2\" stroke=\"#dc2626\"/><text x=\"280\" y=\"33\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#a61b1b\">v1 updates sev</text><text x=\"280\" y=\"47\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#7f1d1d\">writes {id, sev}</text><rect x=\"386\" y=\"14\" width=\"164\" height=\"44\" rx=\"4\" fill=\"#a61b1b\"/><text x=\"468\" y=\"33\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#fff\">v2 reads back</text><text x=\"468\" y=\"47\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#fee2e2\">escalationNote = ???</text></svg>"
+  },
+  {
+    "id": "ddia_c5_e4",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "Why is decoding untrusted input with Java <code>Serializable</code> or Python <code>pickle</code> dangerous?",
+    "options": [
+      "Both formats round 64-bit integers above 2^53 automatically.",
+      "Both formats require opening an external schema registry port.",
+      "Both formats silently strip UTF-8 characters from string fields.",
+      "Arbitrary class instantiation enables remote code execution."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Language-native object decoders instantiate arbitrary classes from incoming bytes, a classic security hole (CWE-502) leading to RCE.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never feed untrusted bytes to native object deserializers.</p>"
+  },
+  {
+    "id": "ddia_c5_e5",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "What happens when a JavaScript client calls <code>JSON.parse()</code> on the 64-bit integer <code>9007199254740993</code>?",
+    "options": [
+      "It silently rounds to 9007199254740992 (IEEE 754 limit).",
+      "It throws a SyntaxError rejecting integers above 32 bits.",
+      "It automatically wraps the value in a native BigInt type.",
+      "It converts the number into a Base64 string automatically."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>JavaScript represents JSON numbers as IEEE 754 64-bit floats, which lose exact integer precision above <code>2<sup>53</sup></code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Send 64-bit snowflake IDs as decimal strings in JSON APIs.</p>"
+  },
+  {
+    "id": "ddia_c5_e6",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "Roughly how much size overhead does Base64-encoding raw binary bytes inside JSON add?",
+    "options": [
+      "Zero bytes when UTF-8 compression headers are enabled.",
+      "About one-third larger (~33% to 34% extra bytes).",
+      "Exactly double (+100% size on every binary payload).",
+      "About 10% smaller due to fixed ASCII byte alignment."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Base64 maps every 3 binary bytes into 4 ASCII characters (plus padding), inflating 256 B to 344 B (+34%) in our local lab.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Prefer binary formats or direct object-storage URLs for large binary payloads.</p>"
+  },
+  {
+    "id": "ddia_c5_e7",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "In Protocol Buffers (Protobuf), what identifies each field on the wire instead of its string name?",
+    "options": [
+      "The exact UTF-8 byte offset inside the .proto IDL file.",
+      "A SHA-256 hash of the message type name and timestamp.",
+      "A compact numeric field tag paired with its wire type.",
+      "The alphabetical sort position of every declared field."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Protobuf replaces verbose field names with small numeric tags (1, 2, 3...) plus wire-type markers, shrinking wire payloads dramatically.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Names are for developers; tag numbers are the true Protobuf contract.</p>"
+  },
+  {
+    "id": "ddia_c5_e8",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "What does a <em>varint</em> (variable-length integer) achieve in Protobuf and Avro?",
+    "options": [
+      "Encrypts integer values securely before sending over HTTP.",
+      "Forces every integer to occupy exactly 8 aligned bytes.",
+      "Prevents floating-point overflow on values above 2^128.",
+      "Small ints take 1 byte; larger take more."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Varints use continuation bits so small frequent integers fit in 1-2 bytes instead of always spending 8 full bytes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Varints make small IDs, lengths, and counts compact on the wire.</p>"
+  },
+  {
+    "id": "ddia_c5_e9",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "How does Apache Avro differ most visibly from Protocol Buffers on the wire?",
+    "options": [
+      "Avro omits both field names and numeric tag numbers.",
+      "Avro embeds the full JSON schema in every single record.",
+      "Avro stores values only as Base64-encoded XML strings.",
+      "Avro requires identical field order across reader/writer."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Avro concatenates raw typed values with no field names or tags, relying on writer/reader schema comparison at decode time.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> No names + no tags makes Avro even smaller than Protobuf per record.</p>"
+  },
+  {
+    "id": "ddia_c5_e10",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Easy",
+    "question": "What is the key delivery difference between a message <em>queue</em> and a pub/sub <em>topic</em>?",
+    "options": [
+      "Queues encrypt bytes automatically while topics send plaintext.",
+      "Queues deliver to one consumer; topics fan out to all.",
+      "Topics reject binary schemas while queues require Avro IDL.",
+      "Topics delete messages before subscribers finish reading."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>A named queue hands each message to one competing worker; a named topic broadcasts each message to every subscribed consumer group.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Work distribution &rarr; queue; event broadcast &rarr; topic.</p>"
   }
 ];

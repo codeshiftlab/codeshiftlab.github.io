@@ -603,5 +603,146 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>Clustered indexes embed row data right inside the B-tree leaves (zero extra hop for PK reads, though secondary indexes store the PK and do a second lookup). Heap files keep rows separately and indexes point to row slots.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Clustered PKs shine for PK range reads; heaps avoid duplicating wide PKs inside every secondary index.</p>"
+  },
+  {
+    "id": "ddia_c5_m1",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "An older mobile app calls a newer backend API server. Which compatibility pair keeps the call working smoothly?",
+    "options": [
+      "Backward on request; forward on response.",
+      "Forward on request; backward on response.",
+      "Forward on both request and response payloads.",
+      "Backward on both request and response payloads."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>The newer server decodes an older client request (backward compatible), while the older client decodes a newer server response (forward compatible).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Check who wrote the bytes vs. who is reading them, never guess blindly.</p>"
+  },
+  {
+    "id": "ddia_c5_m2",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "In the measured lab chart below, why did MessagePack only drop payload size from <code>77 B</code> to <code>62 B</code> while Protobuf dropped to <code>34 B</code>?",
+    "options": [
+      "MessagePack always wraps every record in a Base64 header.",
+      "Protobuf uses gzip automatically while MessagePack cannot.",
+      "MessagePack keeps field name strings inside every record.",
+      "Protobuf drops repeated array items unless indexed first."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Without a schema, binary JSON variants like MessagePack still repeat every field name (<code>clinicianName</code>, <code>alertCode</code>, <code>tags</code>) inside every record.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Binary JSON saves syntax noise; schema-driven binary removes field names.</p>",
+    "svg": "<svg viewBox=\"0 0 560 76\" width=\"560\" height=\"76\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"12\" y=\"12\" width=\"124\" height=\"52\" rx=\"4\" fill=\"#fef2f2\" stroke=\"#dc2626\"/><text x=\"74\" y=\"33\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#a61b1b\">JSON</text><text x=\"74\" y=\"49\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#991b1b\">77 B</text><rect x=\"150\" y=\"12\" width=\"124\" height=\"52\" rx=\"4\" fill=\"#fef6df\" stroke=\"#b45309\"/><text x=\"212\" y=\"33\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#8f5600\">MsgPack</text><text x=\"212\" y=\"49\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#8f5600\">62 B (-19%)</text><rect x=\"288\" y=\"12\" width=\"124\" height=\"52\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"350\" y=\"33\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#003366\">Protobuf</text><text x=\"350\" y=\"49\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#003366\">34 B (-56%)</text><rect x=\"426\" y=\"12\" width=\"122\" height=\"52\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"487\" y=\"33\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">Avro</text><text x=\"487\" y=\"49\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#1c5b2a\">32 B (-58%)</text></svg>"
+  },
+  {
+    "id": "ddia_c5_m3",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "Which Protobuf schema edit breaks <em>both</em> historical data and rolling compatibility silently?",
+    "options": [
+      "Renaming a field while keeping its existing tag number.",
+      "Adding an optional field with a brand-new tag number.",
+      "Deleting a field and marking its tag with <code>reserved</code>.",
+      "Reusing a deleted field's old tag number."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Old bytes still carry the retired tag number. Reusing it causes new code to misread historical data as an unrelated field.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always mark retired Protobuf tags <code>reserved</code> so nobody reuses them later.</p>"
+  },
+  {
+    "id": "ddia_c5_m4",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "In JSON Schema, what does setting <code>additionalProperties: false</code> enforce?",
+    "options": [
+      "Closed model: only listed fields allowed.",
+      "An open content model permitting arbitrary nested extra keys.",
+      "Automatic conversion of integer strings into 64-bit numbers.",
+      "Mandatory Base64 validation across every string property."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>By default JSON Schema uses an open model (<code>additionalProperties: true</code>). Setting it to <code>false</code> locks down unexpected fields.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Think twice before setting closed schemas on evolving APIs; unknown additions break old readers.</p>"
+  },
+  {
+    "id": "ddia_c5_m5",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "In Avro, which rule governs adding or removing fields safely in both directions?",
+    "options": [
+      "Only add or remove fields that carry a numeric tag ID.",
+      "Only add or remove fields that declare a default value.",
+      "Only rename fields inside a closed union branch first.",
+      "Always append fields strictly at the start of the schema."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Without a default value, new readers fail on old records missing a newly added field, and old readers fail when a removed field vanishes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> In Avro, default values are your backward + forward compatibility safety net.</p>"
+  },
+  {
+    "id": "ddia_c5_m6",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "Why does Apache Avro place <code>\"null\"</code> first in a union like <code>[\"null\", \"long\"]</code> when defaulting to null?",
+    "options": [
+      "Avro lacks a separate integer datatype outside union arrays.",
+      "Union defaults always override all non-null writer values.",
+      "Defaults must match the first union branch.",
+      "Null must be serialized as a 1-byte string prefix in UTF-8."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Avro is strictly non-nullable by default; to allow <code>default: null</code>, the first union branch must be <code>\"null\"</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Avro forces explicit nullability, preventing surprise null-pointer bugs.</p>"
+  },
+  {
+    "id": "ddia_c5_m7",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "When storing millions of individual Avro events in Apache Kafka, where is the writer's schema typically kept?",
+    "options": [
+      "Repeated as raw JSON text inside every Kafka event payload.",
+      "Hardcoded inside each consumer's local /etc/hosts file.",
+      "Appended only to the final offset at the end of each partition.",
+      "Stored in a Schema Registry referenced by a tiny version ID."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Prefixing each record with a small schema ID keeps payloads tiny while letting consumers fetch the exact writer schema from the registry.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Batch files put the schema in the header; streams/DBs use a Schema Registry ID.</p>"
+  },
+  {
+    "id": "ddia_c5_m8",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "Why does the chapter say <em>'data outlives code'</em> for databases?",
+    "options": [
+      "Old records stay in old encodings years after code deploys.",
+      "Databases never allow running schema migrations in production.",
+      "Application code executes slower than B-tree page lookups.",
+      "Services cannot read rows written before the last restart."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Rolling deploys swap app code in minutes, yet rows written five years ago still sit on disk in their original encoding until rewritten.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Assume every database holds a museum of past schema versions.</p>"
+  },
+  {
+    "id": "ddia_c5_m9",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "In our local encoding lab, why did gzipping a single <code>77 B</code> JSON record produce <strong>95 bytes</strong>?",
+    "options": [
+      "Gzip converts UTF-8 characters into Base64 automatically.",
+      "Framing headers and checksums outweigh tiny-payload savings.",
+      "Node zlib disables compression on strings under 100 KB.",
+      "JSON keys cannot be compressed without an Avro schema ID."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Gzip shines on batches or large documents. On one tiny 77-byte record, fixed header/trailer bytes make the output bigger.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Measure compression at real batch sizes, never on single tiny payloads.</p>"
+  },
+  {
+    "id": "ddia_c5_m10",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Medium",
+    "question": "How does contract-first <code>gRPC</code> differ from typical code-first <code>FastAPI</code> or Spring OpenAPI setups?",
+    "options": [
+      "gRPC uses YAML exclusively while FastAPI uses binary tags.",
+      "gRPC forbids generating typed client SDKs across languages.",
+      "gRPC starts from a .proto IDL and generates code stubs.",
+      "FastAPI cannot expose JSON schemas for HTTP REST routes."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>gRPC defines services and messages in <code>.proto</code> first and generates server/client stubs; FastAPI writes Python code first and derives OpenAPI.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Both work great when CI checks schema diffs for breaking changes.</p>"
   }
 ];

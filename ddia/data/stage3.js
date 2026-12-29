@@ -605,5 +605,146 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>A B-tree can accelerate prefix matches (<code>'cardiac%'</code>), because strings starting with the same prefix sit contiguously. A leading <code>%</code> means the word can appear anywhere, requiring a full scan or an inverted/trigram index.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Leading-wildcard <code>LIKE</code> defeats B-trees; reach for GIN full-text or <code>pg_trgm</code>.</p>"
+  },
+  {
+    "id": "ddia_c5_h1",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "Why is changing a Protobuf field from <code>int32</code> to <code>int64</code> <em>backward</em> compatible but <em>not</em> forward compatible?",
+    "options": [
+      "New readers truncate small ints; old readers widen them.",
+      "Protobuf varints cannot encode numbers larger than 32 bits.",
+      "Old 32-bit readers truncate large 64-bit values.",
+      "Tag numbers shift upward automatically when changing bit width."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>New 64-bit code safely zero-extends old 32-bit values, but old 32-bit code silently truncates values exceeding 32 bits.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always trace both directions (old&rarr;new and new&rarr;old) when widening types.</p>"
+  },
+  {
+    "id": "ddia_c5_h2",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "A data engineering team exports dynamic SQL tables whose columns change weekly into compact binary files. Why does <strong>Avro</strong> fit more cleanly than Protobuf here?",
+    "options": [
+      "Protobuf forbids storing files larger than 100 MB on disk.",
+      "Avro compresses strings faster without needing UTF-8 length.",
+      "Protobuf requires hand-editing SQL schemas into YAML first.",
+      "Avro matches fields by name with no manual tag IDs to track."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>With Protobuf, dynamically regenerating schemas risks reassigning retired tag numbers. Avro generates straight from column names safely.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Dynamic database exports strongly favor tag-free Avro.</p>"
+  },
+  {
+    "id": "ddia_c5_h3",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "Study the Avro resolution diagram below. Why does reordering <code>tags</code> and <code>clinicianName</code> between writer and reader succeed without error?",
+    "options": [
+      "Avro matches fields by name using both writer &amp; reader schemas.",
+      "Avro encodes hidden numeric field tags right before every string.",
+      "Avro sorts all record bytes alphabetically before flushing to disk.",
+      "Avro discards mismatched fields and queries the source database."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Because Avro compares the exact writer schema against the reader schema, field order differences are resolved seamlessly by field name.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never guess the writer schema in Avro: always pair bytes with the exact schema version used to write them.</p>",
+    "svg": "<svg viewBox=\"0 0 560 74\" width=\"560\" height=\"74\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"12\" y=\"10\" width=\"172\" height=\"54\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"98\" y=\"27\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#003366\">Writer Order</text><text x=\"98\" y=\"42\" text-anchor=\"middle\" font-size=\"7\" fill=\"#334155\">1. name   2. tags</text><text x=\"98\" y=\"54\" text-anchor=\"middle\" font-size=\"6.7\" fill=\"#475569\">exact version saved</text><rect x=\"214\" y=\"18\" width=\"132\" height=\"38\" rx=\"4\" fill=\"#fef6df\" stroke=\"#b45309\"/><text x=\"280\" y=\"35\" text-anchor=\"middle\" font-size=\"7.5\" font-weight=\"700\" fill=\"#8f5600\">Match by Name</text><text x=\"280\" y=\"48\" text-anchor=\"middle\" font-size=\"6.7\" fill=\"#334155\">translate positions</text><rect x=\"376\" y=\"10\" width=\"172\" height=\"54\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"462\" y=\"27\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#1c5b2a\">Reader Order</text><text x=\"462\" y=\"42\" text-anchor=\"middle\" font-size=\"7\" fill=\"#1c5b2a\">1. tags   2. name</text><text x=\"462\" y=\"54\" text-anchor=\"middle\" font-size=\"6.7\" fill=\"#1c5b2a\">decoded cleanly!</text></svg>"
+  },
+  {
+    "id": "ddia_c5_h4",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "Why is renaming a field using Avro reader <code>aliases</code> backward compatible but <em>not</em> forward compatible?",
+    "options": [
+      "Old writers drop default values whenever aliases are present.",
+      "New readers know aliases; old miss new name.",
+      "Aliases disable binary encoding and fall back to slow JSON.",
+      "Kafka registries delete old schemas immediately after renaming."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>The new reader maps old writer names via its alias list, whereas older deployed readers have no idea what the brand-new field name means.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Adding a union branch behaves the same way: backward compatible, not forward.</p>"
+  },
+  {
+    "id": "ddia_c5_h5",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "When archiving a live database snapshot for analytics, why is rewriting every row into the <em>latest</em> Avro or Parquet schema worthwhile?",
+    "options": [
+      "Mixed historical encodings make OLTP point writes slower later.",
+      "Archive files are forbidden from storing version numbers in headers.",
+      "You copy every row anyway, so normalizing once aids analytics.",
+      "Parquet refuses to compress rows containing nullable fields."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Since dumping an immutable archive already touches every record, standardizing on one current schema + columnar format simplifies downstream analytics.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> OLTP mixes schema eras lazily; immutable archives normalize cleanly on export.</p>"
+  },
+  {
+    "id": "ddia_c5_h6",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "Why can relying purely on DNS for microservice discovery cause errors when Kubernetes pods scale up and down every few seconds?",
+    "options": [
+      "DNS only supports IPv6 addresses inside containerized clouds.",
+      "DNS cannot round-robin requests across more than 4 servers.",
+      "DNS strips HTTP headers required by REST API versioning.",
+      "Aggressive DNS caching leaves clients hitting stale pod IPs."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>DNS was built for slow-changing internet records with TTL caches; dynamic registries (etcd, ZooKeeper) track rapid churn with heartbeats.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fast-churning fleets need heartbeat-backed discovery, not long-TTL DNS.</p>"
+  },
+  {
+    "id": "ddia_c5_h7",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "What primary operational advantage does a <em>service mesh</em> (Istio, Linkerd) add over a standalone NGINX load balancer?",
+    "options": [
+      "Sidecars automate mTLS encryption, discovery, and live tracing.",
+      "Sidecars replace Protobuf schemas with zero-copy RAM pointers.",
+      "Sidecars eliminate network latency spikes across availability zones.",
+      "Sidecars store persistent Kafka event logs locally on every pod."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Co-located sidecar proxies offload TLS certificates, service discovery, retries, and inter-service observability from app code, at extra ops complexity.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Simple fleets stay happy with NGINX/HAProxy; complex K8s fleets adopt meshes when needed.</p>"
+  },
+  {
+    "id": "ddia_c5_h8",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "Why does <em>location transparency</em> work better in distributed actor frameworks (Akka, Orleans, Erlang/OTP) than in classic RPC?",
+    "options": [
+      "Actors execute synchronously inside shared-memory CPU threads.",
+      "Actors already expect async messages that can drop or delay.",
+      "Actor frameworks disable network timeouts across cluster nodes.",
+      "Actors forbid rolling upgrades during active production traffic."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Classic RPC pretends remote calls behave like local calls. Actors already assume async, potentially lost messages even inside one process.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> When the local abstraction is already async &amp; fallible, remote messaging leaks less.</p>"
+  },
+  {
+    "id": "ddia_c5_h9",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "Why do organizations often need <em>both</em> URL/header API versioning and long deprecation windows for external REST APIs?",
+    "options": [
+      "HTTP/2 caches reject responses missing explicit version paths.",
+      "JSON Schema forbids adding optional response fields safely.",
+      "Providers cannot force external clients to upgrade promptly.",
+      "REST servers lose backward compatibility after every restart."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Unlike internal microservices, external partners and mobile users upgrade on their own schedule, so breaking changes must coexist side by side.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Avoid breaking changes aggressively; version cleanly when unavoidable.</p>"
+  },
+  {
+    "id": "ddia_c5_h10",
+    "topic": "Ch. 5: Encoding & Evolution",
+    "grade": "Ch. 5 • Hard",
+    "question": "What does a durable execution engine (like Temporal) log so that a crashed payment workflow resumes without double-charging a card?",
+    "options": [
+      "Only the initial HTTP request headers sent by the browser.",
+      "Full heap memory snapshots dumped every 10 milliseconds.",
+      "Only SQL error codes returned by the primary database.",
+      "Completed activity/RPC outputs in an append-only durable log."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>On replay after failure, completed steps return their durably logged outputs instead of invoking the remote payment gateway a second time.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Durable execution turns crash recovery into deterministic log replay.</p>"
   }
 ];

@@ -43,9 +43,9 @@
         <div class="sc-title">Quick Self-Check (${c.selfCheck.length}, tap to reveal)</div>
         ${c.selfCheck.map((s, si) => `
           <div class="sc-item">
-            <button type="button" class="sc-q" data-sc="${idx}-${si}">
+            <button type="button" class="sc-q" data-sc="${idx}-${si}" aria-expanded="false">
               <span><strong>${si + 1}.</strong> ${s.q}</span>
-              <span>&#9662;</span>
+              <span class="sc-icon" aria-hidden="true"></span>
             </button>
             <div class="sc-a" id="sc-${idx}-${si}">${s.a}</div>
           </div>
@@ -68,7 +68,9 @@
 
   sectionsEl.querySelectorAll("[data-sc]").forEach(btn => {
     btn.addEventListener("click", () => {
-      document.getElementById("sc-" + btn.dataset.sc).classList.toggle("open");
+      const open = document.getElementById("sc-" + btn.dataset.sc).classList.toggle("open");
+      btn.classList.toggle("is-open", open);
+      btn.setAttribute("aria-expanded", String(open));
     });
   });
 

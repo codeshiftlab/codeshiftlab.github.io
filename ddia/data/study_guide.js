@@ -3069,5 +3069,496 @@ SELECT id FROM ch04_search WHERE tsv @@ to_tsquery('english', 'cardiac &amp; onc
       { q: "Why did 4 extra B-tree indexes slow 200K random inserts down 4.6x?", a: "Every single INSERT had to update 4 separate sorted B-tree index structures on scattered pages in addition to appending to the heap." },
       { q: "Why was GIN full-text search 135x faster than LIKE '%cardiac%'?", a: "A leading wildcard prevents B-tree use so Postgres scanned all 200,000 rows (6,061 buffers). GIN jumped straight to the inverted postings list for cardiac & oncology." }
     ]
+  },
+  {
+    chapter: 5,
+    level: "beginner",
+    title: "5.1 Rolling Upgrades, Compatibility & Unknown-Field Loss",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> During rolling deploys or delayed mobile updates, old and new versions run side by side, so every data format needs both backward compatibility (new reads old) and forward compatibility (old reads new without dropping unknown fields).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Encoding</strong> (in-memory objects &rarr; self-contained bytes, also called serialization/marshaling)</span>
+        <span class="term-chip">&middot; <strong>Decoding</strong> (bytes &rarr; in-memory objects; avoids clashing with tx "serializability")</span>
+        <span class="term-chip">&middot; <strong>Rolling upgrade</strong> (staged rollout updating a few nodes at a time with zero downtime)</span>
+      </div>
+
+      <h4>The Unknown-Field Loss Trap (v2 &rarr; v1 &rarr; v2)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 132" width="640" height="132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rolling upgrade showing v2 writing a new field, v1 updating and accidentally dropping the unknown field versus preserving it">
+          <defs>
+            <marker id="c5cArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <!-- Bad path -->
+          <rect x="12" y="12" width="616" height="50" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="24" y="28" font-size="8.4" font-weight="700" fill="#a61b1b">DATA LOSS: Rigid v1 DTO drops unknown field on rewrite</text>
+          <rect x="24" y="34" width="176" height="22" rx="3" fill="#dbeafe" stroke="#003366"/>
+          <text x="112" y="48" text-anchor="middle" font-size="7.1" font-weight="700" fill="#003366">v2 writes {id, sev, escalationNote}</text>
+          <line class="anim-flow" x1="200" y1="45" x2="232" y2="45" stroke="#a61b1b" stroke-width="1.4" marker-end="url(#c5cArr)"/>
+          <rect x="236" y="34" width="180" height="22" rx="3" fill="#fee2e2" stroke="#dc2626"/>
+          <text x="326" y="48" text-anchor="middle" font-size="7.1" font-weight="700" fill="#991b1b">v1 updates sev, writes {id, sev}</text>
+          <line class="anim-flow" x1="416" y1="45" x2="448" y2="45" stroke="#a61b1b" stroke-width="1.4" marker-end="url(#c5cArr)"/>
+          <rect x="452" y="34" width="164" height="22" rx="3" fill="#a61b1b"/>
+          <text x="534" y="48" text-anchor="middle" font-size="7.1" font-weight="700" fill="#fff">v2 reads: escalationNote GONE!</text>
+
+          <!-- Good path -->
+          <rect x="12" y="72" width="616" height="48" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="24" y="88" font-size="8.4" font-weight="700" fill="#1c5b2a">SAFE: v1 preserves unknown fields untouched when re-encoding</text>
+          <rect x="24" y="94" width="176" height="20" rx="3" fill="#dbeafe" stroke="#003366"/>
+          <text x="112" y="107" text-anchor="middle" font-size="7.1" font-weight="700" fill="#003366">v2 writes {id, sev, escalationNote}</text>
+          <line class="anim-flow" x1="200" y1="104" x2="232" y2="104" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c5cArr)"/>
+          <rect x="236" y="94" width="180" height="20" rx="3" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="326" y="107" text-anchor="middle" font-size="7.1" font-weight="700" fill="#1c5b2a">v1 keeps raw unknown bytes/keys</text>
+          <line class="anim-flow" x1="416" y1="104" x2="448" y2="104" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c5cArr)"/>
+          <rect x="452" y="94" width="164" height="20" rx="3" fill="#1c5b2a"/>
+          <text x="534" y="107" text-anchor="middle" font-size="7.1" font-weight="700" fill="#fff">v2 reads: escalationNote INTACT</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Backward compatibility (easier):</strong> Newer code reads data written by older code. You already know the old shape, so you handle missing fields with defaults.</li>
+        <li><strong>Forward compatibility (trickier):</strong> Older code reads data written by newer code and ignores additions safely (without stripping them on rewrite!).</li>
+        <li><strong>Zero-copy formats:</strong> Formats like Cap'n Proto and FlatBuffers skip encoding/decoding by sharing one layout in RAM and on disk/network.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Scenario</th><th>Request Direction</th><th>Response Direction</th></tr>
+        <tr><td><strong>Old client &rarr; New server</strong></td><td>Backward compatible (new reads old)</td><td>Forward compatible (old reads new)</td></tr>
+        <tr><td><strong>New client &rarr; Old server</strong></td><td>Forward compatible (old reads new)</td><td>Backward compatible (new reads old)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Silent Field Stripping):</strong> In our local Node lab, decoding a v2 alert into a rigid v1 DTO and writing it back silently erased <code>escalationNote</code>. Use Protobuf unknown-field retention, Avro schema translation, or explicit pass-through maps in JSON.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node notes/ch05-encoding-lab.mjs   # reproduces unknown-field loss live</code></pre>
+    `,
+    tip: "Rolling upgrades stay boring only when old code ignores new fields cleanly AND preserves them if it updates and rewrites a record.",
+    selfCheck: [
+      { q: "Why is forward compatibility generally trickier than backward compatibility?", a: "Because older code was written before the new fields existed; it must ignore unknown additions cleanly and avoid erasing them during read-modify-write updates." },
+      { q: "When an older mobile app calls a newer API server, which compatibility is needed on the response?", a: "Forward compatibility, because the older client must decode a response written by the newer server." },
+      { q: "What do zero-copy formats like FlatBuffers or Cap'n Proto avoid?", a: "The CPU overhead of translating between separate in-memory pointer graphs and flat wire-byte encodings." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "beginner",
+    title: "5.2 Language-Specific Formats, JSON/XML/CSV & JSON Schema",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Built-in encoders like Java serialization or Python pickle lock you to one language and open remote-code-execution holes, while text formats like JSON work everywhere as long as you guard against large-integer rounding and Base64 bloat.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>IEEE 754 double</strong> (64-bit float exact only up to <code>2<sup>53</sup></code> for integers)</span>
+        <span class="term-chip">&middot; <strong>Base64</strong> (text encoding for raw bytes; adds ~33% size overhead)</span>
+        <span class="term-chip">&middot; <strong>CWE-502</strong> (unsafe deserialization security flaw allowing arbitrary code execution)</span>
+      </div>
+
+      <h4>Four Classic Text / Built-In Format Hazards</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 120" width="640" height="120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four encoding pitfalls: language lock-in security, JSON 53-bit integer rounding, Base64 bloat, and open vs closed JSON Schema">
+          <rect x="10" y="14" width="146" height="92" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="83" y="33" text-anchor="middle" font-size="7.8" font-weight="700" fill="#a61b1b">1. Built-In Encoders</text>
+          <text x="83" y="51" text-anchor="middle" font-size="6.9" fill="#334155">Java Serializable,</text>
+          <text x="83" y="64" text-anchor="middle" font-size="6.9" fill="#334155">Python pickle, Ruby</text>
+          <text x="83" y="81" text-anchor="middle" font-size="6.9" font-weight="700" fill="#991b1b">RCE risk (CWE-502)</text>
+          <text x="83" y="95" text-anchor="middle" font-size="6.7" fill="#7f1d1d">Bloated + single-lang</text>
+
+          <rect x="168" y="14" width="146" height="92" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="241" y="33" text-anchor="middle" font-size="7.8" font-weight="700" fill="#8f5600">2. JSON &gt; 2^53 Bug</text>
+          <text x="241" y="51" text-anchor="middle" font-size="6.8" fill="#334155">In: 9007199254740993</text>
+          <text x="241" y="66" text-anchor="middle" font-size="6.8" font-weight="700" fill="#a61b1b">JS: 9007199254740992</text>
+          <text x="241" y="83" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">Fix: send decimal str</text>
+          <text x="241" y="96" text-anchor="middle" font-size="6.7" fill="#475569">No int vs float type</text>
+
+          <rect x="326" y="14" width="146" height="92" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="399" y="33" text-anchor="middle" font-size="7.8" font-weight="700" fill="#003366">3. Base64 Bloat</text>
+          <text x="399" y="51" text-anchor="middle" font-size="6.9" fill="#334155">JSON/XML lack raw</text>
+          <text x="399" y="64" text-anchor="middle" font-size="6.9" fill="#334155">binary byte strings.</text>
+          <text x="399" y="81" text-anchor="middle" font-size="6.9" font-weight="700" fill="#003366">256 B &rarr; 344 B (+34%)</text>
+          <text x="399" y="95" text-anchor="middle" font-size="6.7" fill="#475569">Measured locally</text>
+
+          <rect x="484" y="14" width="146" height="92" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="557" y="33" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1c5b2a">4. JSON Schema</text>
+          <text x="557" y="51" text-anchor="middle" font-size="6.9" fill="#334155">Open model (default):</text>
+          <text x="557" y="64" text-anchor="middle" font-size="6.8" fill="#1c5b2a">additionalProperties: true</text>
+          <text x="557" y="81" text-anchor="middle" font-size="6.9" fill="#334155">Closed: false (strict)</text>
+          <text x="557" y="95" text-anchor="middle" font-size="6.7" fill="#475569">Used in OpenAPI/PG</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Format</th><th>Cross-Language?</th><th>Schema / Types</th><th>Main Weak Spot</th></tr>
+        <tr><td><strong>Java Serializable / pickle</strong></td><td>No (tied to runtime)</td><td>Arbitrary class graph</td><td>Security (RCE), poor versioning, slow/bloated</td></tr>
+        <tr><td><strong>JSON</strong></td><td>Yes (universal)</td><td>Optional JSON Schema</td><td>No int/float split, <code>&gt;2<sup>53</sup></code> rounding, Base64</td></tr>
+        <tr><td><strong>XML</strong></td><td>Yes</td><td>Optional XML Schema</td><td>Verbose, complex; text vs. number ambiguous</td></tr>
+        <tr><td><strong>CSV</strong></td><td>Yes (flat tables)</td><td>None</td><td>No nesting; flaky escaping of commas/newlines</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (64-Bit IDs in JSON APIs):</strong> JavaScript silently rounds integers above <code>9007199254740992</code> (<code>2<sup>53</sup></code>). That is why APIs using 64-bit snowflake IDs return them as decimal strings (e.g., <code>"eventIdStr": "9007199254740993"</code>) alongside or instead of raw JSON numbers.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node -e 'console.log(JSON.parse("{"id":9007199254740993}").id)'
+# Prints: 9007199254740992  (silently corrupted!)</code></pre>
+    `,
+    tip: "Never use Java serialization or Python pickle across services or untrusted input; stick to JSON for wide interoperability or Protobuf/Avro for compact typed contracts.",
+    selfCheck: [
+      { q: "Why is decoding untrusted bytes with Java Serializable or Python pickle a severe security risk?", a: "The decoder can instantiate arbitrary classes during parsing, frequently enabling remote code execution (RCE) attacks." },
+      { q: "In JSON Schema, what does setting additionalProperties: false change?", a: "It switches from the default open content model (unknown fields allowed) to a closed content model (only explicitly listed fields allowed)." },
+      { q: "Why does CSV struggle with schema evolution compared to JSON?", a: "CSV has no built-in schema, column types, or nesting, and parser implementations often disagree on escaping commas and newlines." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "intermediate",
+    title: "5.3 Binary JSON (MessagePack) vs. Protocol Buffers & Field Tags",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Binary JSON formats like MessagePack shave only ~20% because they still repeat field names in every record, while Protocol Buffers (and Thrift) replace names with tiny numeric field tags and cut payload size by over half.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>MessagePack / CBOR / BSON</strong> (binary encodings of JSON that keep field names)</span>
+        <span class="term-chip">&middot; <strong>Protobuf / Thrift</strong> (schema-driven binary encodings using numeric field tags)</span>
+        <span class="term-chip">&middot; <strong>IDL</strong> (Interface Definition Language: <code>.proto</code> contract generating typed code)</span>
+        <span class="term-chip">&middot; <strong>Varint</strong> (variable-length integer: small numbers take 1 byte, larger take more)</span>
+      </div>
+
+      <h4>Measured Byte Sizes on the Same Clinical Alert Record</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 132" width="640" height="132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Measured byte size comparison: JSON 77 bytes, MessagePack-style 62 bytes, Protobuf-style 34 bytes, Avro-style 32 bytes">
+          <text x="16" y="24" font-size="8.6" font-weight="700" fill="#003366">Same record: { clinicianName: "Dr. Patel", alertCode: 1337, tags: ["cardiology", "urgent"] }</text>
+
+          <text x="16" y="50" font-size="7.8" font-weight="700" fill="#a61b1b">Minified JSON</text>
+          <rect x="138" y="38" width="460" height="18" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="590" y="50" text-anchor="end" font-size="7.5" font-weight="700" fill="#991b1b">77 B (baseline, human-readable)</text>
+
+          <text x="16" y="76" font-size="7.8" font-weight="700" fill="#8f5600">MessagePack-style</text>
+          <rect x="138" y="64" width="370" height="18" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="500" y="76" text-anchor="end" font-size="7.5" font-weight="700" fill="#8f5600">62 B (-19%, still carries names)</text>
+
+          <text x="16" y="102" font-size="7.8" font-weight="700" fill="#003366">Protobuf-style</text>
+          <rect x="138" y="90" width="204" height="18" rx="3" fill="#eef3f8" stroke="#003366"/>
+          <text x="350" y="102" font-size="7.5" font-weight="700" fill="#003366">34 B (-56%, tags + varint)</text>
+
+          <text x="16" y="124" font-size="7.8" font-weight="700" fill="#1c5b2a">Avro-style</text>
+          <rect x="138" y="112" width="192" height="16" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="338" y="123" font-size="7.5" font-weight="700" fill="#1c5b2a">32 B (-58%, no names or tags!)</text>
+        </svg>
+      </div>
+
+      <pre><code>syntax = "proto3";
+message AlertRecord {
+  string clinician_name = 1;  // tag 1 (NOT field name!) goes on the wire
+  int64  alert_code     = 2;  // varint: 1337 fits in 2 bytes
+  repeated string tags  = 3;  // repeated tag 3 entries replace array syntax
+}</code></pre>
+
+      <table class="guide-table">
+        <tr><th>Protobuf Schema Change</th><th>Safe?</th><th>Why</th></tr>
+        <tr><td><strong>Rename a field</strong> (keep tag)</td><td>Yes (both directions)</td><td>Encoded bytes only store the tag number, never the name</td></tr>
+        <tr><td><strong>Add field with NEW tag</strong></td><td>Yes (both directions)</td><td>Old code skips unknown tag via wire type; new fills default</td></tr>
+        <tr><td><strong>Remove field + <code>reserve</code> tag</strong></td><td>Yes (if tag never reused)</td><td>Reusing an old tag corrupts historical data silently</td></tr>
+        <tr><td><strong>Widen <code>int32</code> &rarr; <code>int64</code></strong></td><td>Backward only</td><td>Old 32-bit readers truncate values that exceed 32 bits</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Reusing a Retired Tag Number):</strong> Never recycle a deleted Protobuf field tag (e.g., reusing tag <code>4</code> for a new field years later). Use <code>reserved 4;</code> so old stored bytes are never misread as the wrong field!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node notes/ch05-encoding-lab.mjs   # outputs 77 B vs 62 B vs 34 B vs 32 B</code></pre>
+    `,
+    tip: "In Protobuf, field names are just for humans in code; field TAG NUMBERS are the true wire contract.",
+    selfCheck: [
+      { q: "Why does MessagePack only save ~19% compared to minified JSON on a single record?", a: "Without a shared schema, MessagePack still has to embed every field name string (like clinicianName) inside every encoded record." },
+      { q: "How does old Protobuf code skip an unrecognized new field safely?", a: "Each field carries a tag number and wire-type annotation telling the parser exact byte length to skip (and keep in unknown-field bytes)." },
+      { q: "Why is changing a Protobuf field from int32 to int64 backward compatible but not forward compatible?", a: "New 64-bit code can widen old 32-bit values cleanly, while old 32-bit code reading a large 64-bit value truncates it." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "intermediate",
+    title: "5.4 Apache Avro: Writer/Reader Schemas & Schema Registries",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Apache Avro drops both field names AND tag numbers from the wire (the smallest binary layout!), relying on comparing the exact <em>writer's schema</em> against the <em>reader's schema</em> at decode time.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Writer's schema</strong> (exact schema version used to encode the bytes)</span>
+        <span class="term-chip">&middot; <strong>Reader's schema</strong> (version expected by the decoding application)</span>
+        <span class="term-chip">&middot; <strong>Schema registry</strong> (service mapping tiny version IDs &rarr; full Avro/Protobuf schemas, e.g., Confluent/Apicurio)</span>
+      </div>
+
+      <h4>Avro Schema Resolution (Different Field Orders Still Work!)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 128" width="640" height="128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Avro resolving writer schema to reader schema by matching field names, ignoring removed fields, and filling defaults">
+          <defs>
+            <marker id="c5avArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="14" y="14" width="184" height="100" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="106" y="32" text-anchor="middle" font-size="8.2" font-weight="700" fill="#003366">Writer's Schema (exact)</text>
+          <text x="28" y="53" font-size="7.3" fill="#334155">1. clinicianName : string</text>
+          <text x="28" y="72" font-size="7.3" fill="#334155">2. legacyCode : long</text>
+          <text x="28" y="91" font-size="7.3" fill="#334155">3. tags : array&lt;string&gt;</text>
+
+          <line class="anim-flow" x1="198" y1="50" x2="264" y2="50" stroke="#1c5b2a" stroke-width="1.5" marker-end="url(#c5avArr)"/>
+          <line class="anim-flow" x1="198" y1="88" x2="264" y2="68" stroke="#1c5b2a" stroke-width="1.5" marker-end="url(#c5avArr)"/>
+
+          <rect x="268" y="26" width="108" height="76" rx="5" fill="#fef6df" stroke="#b45309"/>
+          <text x="322" y="48" text-anchor="middle" font-size="7.8" font-weight="700" fill="#8f5600">Avro Resolver</text>
+          <text x="322" y="64" text-anchor="middle" font-size="6.8" fill="#334155">matches by name</text>
+          <text x="322" y="78" text-anchor="middle" font-size="6.7" fill="#a61b1b">ignores legacyCode</text>
+          <text x="322" y="92" text-anchor="middle" font-size="6.7" fill="#1c5b2a">fills default note</text>
+
+          <line class="anim-flow" x1="376" y1="64" x2="438" y2="64" stroke="#003366" stroke-width="1.5" marker-end="url(#c5avArr)"/>
+
+          <rect x="442" y="14" width="184" height="100" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="534" y="32" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">Reader's Schema (v2)</text>
+          <text x="456" y="53" font-size="7.3" fill="#1c5b2a">tags : array&lt;string&gt;</text>
+          <text x="456" y="72" font-size="7.3" fill="#1c5b2a">clinicianName : string</text>
+          <text x="456" y="91" font-size="7.3" font-weight="700" fill="#8f5600">note : [null, str] = null</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Where is the writer's schema stored?</strong> (1) <em>Large batch file</em>: once in the header (Avro object container file). (2) <em>DB / Kafka records</em>: prefix each record with a tiny integer version ID pointing to a <strong>Schema Registry</strong>. (3) <em>Network connection</em>: negotiate once on connection setup (Avro RPC).</li>
+        <li><strong>Dynamic schemas shine:</strong> Exporting SQL tables to binary Avro needs no manual tag table! Add/drop a column and regenerate the JSON schema automatically.</li>
+        <li><strong>Strict nullability:</strong> Nothing is nullable by default in Avro; use a union with <code>null</code> first (<code>["null", "long"]</code>, default <code>null</code>).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Avro Change</th><th>Backward?</th><th>Forward?</th></tr>
+        <tr><td>Add or remove field <strong>with default</strong></td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Add field <strong>without default</strong></td><td><strong>No</strong> (new reader fails on old data)</td><td>Yes</td></tr>
+        <tr><td>Remove field <strong>without default</strong></td><td>Yes</td><td><strong>No</strong> (old reader fails on new data)</td></tr>
+        <tr><td>Rename field using reader <code>aliases</code></td><td>Yes</td><td><strong>No</strong></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Decoding With the Wrong Writer Schema):</strong> Avro bytes carry zero tags or type markers. Decoding bytes using anything other than the <em>exact</em> writer's schema silently produces garbage values instead of throwing a clear field-mismatch error.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Confluent Schema Registry check before deploying a new schema version:
+curl -s -X POST -H "Content-Type: application/vnd.schemaregistry.v1+json" \
+  --data @alert-v2.json http://localhost:8081/compatibility/subjects/alerts-value/versions/latest</code></pre>
+    `,
+    tip: "Use Protobuf for static hand-written RPC contracts; consider Avro for Kafka event pipelines and dynamically generated database-to-file exports.",
+    selfCheck: [
+      { q: "Why does Avro beat Protobuf for dynamically exporting changing SQL tables to binary files?", a: "Avro has no manual numeric field tags to maintain across exports; fields match by name between writer and reader schemas." },
+      { q: "Why does Avro store only a tiny version ID in each Kafka message rather than the whole JSON schema?", a: "Embedding the full schema inside every small record would dwarf the 32-byte payload and erase all binary space savings." },
+      { q: "If you rename a field using Avro aliases, why is it backward compatible but not forward compatible?", a: "New readers know the alias pointing to the old name, whereas old readers do not yet know the new field name written by new code." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "intermediate",
+    title: "5.5 Dataflow Through Databases, Archives & REST / gRPC Services",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Data outlives code! Databases store mixed schema eras written years apart, while REST (OpenAPI/JSON) and gRPC (Protobuf) let teams deploy servers and clients independently as long as API contracts stay compatible.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>REST</strong> (HTTP resource-based API style, usually JSON)</span>
+        <span class="term-chip">&middot; <strong>OpenAPI / Swagger</strong> (YAML/JSON IDL documenting REST endpoints &amp; generating SDKs)</span>
+        <span class="term-chip">&middot; <strong>gRPC</strong> (HTTP/2 binary RPC framework using Protobuf contracts)</span>
+        <span class="term-chip">&middot; <strong>ASN.1 / DER</strong> (1984 binary schema still used inside X.509 TLS certificates)</span>
+      </div>
+
+      <h4>Three Core Dataflow Paths</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 120" width="640" height="120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three dataflow modes: through databases across time, through REST or gRPC services, and through async message brokers">
+          <defs>
+            <marker id="c5dfArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="10" y="14" width="198" height="92" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="109" y="33" text-anchor="middle" font-size="8.2" font-weight="700" fill="#003366">1. Through Databases</text>
+          <text x="109" y="51" text-anchor="middle" font-size="7" fill="#334155">Message to your future self</text>
+          <text x="109" y="66" text-anchor="middle" font-size="6.9" font-weight="700" fill="#8f5600">5-yr-old rows + fresh rows</text>
+          <text x="109" y="81" text-anchor="middle" font-size="6.8" fill="#475569">Archives: rewrite once into</text>
+          <text x="109" y="94" text-anchor="middle" font-size="6.8" fill="#1c5b2a">latest Avro or Parquet</text>
+
+          <rect x="220" y="14" width="200" height="92" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="320" y="33" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">2. Through Services (API)</text>
+          <text x="320" y="51" text-anchor="middle" font-size="7" fill="#334155">REST (OpenAPI) / gRPC (proto)</text>
+          <text x="320" y="66" text-anchor="middle" font-size="6.9" font-weight="700" fill="#1c5b2a">Update servers first,</text>
+          <text x="320" y="81" text-anchor="middle" font-size="6.8" fill="#475569">clients later (back-req,</text>
+          <text x="320" y="94" text-anchor="middle" font-size="6.8" fill="#475569">fwd-resp compatibility)</text>
+
+          <rect x="432" y="14" width="198" height="92" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="531" y="33" text-anchor="middle" font-size="8.2" font-weight="700" fill="#8f5600">3. Async Messaging</text>
+          <text x="531" y="51" text-anchor="middle" font-size="7" fill="#334155">Kafka, RabbitMQ, Pub/Sub</text>
+          <text x="531" y="66" text-anchor="middle" font-size="6.9" font-weight="700" fill="#8f5600">Sender fires &amp; forgets</text>
+          <text x="531" y="81" text-anchor="middle" font-size="6.8" fill="#475569">Contract: Schema Registry</text>
+          <text x="531" y="94" text-anchor="middle" font-size="6.8" fill="#475569">+ AsyncAPI specs</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Code-first vs. contract-first:</strong> FastAPI/Spring Boot often write code first and auto-generate OpenAPI docs; gRPC writes the <code>.proto</code> contract first and generates client/server stubs in multiple languages.</li>
+        <li><strong>Versioning external APIs:</strong> External clients cannot be forced to upgrade, so breaking changes live side by side using URL versions (<code>/v2/alerts</code>), HTTP <code>Accept</code> headers, or per-API-key pinned versions.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Feature</th><th>REST + JSON / OpenAPI</th><th>gRPC + Protobuf</th></tr>
+        <tr><td><strong>Human readability</strong></td><td>High (curl + browser friendly)</td><td>Binary (needs tooling/decoder)</td></tr>
+        <tr><td><strong>Public / external APIs</strong></td><td>De facto standard</td><td>Rare (mostly internal service-to-service)</td></tr>
+        <tr><td><strong>Payload size &amp; codegen</strong></td><td>Larger JSON; optional OpenAPI SDKs</td><td>Compact binary; strict generated stubs</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap ("Data Outlives Code"):</strong> Never assume upgrading a service automatically migrates old database rows. Five-year-old records still sit on disk in their old encoding until rewritten lazily (compaction, batch backfill) or dumped into a clean warehouse archive.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Diff two OpenAPI or .proto versions in CI before deploying:
+# e.g., buf breaking --against '.git#branch=main'</code></pre>
+    `,
+    tip: "Choose REST + OpenAPI for public/browser APIs and gRPC + Protobuf for tight, polyglot internal microservice contracts.",
+    selfCheck: [
+      { q: "Why does the phrase 'data outlives code' matter during schema design?", a: "Services replace old code within minutes, while database records written years ago remain on disk in older encodings until explicitly migrated." },
+      { q: "When dumping a database snapshot for analytics or archival storage, which schema version is best?", a: "Rewrite consistently using the latest schema (often in Avro object container files or Parquet) since you are copying every row anyway." },
+      { q: "How do RESTful APIs differ from direct database queries in access control?", a: "Services encapsulate business rules behind predetermined endpoints instead of exposing arbitrary SQL/query freedom to clients." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "advanced",
+    title: "5.6 Why RPC != Local Call, Discovery, Meshes & Durable Workflows",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Treating a network call like a local function call ("location transparency") hides timeouts, lost responses, and duplicate retries; workflow engines like Temporal make multi-service steps reliable by logging every RPC call durably.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>RPC</strong> (Remote Procedure Call: calling another process over the network)</span>
+        <span class="term-chip">&middot; <strong>Idempotence</strong> (repeating a request produces the same result as running once)</span>
+        <span class="term-chip">&middot; <strong>Service mesh</strong> (sidecar proxies handling TLS, routing &amp; observability: Istio, Linkerd)</span>
+        <span class="term-chip">&middot; <strong>BPMN</strong> (graphical workflow notation used by Camunda/Orkes)</span>
+      </div>
+
+      <h4>5 Ways a Network RPC Differs From a Local Function Call</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 128" width="640" height="128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Local function call predictability versus network RPC ambiguity, timeouts, duplicate retries, latency variance, and type translation">
+          <rect x="12" y="14" width="290" height="100" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="157" y="33" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1c5b2a">Local Function Call</text>
+          <text x="26" y="53" font-size="7.3" fill="#334155">&bull; Returns result, throws, or hangs</text>
+          <text x="26" y="69" font-size="7.3" fill="#334155">&bull; Nanoseconds, predictable timing</text>
+          <text x="26" y="85" font-size="7.3" fill="#334155">&bull; Passes RAM pointers directly</text>
+          <text x="26" y="101" font-size="7.3" fill="#334155">&bull; Single language, exact types</text>
+
+          <rect x="318" y="14" width="310" height="100" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="473" y="33" text-anchor="middle" font-size="8.6" font-weight="700" fill="#a61b1b">Network Request (RPC / HTTP)</text>
+          <text x="332" y="53" font-size="7.3" fill="#7f1d1d">&bull; Timeout = unknown outcome! (did it run?)</text>
+          <text x="332" y="69" font-size="7.3" fill="#7f1d1d">&bull; Retries risk DUPLICATES without idempotency</text>
+          <text x="332" y="85" font-size="7.3" fill="#7f1d1d">&bull; Wild latency variance (1 ms to 30 s)</text>
+          <text x="332" y="101" font-size="7.3" fill="#7f1d1d">&bull; Must encode bytes &amp; translate types (2^53!)</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Load balancing &amp; discovery evolution:</strong> Hardware balancers &rarr; software balancers (NGINX, HAProxy) &rarr; DNS (simple, but caching causes stale IPs on fast churn) &rarr; dynamic registries (<strong>etcd, ZooKeeper</strong> with heartbeats) &rarr; <strong>service meshes</strong> (Istio, Linkerd sidecars handling mTLS &amp; tracing).</li>
+        <li><strong>Durable execution (Temporal, Restate):</strong> Logs every step/activity result to durable storage (like a WAL). On crash/retry, completed RPCs return cached log outputs instead of re-charging a card! Classic ETL orchestrators (Airflow, Dagster, Prefect) schedule batch pipelines; Camunda/Orkes run BPMN graphs.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Discovery / Routing Tool</th><th>Best For</th><th>Limitation</th></tr>
+        <tr><td><strong>DNS</strong></td><td>Stable endpoints across regions</td><td>TTL caching yields stale IPs when pods churn fast</td></tr>
+        <tr><td><strong>NGINX / HAProxy</strong></td><td>Simple, reliable HTTP load balancing</td><td>Extra hop; separate from app telemetry</td></tr>
+        <tr><td><strong>etcd / ZooKeeper</strong></td><td>Dynamic clusters + shard metadata</td><td>Clients must integrate registry queries</td></tr>
+        <tr><td><strong>Service Mesh (Istio/Linkerd)</strong></td><td>Kubernetes mTLS + deep observability</td><td>Operational &amp; sidecar latency complexity</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Non-Deterministic Durable Workflows):</strong> Temporal replays workflow code from the log! Calling <code>Math.random()</code>, live wall-clock time, or reordering activity calls breaks deterministic replay. Always use framework clocks/IDs and version new workflow code separately.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Always include an idempotency key on payment / mutation RPCs:
+POST /payments   Idempotency-Key: 7c3f8a12-...</code></pre>
+    `,
+    tip: "Never hide network timeouts behind a fake local method call: design explicit retries, timeouts, and idempotency keys right into every remote API.",
+    selfCheck: [
+      { q: "When a network RPC times out, why is retrying unsafe without idempotency?", a: "You cannot tell whether the request was lost on the way in or succeeded with only the response lost; retrying can charge or mutate twice." },
+      { q: "Why is DNS sometimes awkward for rapidly scaling Kubernetes microservices?", a: "DNS records are aggressively cached across clients and resolvers, leaving callers hitting stale IP addresses of terminated instances." },
+      { q: "How does Temporal avoid double-charging a card when re-running a failed workflow?", a: "It logs completed activity outputs durably; on replay, already-finished steps return their logged result instead of calling the payment RPC again." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "advanced",
+    title: "5.7 Event-Driven Brokers, Actors & Real Encoding Lab",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Asynchronous message brokers (Kafka, RabbitMQ, Pub/Sub) decouple senders from receivers with buffering and fan-out, while distributed actor frameworks (Akka, Orleans, Erlang/OTP) make messaging feel natural because actors already expect unreliable delivery.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Queue</strong> (each message goes to 1 competing consumer)</span>
+        <span class="term-chip">&middot; <strong>Topic</strong> (each message fans out to ALL subscribers)</span>
+        <span class="term-chip">&middot; <strong>AsyncAPI</strong> (OpenAPI-style contract spec for async messaging)</span>
+        <span class="term-chip">&middot; <strong>Actor model</strong> (isolated stateful entities communicating via async messages)</span>
+      </div>
+
+      <h4>Queue vs. Topic &amp; Actor Message Flow</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 120" width="640" height="120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Message broker queue delivering to one consumer versus topic fanning out to all subscribers">
+          <defs>
+            <marker id="c5mbArr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <!-- Queue -->
+          <rect x="12" y="14" width="298" height="92" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="161" y="32" text-anchor="middle" font-size="8.4" font-weight="700" fill="#003366">Named Queue (1 message &rarr; 1 consumer)</text>
+          <rect x="26" y="48" width="76" height="32" rx="4" fill="#dbeafe" stroke="#003366"/>
+          <text x="64" y="68" text-anchor="middle" font-size="7.4" font-weight="700" fill="#003366">Producer</text>
+          <line class="anim-flow" x1="102" y1="64" x2="128" y2="64" stroke="#003366" stroke-width="1.4" marker-end="url(#c5mbArr)"/>
+          <rect x="132" y="48" width="68" height="32" rx="4" fill="#fef6df" stroke="#b45309"/>
+          <text x="166" y="68" text-anchor="middle" font-size="7.2" font-weight="700" fill="#8f5600">Queue</text>
+          <line class="anim-flow" x1="200" y1="56" x2="226" y2="48" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c5mbArr)"/>
+          <rect x="230" y="38" width="66" height="22" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="263" y="52" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">Worker A ✓</text>
+          <rect x="230" y="68" width="66" height="22" rx="3" fill="#f1f5f9" stroke="#94a3b8"/>
+          <text x="263" y="82" text-anchor="middle" font-size="6.8" fill="#64748b">Worker B</text>
+
+          <!-- Topic -->
+          <rect x="330" y="14" width="298" height="92" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="479" y="32" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1c5b2a">Named Topic (1 message &rarr; ALL subscribers)</text>
+          <rect x="344" y="48" width="76" height="32" rx="4" fill="#dbeafe" stroke="#003366"/>
+          <text x="382" y="68" text-anchor="middle" font-size="7.4" font-weight="700" fill="#003366">Publisher</text>
+          <line class="anim-flow" x1="420" y1="64" x2="446" y2="64" stroke="#003366" stroke-width="1.4" marker-end="url(#c5mbArr)"/>
+          <rect x="450" y="48" width="68" height="32" rx="4" fill="#fef6df" stroke="#b45309"/>
+          <text x="484" y="68" text-anchor="middle" font-size="7.2" font-weight="700" fill="#8f5600">Topic</text>
+          <line class="anim-flow" x1="518" y1="56" x2="544" y2="48" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c5mbArr)"/>
+          <line class="anim-flow" x1="518" y1="72" x2="544" y2="80" stroke="#1c5b2a" stroke-width="1.4" marker-end="url(#c5mbArr)"/>
+          <rect x="548" y="38" width="66" height="22" rx="3" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="581" y="52" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">Sub A ✓</text>
+          <rect x="548" y="68" width="66" height="22" rx="3" fill="#dcfce7" stroke="#1c5b2a"/>
+          <text x="581" y="82" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1c5b2a">Sub B ✓</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Why brokers beat direct RPC for decoupling:</strong> Buffers spikes when consumers lag, redelivers after crashes, removes direct service discovery, fans out to multiple subscribers, and keeps senders independent.</li>
+        <li><strong>Brokers &amp; retention:</strong> RabbitMQ, ActiveMQ, NATS, Redpanda, Apache Kafka, Kinesis, Azure Service Bus, and Pub/Sub. Some delete messages right after consumption; log-based brokers like Kafka can retain events indefinitely for event sourcing.</li>
+        <li><strong>Why actors tolerate location transparency better than RPC:</strong> Even local actors communicate via asynchronous messages that can fail or arrive later, so moving actors across nodes fits the mental model far better (still needs forward/backward compatible encoding for rolling upgrades!).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Lab Check (<code>notes/ch05-encoding-lab.mjs</code>)</th><th>Measured Output</th><th>Lesson</th></tr>
+        <tr><td>Minified JSON vs. MessagePack</td><td><code>77 B</code> vs <code>62 B</code> (<code>-19%</code>)</td><td>Keeping field names limits savings</td></tr>
+        <tr><td>Protobuf-style vs. Avro-style</td><td><code>34 B</code> (<code>-56%</code>) vs <code>32 B</code> (<code>-58%</code>)</td><td>Schemas cut size over half</td></tr>
+        <tr><td>Single tiny JSON + gzip</td><td><code>95 B</code> (bigger than raw!)</td><td>Gzip headers hurt tiny payloads</td></tr>
+        <tr><td>Base64 on 256 B binary</td><td><code>344 B</code> (<code>+34%</code>)</td><td>Text wrappers add ~1/3 bloat</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Republishing Brokers Dropping Unknown Fields):</strong> Just like database read-modify-write, an older consumer that decodes a message and republishes it to a downstream topic can silently strip new fields unless unknown fields are preserved.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node /Users/karthik/dev/ddia2/notes/ch05-encoding-lab.mjs</code></pre>
+    `,
+    tip: "Pair Kafka/brokers with a Schema Registry and AsyncAPI specs: bytes move asynchronously, so schema bugs discovered at runtime are harder to roll back than synchronous HTTP errors.",
+    selfCheck: [
+      { q: "What is the key delivery difference between a message queue and a pub/sub topic?", a: "A queue delivers each message to one competing consumer; a topic fans out a copy of each message to every subscriber." },
+      { q: "Why does location transparency fit distributed actor frameworks better than classic RPC?", a: "Actors already assume asynchronous message passing where delivery can be delayed or lost, even inside a single process." },
+      { q: "Why did gzipping a single 77-byte JSON alert inflate it to 95 bytes in our local lab?", a: "Compression framing headers and checksums outweigh any savings on a tiny 1-record payload; compression shines on batches or larger docs." }
+    ]
   }
 ];

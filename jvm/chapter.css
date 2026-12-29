@@ -396,7 +396,46 @@ body.dark .svg-wrap { background-color: #f4f1ea; border-color: #3a4660; }
 }
 
 .sc-q:hover { background: var(--surface-alt); }
-.sc-a { display: none; padding: 0 14px 12px; color: var(--muted); font-size: 0.96rem; }
+.sc-q.is-open { background: var(--blue-soft); color: var(--blue); }
+.sc-q { align-items: center; }
+.sc-icon {
+  position: relative;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.22s ease;
+}
+.sc-icon::before,
+.sc-icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 1.8px;
+  border-radius: 2px;
+  background: var(--muted);
+  transform: translate(-50%, -50%);
+  transition: transform 0.22s ease, opacity 0.18s ease, background 0.18s ease;
+}
+.sc-icon::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.sc-q:hover .sc-icon { border-color: var(--blue); }
+.sc-q:hover .sc-icon::before,
+.sc-q:hover .sc-icon::after { background: var(--blue); }
+.sc-q.is-open .sc-icon {
+  background: var(--blue);
+  border-color: var(--blue);
+  transform: rotate(180deg);
+}
+.sc-q.is-open .sc-icon::before { background: #ffffff; }
+body.dark .sc-q.is-open .sc-icon::before { background: #111620; }
+.sc-q.is-open .sc-icon::after { opacity: 0; transform: translate(-50%, -50%) rotate(0deg); }
+.sc-a { display: none; padding: 10px 14px 12px; color: var(--ink); font-size: 0.96rem; background: var(--surface); border-top: 1px solid var(--border); }
 .sc-a.open { display: block; }
 
 /* Divider section headers (Appendix / Exercises) */

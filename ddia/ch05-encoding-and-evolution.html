@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 05: Encoding and Evolution &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 05</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=5">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 5;
+    window.CHAPTER_META = {
+      titleHtml: 'Encoding and <span class="accent">Evolution</span>',
+      intro: "Rolling upgrades, forward vs. backward compatibility, unknown-field loss, JSON/XML/CSV pitfalls, MessagePack vs. Protocol Buffers vs. Avro, REST/gRPC, why RPC is not a local call, durable workflows (Temporal), message brokers, and actors.",
+      prevHref: "ch04-storage-and-retrieval.html",
+      prevLabel: "Chapter 04: Storage and Retrieval",
+      appendixTitle: "Chapter 5 Quick Reference: Encoding Format &amp; Evolution Picker",
+      appendixLead: "Match your dataflow boundary to the right encoding, plus the zero-dependency Node lab command.",
+      appendixHtml: `
+        <h4>1. Format Picker by Boundary</h4>
+        <table class="guide-table">
+          <tr><th>Boundary / Use Case</th><th>Best Format</th><th>Compatibility Rule to Watch</th></tr>
+          <tr><td><strong>Public / browser REST API</strong></td><td>JSON + OpenAPI</td><td>Send &gt; 2<sup>53</sup> IDs as strings; keep schemas open</td></tr>
+          <tr><td><strong>Internal polyglot microservice RPC</strong></td><td>Protobuf / gRPC</td><td>Never reuse deleted field tags (<code>reserved</code>)</td></tr>
+          <tr><td><strong>Kafka streams / dynamic DB export</strong></td><td>Avro + Schema Registry</td><td>Add/remove fields only with explicit defaults</td></tr>
+          <tr><td><strong>Long-term analytics archive</strong></td><td>Parquet or Avro container</td><td>Rewrite once using latest schema on export</td></tr>
+          <tr><td><strong>Ultra-low-latency zero-copy reads</strong></td><td>FlatBuffers / Cap'n Proto</td><td>Trade API flexibility for decode-free reads</td></tr>
+          <tr><td><strong>Cross-process / untrusted bytes</strong></td><td>Avoid Java <code>Serializable</code> / <code>pickle</code></td><td>CWE-502 RCE risk &amp; language lock-in</td></tr>
+        </table>
+
+        <h4>2. Run the Local Encoding Lab (<code>ddia2/notes/ch05-encoding-lab.mjs</code>)</h4>
+        <pre><code>node /Users/karthik/dev/ddia2/notes/ch05-encoding-lab.mjs
+
+# Quick IEEE 754 precision proof:
+node -e 'console.log(JSON.parse("{\\"id\\":9007199254740993}").id)'  # 9007199254740992</code></pre>
+
+        <div class="guide-tip"><strong>Measured Summary:</strong> Same clinical alert record: JSON <code>77 B</code> &rarr; MessagePack-style <code>62 B</code> (<code>-19%</code>) &rarr; Protobuf-style <code>34 B</code> (<code>-56%</code>) &rarr; Avro-style <code>32 B</code> (<code>-58%</code>). Full lab log in <code>ddia2/notes/ch05.md</code>.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=17"></script>
+  <script src="data/stage1.js?v=10"></script>
+  <script src="data/stage2.js?v=10"></script>
+  <script src="data/stage3.js?v=10"></script>
+  <script src="data/stage4.js?v=10"></script>
+  <script src="chapter.js?v=4"></script>
+</body>
+</html>

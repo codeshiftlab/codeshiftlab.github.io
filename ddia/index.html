@@ -378,7 +378,7 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 170 practice questions
+      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 210 practice questions
         written as a companion while reading the book. Feel free to use it alongside your own copy.
       </p>
     </div>
@@ -388,7 +388,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>4 of 14 chapters live &middot; 170 quiz questions</span>
+    <span>5 of 14 chapters live &middot; 210 quiz questions</span>
     <span
       style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial
       personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a
@@ -447,16 +447,20 @@
       },
       {
         num: "05",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "Encoding and Evolution",
-        desc: "Forward and backward compatibility when evolving AlertItem fields, and when JSON gives way to Protobuf or Avro.",
-        pills: ["JSON", "Protobuf", "Avro", "Schema Evolution"]
+        desc: "Rolling upgrades, forward vs. backward compatibility, unknown-field loss, JSON/XML/CSV hazards, MessagePack vs. Protobuf vs. Avro, REST/gRPC, RPC pitfalls, durable workflows, and message brokers.",
+        pills: ["Protobuf vs Avro", "Schema Evolution", "REST / gRPC", "Brokers & Actors"],
+        labPill: "Encoding Lab",
+        href: "ch05-encoding-and-evolution.html",
+        quizHref: "ch05-encoding-and-evolution.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "06",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Replication",
         desc: "Leader-follower read replicas, replication lag after posting a CODE_BLUE alert, and consistency anomalies.",
         pills: ["Read Replicas", "Replication Lag", "Failover"]
