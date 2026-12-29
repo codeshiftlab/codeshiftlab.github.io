@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 09: Type Hints, Mypy, and Defensive Patterns &middot; Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All 13 Days</a>
+        <span>&middot;</span>
+        <span>Day 09</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=9">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Day 09</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Day Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 9;
+    window.CHAPTER_META = {
+      titleHtml: 'Type Hints, Mypy, and <span class="accent">Defensive Patterns</span>',
+      intro: "Gradual typing and bytecode erasure (__annotations__), modern 3.10+ union syntax, Any vs. object, Literal, TypedDict, zero-overhead NewType, TypeVar/Generic, domain exception trees, explicit raise ... from chaining, PEP 8/257, ParamSpec decorator signatures, Self fluent builders, and TypeGuard narrowing.",
+      prevHref: "day08-dataclass-slots-and-modern-classes.html",
+      prevLabel: "Day 08: Dataclasses, Slots & Modern Classes",
+      nextHref: "day10-file-io-context-managers-and-parsing.html",
+      nextLabel: "Day 10: File I/O, Context Managers & Parsing",
+      appendixTitle: "Day 09 Quick Reference: Type System Picker",
+      appendixLead: "Pick the tightest static type construct for each API, schema, or decorator need.",
+      appendixHtml: `
+        <table class="guide-table">
+          <tr><th>Scenario</th><th>Best Tool</th></tr>
+          <tr><td>JSON dict schema without new class</td><td><code>TypedDict</code></td></tr>
+          <tr><td>Restrict parameter to exact constants</td><td><code>Literal["A", "B"]</code></td></tr>
+          <tr><td>Prevent swapping same-type IDs</td><td><code>NewType("PatientId", str)</code></td></tr>
+          <tr><td>Preserve decorator parameter signature</td><td><code>ParamSpec</code> (3.10+)</td></tr>
+          <tr><td>Subclass-safe fluent builder chaining</td><td><code>Self</code> (3.11+)</td></tr>
+          <tr><td>Narrow element types inside a collection</td><td><code>TypeGuard[list[str]]</code> (3.10+)</td></tr>
+          <tr><td>Wrap low-level error with root cause</td><td><code>raise DomainError(...) from err</code></td></tr>
+        </table>
+        <pre><code>cd /Users/karthik/dev/comprehensive-python
+PYTHONPATH=src python3 -m comprehensive_python.cli --day 9
+PYTHONPATH=src python3 -m unittest discover tests -v</code></pre>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=13"></script>
+  <script src="data/stage1.js?v=13"></script>
+  <script src="data/stage2.js?v=13"></script>
+  <script src="data/stage3.js?v=13"></script>
+  <script src="data/stage4.js?v=13"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

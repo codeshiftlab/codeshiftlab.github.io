@@ -1362,5 +1362,1634 @@ asyncio.run(m())'  # [0, 1, 2]</code></pre>
       { q: "What is the key concurrency difference between regular for and async for?", a: "Regular for blocks the thread while waiting; async for yields control to the event loop at every await so other tasks keep progressing." },
       { q: "What happens if you accidentally iterate an async generator using a plain for loop?", a: "TypeError: 'async_generator' object is not iterable." }
     ]
+  },
+  {
+    chapter: 7,
+    level: "beginner",
+    title: "7.1 Classes as Live Heap Objects (<code>type</code>, <code>__new__</code>, <code>__init__</code> &amp; Method Kinds)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike Java where classes vanish into compile-time blueprints, every Python <code>class</code> is a <strong>live mutable heap object</strong> (<code>PyTypeObject</code>) created at runtime by the metaclass <code>type</code>.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>__new__(cls, ...)</code></strong> (allocates raw instance)</span>
+        <span class="term-chip">&middot; <strong><code>__init__(self, ...)</code></strong> (initializes fields)</span>
+        <span class="term-chip">&middot; <strong><code>@classmethod</code> / <code>@staticmethod</code></strong> (<code>cls</code> vs. no implicit arg)</span>
+      </div>
+
+      <h4>Metaclass &rarr; Class &rarr; Instance Heap Hierarchy</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day07/day07_01_class_instance_metaclass.png" alt="Hierarchy showing metaclass type creating a class PyTypeObject on the heap, which instantiates individual PyObject instances holding __dict__" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Method Type</th><th>First Arg</th><th>Best Use Case</th></tr>
+        <tr><td>Instance method</td><td><code>self</code></td><td>Operates on one object's state</td></tr>
+        <tr><td><code>@classmethod</code></td><td><code>cls</code></td><td>Alternate constructors (<code>from_dict</code>), subclass-safe</td></tr>
+        <tr><td><code>@staticmethod</code></td><td><em>(none)</em></td><td>Pure helper/validator grouped with the class</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Singleton <code>__new__</code> Still Runs <code>__init__</code>):</strong> If <code>__new__</code> returns an existing instance of the same class, Python <em>still</em> invokes <code>__init__</code> on it, silently overwriting existing fields unless you guard initialization!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'class Sample: pass
+s = Sample()
+print(type(s) is Sample, type(Sample) is type, isinstance(Sample, object))'  # True True True</code></pre>
+    `,
+    tip: "Use @classmethod instead of cramming conditional parsing logic into __init__: subclasses inherit alternate constructors cleanly because cls points to the caller class.",
+    selfCheck: [
+      { q: "What is the structural difference between __new__ and __init__?", a: "__new__(cls, ...) allocates and returns the raw PyObject on the heap; __init__(self, ...) initializes attributes on that already-allocated object." },
+      { q: "What metaclass creates ordinary Python class objects on the heap?", a: "type (every class is an instance of type)." },
+      { q: "When should you reach for @classmethod over @staticmethod?", a: "When you need cls, such as alternate constructors (from_dict) that must return the right subclass." }
+    ]
+  },
+  {
+    chapter: 7,
+    level: "intermediate",
+    title: "7.2 Instance <code>__dict__</code> Overhead vs. <code>__slots__</code> Memory Layout",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Every ordinary Python instance carries its own hash table (<code>__dict__</code>), costing <strong>~150 to 200 bytes before storing any real data</strong>. Declaring <code>__slots__</code> replaces that dictionary with fixed C-level pointer slots and blocks typo attributes!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>self.__dict__</code></strong> (per-instance dynamic hash table)</span>
+        <span class="term-chip">&middot; <strong><code>__slots__</code></strong> (fixed-schema pointer array, no <code>__dict__</code>)</span>
+      </div>
+
+      <h4>Standard <code>__dict__</code> Instance vs. Slotted Instance</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day07/day07_02_dict_vs_slots_memory.png" alt="Memory layout comparing a standard Python object pointing to a PyDictObject hash table versus a compact slotted object storing inline slot pointers with no __dict__" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Feature</th><th>Standard Class</th><th><code>__slots__ = ("x", "y")</code></th></tr>
+        <tr><td>Per-instance dict</td><td>Yes (<code>~152+ B</code> total)</td><td>No (<code>~48 B</code> total)</td></tr>
+        <tr><td>Dynamic new attrs</td><td>Allowed</td><td>Raises <code>AttributeError</code></td></tr>
+        <tr><td>1M instances overhead</td><td>~150+ MB wasted</td><td>Massive RAM reduction</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Inheriting From an Unslotted Parent):</strong> If a child class defines <code>__slots__ = ("z",)</code> but its parent class does <em>not</em> declare <code>__slots__</code>, Python still attaches a <code>__dict__</code> from the parent and you lose the memory savings!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys
+class A:
+    def __init__(self, x, y): self.x, self.y = x, y
+class B:
+    __slots__ = ("x", "y")
+    def __init__(self, x, y): self.x, self.y = x, y
+a, b = A(1, 2), B(1, 2)
+print("A:", sys.getsizeof(a) + sys.getsizeof(a.__dict__), "B:", sys.getsizeof(b))'</code></pre>
+    `,
+    tip: "On Python 3.10+, @dataclass(slots=True) gives you both zero boilerplate and compact slotted storage (covered in Day 08).",
+    selfCheck: [
+      { q: "Why does a standard Python object consume roughly 150+ bytes before holding much data?", a: "Each instance owns a separate __dict__ hash table to allow arbitrary dynamic attributes." },
+      { q: "What happens if you assign an undeclared attribute p.z = 3 on a slotted instance?", a: "Python raises AttributeError, giving built-in typo protection." },
+      { q: "What happens if a slotted subclass inherits from a parent without __slots__?", a: "The parent re-introduces __dict__, negating the memory savings." }
+    ]
+  },
+  {
+    chapter: 7,
+    level: "hard",
+    title: "7.3 Multiple Inheritance, <code>super()</code>, C3 MRO &amp; Abstract Base Classes",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When classes form a diamond hierarchy, CPython uses <strong>C3 linearization</strong> (<code>cls.__mro__</code>) so every ancestor runs <strong>exactly once</strong> when every class cooperates via <code>super()</code>. Use <code>abc.ABC</code> when you want runtime-enforced interface contracts.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>C3 MRO</strong> (deterministic left-to-right linearization in <code>__mro__</code>)</span>
+        <span class="term-chip">&middot; <strong>Cooperative <code>super()</code></strong> (calls <em>next class in MRO</em>, not always direct parent)</span>
+        <span class="term-chip">&middot; <strong><code>abc.ABC</code></strong> (raises <code>TypeError</code> if abstract methods are missing)</span>
+      </div>
+
+      <h4>C3 Linearization Order in a Diamond Hierarchy</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day07/day07_03_mro_c3_diamond.png" alt="Diamond inheritance graph of SmartSensor inheriting from NetworkDevice and StorageDevice which both inherit from Device, linearized to SmartSensor -> NetworkDevice -> StorageDevice -> Device -> object" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Concept</th><th>Behavior</th></tr>
+        <tr><td><code>SmartSensor.__mro__</code></td><td><code>SmartSensor &rarr; NetworkDevice &rarr; StorageDevice &rarr; Device &rarr; object</code></td></tr>
+        <tr><td><code>super().setup()</code> inside <code>NetworkDevice</code></td><td>Calls <code>StorageDevice.setup()</code> (NOT <code>Device</code> directly!)</td></tr>
+        <tr><td>Missing <code>@abstractmethod</code></td><td>Raises <code>TypeError</code> on instantiation (class definition still succeeds)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Calling <code>Parent.setup(self)</code> Directly):</strong> Hardcoding a parent name inside a diamond breaks C3 cooperation and executes the shared base class <code>Device.setup()</code> twice! Always call <code>super()</code>.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'class A:
+    def f(self): print("A")
+class B(A):
+    def f(self): print("B"); super().f()
+class C(A):
+    def f(self): print("C"); super().f()
+class D(B, C):
+    def f(self): print("D"); super().f()
+print([k.__name__ for k in D.__mro__]); D().f()'  # D -> B -> C -> A -> object</code></pre>
+    `,
+    tip: "Think of super() as 'next in line in type(self).__mro__', not 'my immediate superclass'.",
+    selfCheck: [
+      { q: "In diamond D(B, C) inheriting from A with cooperative super(), what is the call order?", a: "D, B, C, A (each class runs exactly once)." },
+      { q: "How can you inspect the exact method lookup order of any class?", a: "Read cls.__mro__ (or call cls.mro())." },
+      { q: "When does abc.ABC raise TypeError if a subclass forgets an @abstractmethod?", a: "At instantiation time when calling SubClass(), not when the class statement runs." }
+    ]
+  },
+  {
+    chapter: 7,
+    level: "intermediate",
+    title: "7.4 Class Attribute Shadowing, Dunder Protocols &amp; the Hash Contract",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Assigning <code>cfg1.threads = 16</code> does <strong>not</strong> mutate the shared class attribute; it silently creates a shadowing entry inside <code>cfg1.__dict__</code>! Meanwhile, overriding <code>__eq__</code> disables <code>__hash__</code> automatically so mutable objects cannot corrupt sets or dicts.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>__repr__</code> vs. <code>__str__</code></strong> (debug/code vs. user display)</span>
+        <span class="term-chip">&middot; <strong><code>NotImplemented</code></strong> (comparison fallback sentinel)</span>
+        <span class="term-chip">&middot; <strong><code>@total_ordering</code></strong> (generates missing order ops from <code>__eq__</code> + <code>__lt__</code>)</span>
+      </div>
+
+      <h4>Shadowing a Class Attribute Through an Instance</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day07/day07_04_class_attr_shadowing.png" alt="Diagram showing cfg1.active_threads = 16 creating a local entry in cfg1.__dict__ while cfg2.__dict__ stays empty and still resolves to the class attribute 4" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Dunder / Rule</th><th>Contract</th></tr>
+        <tr><td><code>__repr__</code> / <code>__str__</code></td><td><code>str()</code> falls back to <code>__repr__</code> if omitted</td></tr>
+        <tr><td>Incompatible comparison</td><td>Return <code>NotImplemented</code> (never raise <code>TypeError</code> directly)</td></tr>
+        <tr><td>Override <code>__eq__</code> only</td><td>Python sets <code>__hash__ = None</code> (raises <code>TypeError: unhashable</code>)</td></tr>
+        <tr><td>Hash contract</td><td>If <code>a == b</code>, then <code>hash(a) == hash(b)</code> and immutable fields only</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting <code>__hash__</code> on Value Objects):</strong> Adding <code>__eq__</code> to a coordinate or key class without <code>__hash__</code> immediately breaks putting it in a <code>set</code>, <code>dict</code>, or <code>@lru_cache</code>!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'class K:
+    def __init__(self, x): self.x = x
+    def __eq__(self, o): return isinstance(o, K) and self.x == o.x
+print(K.__hash__)'  # None</code></pre>
+    `,
+    tip: "Mutate shared class attributes explicitly via ClassName.attr = value, never through an instance reference.",
+    selfCheck: [
+      { q: "What happens when you run cfg1.active_threads = 16 when active_threads is a class attribute?", a: "It writes a new shadowing key into cfg1.__dict__; cfg2 and the class keep the old value." },
+      { q: "What should __lt__ or __eq__ return when given an unrelated object type?", a: "Return the singleton NotImplemented so Python can try the reflected operation before raising TypeError." },
+      { q: "Why does Python set __hash__ = None when a class overrides __eq__?", a: "To protect the hash-equality contract (equal objects must produce identical hashes)." }
+    ]
+  },
+  {
+    chapter: 7,
+    level: "beginner",
+    title: "7.5 Encapsulation Conventions (<code>_</code>, <code>__</code> Mangling) &amp; <code>@property</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python skips Java's compiler-enforced <code>private</code>/<code>protected</code> keywords. A single underscore (<code>_buf</code>) is a gentleman's agreement; a double underscore (<code>__key</code>) triggers <strong>name mangling</strong> to <code>_ClassName__key</code> to prevent accidental subclass collisions, not real security.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>_attr</code></strong> (internal convention)</span>
+        <span class="term-chip">&middot; <strong><code>__attr</code></strong> (mangled to <code>_ClassName__attr</code>)</span>
+        <span class="term-chip">&middot; <strong><code>@property</code></strong> (zero-churn validation without Java <code>getX()</code>/<code>setX()</code>)</span>
+      </div>
+
+      <h4>How Double-Underscore Name Mangling Appears in <code>__dict__</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day07/day07_05_name_mangling_private.png" alt="Instance __dict__ showing public_id, _internal_buffer, and __secret_key stored physically as _BasePipeline__secret_key" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Syntax</th><th>Stored Key in <code>__dict__</code></th><th>Meaning</th></tr>
+        <tr><td><code>self.name</code></td><td><code>"name"</code></td><td>Public API</td></tr>
+        <tr><td><code>self._name</code></td><td><code>"_name"</code></td><td>Protected by convention</td></tr>
+        <tr><td><code>self.__name</code></td><td><code>"_ClassName__name"</code></td><td>Avoids accidental subclass name clash</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Treating <code>__secret</code> as True Access Control):</strong> Any caller can still read or write <code>obj._BaseClass__secret</code> directly. It prevents accidental overriding in subclasses, not deliberate inspection.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'class Base:
+    def __init__(self): self.__k = 42
+b = Base()
+print(b.__dict__, b._Base__k)'  # {'_Base__k': 42} 42</code></pre>
+    `,
+    tip: "Expose clean public attributes from day one. Add @property + @attr.setter later only when validation or computation is needed, keeping call sites unchanged.",
+    selfCheck: [
+      { q: "What key is physically stored in obj.__dict__ when class Vault sets self.__secret = 'x'?", a: "'_Vault__secret' (name mangling prepends _ClassName)." },
+      { q: "What is the main purpose of double-underscore name mangling in Python?", a: "Preventing accidental attribute collisions in inheritance hierarchies (not cryptographic security)." },
+      { q: "Why does idiomatic Python skip writing Java-style getX() / setX() boilerplate upfront?", a: "@property lets you add getter/setter validation later without breaking obj.x caller syntax." }
+    ]
+  },
+  {
+    chapter: 7,
+    level: "hard",
+    title: "7.6 Descriptor Protocol (<code>__get__</code>, <code>__set__</code>, <code>__delete__</code>) &amp; Lookup Order",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> A <strong>descriptor</strong> is a class attribute defining <code>__get__</code>, <code>__set__</code>, or <code>__delete__</code>. It is the engine behind <code>@property</code>, methods, <code>@classmethod</code>, and <code>@staticmethod</code>, and <strong>data descriptors beat <code>obj.__dict__</code></strong> on every attribute lookup!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Data descriptor</strong> (defines <code>__set__</code> or <code>__delete__</code>)</span>
+        <span class="term-chip">&middot; <strong>Non-data descriptor</strong> (defines <code>__get__</code> only, e.g. functions)</span>
+      </div>
+
+      <h4>Exact Precedence of <code>obj.attr</code> Attribute Lookup</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day07/day07_06_descriptor_lookup_precedence.png" alt="Lookup precedence flowchart: 1. Data descriptor on type(obj).__mro__, 2. obj.__dict__, 3. Non-data descriptor or class attr on type(obj).__mro__, 4. __getattr__ or AttributeError" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Priority</th><th>Where CPython Looks</th><th>Example</th></tr>
+        <tr><td>1 (Highest)</td><td>Data descriptor on <code>type(obj).__mro__</code></td><td><code>@property</code> with setter, <code>TypedField</code></td></tr>
+        <tr><td>2</td><td>Instance dictionary <code>obj.__dict__</code></td><td>Normal instance fields</td></tr>
+        <tr><td>3</td><td>Non-data descriptor / class attr</td><td>Regular methods, <code>@cached_property</code></td></tr>
+        <tr><td>4 (Fallback)</td><td><code>__getattr__</code> or <code>AttributeError</code></td><td>Dynamic proxies</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting <code>if obj is None: return self</code>):</strong> When a descriptor is accessed on the <em>class</em> (<code>SensorReading.value</code>), Python passes <code>obj=None</code> to <code>__get__</code>. Returning <code>self</code> prevents crashes during introspection!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'class DataDesc:
+    def __get__(self, obj, t=None): return "from_desc"
+    def __set__(self, obj, v): pass
+class C: x = DataDesc()
+c = C(); c.__dict__["x"] = "from_dict"
+print(c.x)'  # from_desc (data descriptor wins over __dict__!)</code></pre>
+    `,
+    tip: "Use @property for one-off validation on a single class; write a reusable descriptor (like TypedField) when many classes share the exact same invariant.",
+    selfCheck: [
+      { q: "What makes a descriptor a data descriptor vs. a non-data descriptor?", a: "A data descriptor implements __set__ or __delete__ (in addition to __get__); a non-data descriptor implements only __get__." },
+      { q: "In obj.attr lookup, which wins if both a data descriptor and obj.__dict__['attr'] exist?", a: "The data descriptor on type(obj).__mro__ always wins over obj.__dict__." },
+      { q: "Why does @functools.cached_property act as a non-data descriptor?", a: "It only defines __get__, so once it writes the computed value into obj.__dict__, future reads hit __dict__ directly in O(1)." }
+    ]
+  },
+  {
+    chapter: 8,
+    level: "beginner",
+    title: "8.1 <code>@dataclass</code> Code Generation &amp; 1M-Object Memory (<code>__dict__</code> vs. <code>slots=True</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>@dataclass</code> (PEP 557) auto-generates <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> from your type hints at class load time. Adding <code>slots=True</code> (Python 3.10+) swaps out each object's <code>~128 B</code> <code>__dict__</code> hash table for a flat C-pointer array, slashing 1M-object overhead from <strong>~152 MB down to ~48 MB (~68% saved!)</strong>.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>@dataclass</code></strong> (generates <code>__init__</code>, <code>__repr__</code>, <code>__eq__</code>)</span>
+        <span class="term-chip">&middot; <strong><code>slots=True</code></strong> (Python 3.10+: flat pointer layout, no <code>__dict__</code>)</span>
+        <span class="term-chip">&middot; <strong><code>order=True</code></strong> (adds <code>&lt;, &lt;=, &gt;, &gt;=</code>)</span>
+      </div>
+
+      <h4>1,000,000 Instances: Standard <code>__dict__</code> vs. Slotted Layout</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day08/day08_01_dict_vs_slots_1m.png" alt="Memory comparison showing 1,000,000 standard __dict__ instances taking roughly 152 MB overhead versus slotted instances taking roughly 48 MB overhead" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Feature</th><th><code>@dataclass</code></th><th><code>@dataclass(slots=True)</code></th><th><code>namedtuple</code></th></tr>
+        <tr><td>Storage</td><td><code>__dict__</code> hash table</td><td>Flat C pointer array</td><td>C tuple array</td></tr>
+        <tr><td>Overhead / instance</td><td>~152 B</td><td>~48 B</td><td>~48 B</td></tr>
+        <tr><td>Typo protection</td><td>No</td><td>Yes (<code>AttributeError</code>)</td><td>Yes</td></tr>
+        <tr><td>Tuple unpackable</td><td>No</td><td>No</td><td>Yes</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Expecting Runtime Type Checks):</strong> <code>@dataclass</code> ignores type hints at runtime! Passing <code>age="thirty"</code> to <code>age: int</code> succeeds silently without raising any error.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from dataclasses import dataclass
+@dataclass
+class Read:
+    read_id: str
+    pos: int = 0
+print(Read("R1"), Read("R1") == Read("R1", 0))'  # Read(read_id='R1', pos=0) True</code></pre>
+    `,
+    tip: "Default to @dataclass(slots=True, frozen=True) on Python 3.10+ for high-volume immutable records: compact, hashable, and typo-proof in one line.",
+    selfCheck: [
+      { q: "Which three methods does a bare @dataclass generate by default?", a: "__init__, __repr__, and __eq__ (order=True adds comparison operators; frozen=True adds __hash__)." },
+      { q: "Roughly how much instance-overhead RAM does slots=True save for 1M 3-field records?", a: "About 68% (~152 MB down to ~48 MB) by eliminating each instance's __dict__ hash table." },
+      { q: "Does @dataclass enforce type annotations at runtime?", a: "No; hints are metadata for readers, IDEs, and mypy. Use Pydantic or explicit checks at system boundaries." }
+    ]
+  },
+  {
+    chapter: 8,
+    level: "intermediate",
+    title: "8.2 <code>field()</code>, <code>default_factory</code>, <code>__post_init__</code> &amp; Serialization",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike plain functions (which silently share mutable defaults!), <code>@dataclass</code> <strong>blocks</strong> <code>flags: list = []</code> with a <code>ValueError</code> at class definition time. Use <code>field(default_factory=list)</code> so every instance gets its own isolated list!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>default_factory</code></strong> (fresh mutable object per instance)</span>
+        <span class="term-chip">&middot; <strong><code>__post_init__</code></strong> (validation &amp; derived fields after <code>__init__</code>)</span>
+        <span class="term-chip">&middot; <strong><code>asdict()</code> / <code>astuple()</code></strong> (deep-copy conversion)</span>
+      </div>
+
+      <h4>Isolated Per-Instance Lists via <code>default_factory=list</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day08/day08_02_default_factory_isolation.png" alt="Two dataclass instances s1 and s2 pointing to separate heap list objects created by field(default_factory=list)" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th><code>field(...)</code> Option</th><th>Effect</th></tr>
+        <tr><td><code>default_factory=list</code></td><td>Calls <code>list()</code> freshly per instance</td></tr>
+        <tr><td><code>repr=False</code></td><td>Hides secrets/tokens from <code>repr(obj)</code></td></tr>
+        <tr><td><code>compare=False</code></td><td>Excludes noisy timestamps from <code>==</code></td></tr>
+        <tr><td><code>init=False</code></td><td>Marks derived fields populated in <code>__post_init__</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (<code>asdict()</code> in Hot Loops):</strong> <code>dataclasses.asdict()</code> recursively <em>deep-copies</em> nested fields to detach references. Inside tight serialization loops, building <code>{"id": obj.id}</code> manually is dramatically faster!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from dataclasses import dataclass, field
+@dataclass
+class Sample:
+    name: str
+    flags: list = field(default_factory=list)
+    token: str = field(default="SECRET", repr=False)
+a, b = Sample("A"), Sample("B"); a.flags.append("PASS")
+print(a, b.flags)'  # Sample(name='A', flags=['PASS']) []</code></pre>
+    `,
+    tip: "Mark derived fields with field(init=False) and compute + validate invariants inside __post_init__ so invalid objects can never be constructed.",
+    selfCheck: [
+      { q: "What happens if you write flags: list = [] in a @dataclass?", a: "Python raises ValueError: mutable default <class 'list'> for field flags is not allowed; use default_factory=list." },
+      { q: "How do you hide an API token from repr(obj) while keeping it accessible?", a: "Declare it with field(default='...', repr=False)." },
+      { q: "Why is dataclasses.asdict() slow on hot serialization paths?", a: "It deep-copies nested structures internally to avoid shared references." }
+    ]
+  },
+  {
+    chapter: 8,
+    level: "hard",
+    title: "8.3 Slotted Inheritance Trap &amp; <code>typing.Protocol</code> Structural Subtyping",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> If a slotted parent class is subclassed <em>without</em> declaring <code>__slots__</code> on the child, CPython quietly adds a <code>__dict__</code> back onto the child! Separately, <code>typing.Protocol</code> (PEP 544) gives Python static duck typing: any class with matching fields and methods qualifies <strong>without subclassing</strong>.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Nominal typing</strong> (<code>abc.ABC</code>: must inherit)</span>
+        <span class="term-chip">&middot; <strong>Structural typing</strong> (<code>typing.Protocol</code>: matches shape)</span>
+        <span class="term-chip">&middot; <strong><code>@runtime_checkable</code></strong> (allows <code>isinstance(x, MyProto)</code>)</span>
+      </div>
+
+      <h4>Why Omitting <code>__slots__</code> in a Child Re-Introduces <code>__dict__</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day08/day08_03_slots_inheritance_trap.png" alt="Comparison between BadChild(Parent) omitting __slots__ and regaining a __dict__ versus GoodChild(Parent) declaring __slots__=('y',) and staying compact" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Mechanism</th><th>Requires Subclassing?</th><th>Primary Check</th></tr>
+        <tr><td><code>abc.ABC</code> + <code>@abstractmethod</code></td><td>Yes (nominal)</td><td>Runtime <code>TypeError</code> on init</td></tr>
+        <tr><td><code>typing.Protocol</code></td><td>No (structural)</td><td>Static (<code>mypy</code> / <code>pyright</code>)</td></tr>
+        <tr><td><code>@runtime_checkable Protocol</code></td><td>No (structural)</td><td>Static + basic <code>isinstance()</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Empty <code>class Child(SlottedParent): pass</code>):</strong> Forgetting <code>__slots__ = ()</code> on even an empty subclass silently brings <code>__dict__</code> back and cancels the RAM optimization!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'class Parent: __slots__ = ("x",)
+class Bad(Parent): pass
+class Good(Parent): __slots__ = ("y",)
+print("Bad dict:", hasattr(Bad(), "__dict__"), "Good dict:", hasattr(Good(), "__dict__"))'  # True False</code></pre>
+    `,
+    tip: "Prefer typing.Protocol when accepting third-party or unrelated classes (like mocks, DNA objects, and slotted dataclasses) through one clean function signature.",
+    selfCheck: [
+      { q: "What happens if class BadChild(SlottedParent): pass omits __slots__?", a: "CPython attaches a __dict__ to BadChild instances, undoing the memory savings." },
+      { q: "What is the core difference between typing.Protocol and abc.ABC?", a: "Protocol uses structural subtyping (duck typing without inheritance); ABC uses nominal subtyping (explicit subclassing) enforced at runtime." },
+      { q: "Which decorator enables isinstance(obj, MyProtocol) checks at runtime?", a: "@typing.runtime_checkable." }
+    ]
+  },
+  {
+    chapter: 8,
+    level: "intermediate",
+    title: "8.4 <code>frozen=True</code> Hashing &amp; the Shallow Immutability Trap",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>@dataclass(frozen=True)</code> locks every field pointer so <code>c.items = [4, 5]</code> raises <code>FrozenInstanceError</code>, and auto-generates <code>__hash__</code>. <strong>Warning:</strong> immutability is <em>shallow</em>, so a nested <code>list</code> can still mutate in-place via <code>c.items.append(4)</code>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>FrozenInstanceError</code></strong> (subclass of <code>AttributeError</code>)</span>
+        <span class="term-chip">&middot; <strong>Shallow immutability</strong> (pointers locked, mutable targets still open)</span>
+      </div>
+
+      <h4>Locked Outer Pointer vs. Mutable Inner <code>list</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day08/day08_04_frozen_shallow_immutability.png" alt="Frozen dataclass Container locking the items attribute pointer against reassignment while allowing c.items.append(4) to mutate the heap list in place" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Using a Frozen Dataclass With a Nested <code>list</code> as a Dict Key):</strong> Even with <code>frozen=True</code>, calling <code>hash(Container([1, 2]))</code> raises <code>TypeError: unhashable type: 'list'</code>! Switch nested collections to <code>tuple</code> or <code>frozenset</code> for true deep immutability.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from dataclasses import dataclass, FrozenInstanceError
+@dataclass(frozen=True)
+class Box: items: list
+b = Box([1, 2]); b.items.append(3); print(b.items)
+try: b.items = []
+except FrozenInstanceError as e: print("blocked:", type(e).__name__)'  # [1, 2, 3] / blocked: FrozenInstanceError</code></pre>
+    `,
+    tip: "Pair frozen=True with tuple fields instead of list fields whenever an instance needs to be safely cached, hashed, or shared across threads.",
+    selfCheck: [
+      { q: "What exception does assigning to a field on a @dataclass(frozen=True) raise?", a: "dataclasses.FrozenInstanceError (a subclass of AttributeError)." },
+      { q: "Why does c.items.append(4) succeed on a frozen dataclass containing a list?", a: "frozen=True locks field reassignment (the pointer), not the internal state of mutable containers it points to." },
+      { q: "How do you make a frozen dataclass with collection fields truly immutable and hashable?", a: "Store immutable containers such as tuple or frozenset instead of list or dict." }
+    ]
+  },
+  {
+    chapter: 8,
+    level: "hard",
+    title: "8.5 Dataclass Inheritance Field Ordering, <code>kw_only=True</code> &amp; Pydantic",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Generated dataclass <code>__init__</code> signatures concatenate <code>[parent fields] + [child fields]</code>. If a parent has a default value and a child adds a <em>required</em> field, Python raises <code>TypeError</code> unless you give the child a default or set <code>kw_only=True</code> (Python 3.10+).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>kw_only=True</code></strong> (Python 3.10+: avoids positional ordering conflict)</span>
+        <span class="term-chip">&middot; <strong>Pydantic <code>BaseModel</code></strong> (runtime validation + coercion at API edges)</span>
+      </div>
+
+      <h4>Why Child Required Fields Clash With Parent Defaults</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day08/day08_05_dataclass_inheritance_kw_only.png" alt="Diagram comparing broken positional concatenation (parent default before child required raises TypeError) versus fixing it with @dataclass(kw_only=True)" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Concern</th><th><code>@dataclass</code></th><th>Pydantic <code>BaseModel</code></th></tr>
+        <tr><td>Runtime validation</td><td>No (hints ignored)</td><td>Yes (<code>ValidationError</code>)</td></tr>
+        <tr><td>Type coercion</td><td>No</td><td>Yes (<code>"5" &rarr; 5</code>)</td></tr>
+        <tr><td>Dependency</td><td>Standard library</td><td>Third-party (<code>pip install pydantic</code>)</td></tr>
+        <tr><td>Sweet spot</td><td>Internal domain models</td><td>API payloads, JSON configs, user input</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>@dataclass</code> at Untrusted API Boundaries):</strong> Because dataclasses never validate types or coerce strings at runtime, malformed JSON fields slip silently deep into business logic before crashing far from the source.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from dataclasses import dataclass
+@dataclass
+class P: name: str = "default"
+try:
+    @dataclass
+    class Bad(P): value: int
+except TypeError as e:
+    print("caught:", e)'  # non-default argument 'value' follows default argument</code></pre>
+    `,
+    tip: "Clean architecture rule: Pydantic BaseModel at the outer boundary (HTTP/CLI/config), lightweight @dataclass(slots=True) inside the core domain layer.",
+    selfCheck: [
+      { q: "Why does class BadChild(ParentWithDefault): value: int raise TypeError?", a: "Dataclass __init__ puts parent fields first, placing required value after a defaulted parent parameter." },
+      { q: "Which Python 3.10+ flag lets a child dataclass keep required fields after a defaulted parent?", a: "@dataclass(kw_only=True), making child fields keyword-only." },
+      { q: "When should you pick Pydantic BaseModel over stdlib @dataclass?", a: "At system boundaries (APIs, config files, untrusted input) where runtime validation, coercion, and JSON serialization matter." }
+    ]
+  },
+  {
+    chapter: 8,
+    level: "beginner",
+    title: "8.6 Immutable Updates With <code>dataclasses.replace()</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Frozen dataclasses never mutate in-place. Instead, <code>dataclasses.replace(config, threads=16)</code> returns a <strong>brand-new instance</strong> with just those overridden fields changed while leaving the original safely untouched!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>dataclasses.replace()</code></strong> (copies fields + applies overrides into a new instance)</span>
+        <span class="term-chip">&middot; <strong>Functional / Event-sourced update</strong> (no shared-state side effects)</span>
+      </div>
+
+      <h4>Producing a New Frozen Instance via <code>replace()</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day08/day08_06_dataclasses_replace_immutable.png" alt="Diagram showing config (threads=4, unchanged) passed into dataclasses.replace(config, threads=16, timeout_ms=10000) producing a distinct new object high_perf_config" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting to Capture the Return Value):</strong> Calling <code>replace(cfg, threads=16)</code> without assigning it does <em>nothing</em> to <code>cfg</code>! Always bind the returned object (<code>fast_cfg = replace(cfg, threads=16)</code>).</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from dataclasses import dataclass, replace
+@dataclass(frozen=True)
+class Cfg: sample: str; threads: int = 4
+c1 = Cfg("S1"); c2 = replace(c1, threads=16)
+print(c1.threads, c2.threads, c1 is c2)'  # 4 16 False</code></pre>
+    `,
+    tip: "replace() even re-runs __post_init__ validation on the new instance, guaranteeing derived fields and invariants stay consistent after every update.",
+    selfCheck: [
+      { q: "Does dataclasses.replace(cfg, threads=16) mutate cfg in-place?", a: "No; it constructs and returns a new instance with the specified overrides, leaving cfg untouched." },
+      { q: "What happens to derived fields computed in __post_init__ when you call replace()?", a: "replace() calls __init__ (and therefore __post_init__) on the new instance, keeping derived fields and validations up to date." },
+      { q: "What does (c1 is replace(c1, threads=16)) evaluate to?", a: "False; replace() always returns a distinct object." }
+    ]
+  },
+  {
+    chapter: 9,
+    level: "beginner",
+    title: "9.1 Gradual Typing, Runtime Erasure &amp; Modern Syntax",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python type hints have <strong>zero effect on runtime speed or memory layout</strong>. CPython saves them in <code>__annotations__</code> and erases them from execution; only static analyzers like <code>mypy</code> or <code>pyright</code> enforce them before code ships!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>__annotations__</code></strong> (metadata dict stored on functions/classes)</span>
+        <span class="term-chip">&middot; <strong><code>list[str]</code> / <code>T | None</code></strong> (modern Python 3.10+ syntax, no <code>typing.List</code>/<code>Optional</code>)</span>
+      </div>
+
+      <h4>Static Analyzer vs. CPython Runtime Execution</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day09/day09_01_gradual_typing_erasure.png" alt="Split pipeline showing type hints inspected by Mypy/Pyright statically while CPython ignores them during bytecode execution" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Legacy (3.8)</th><th>Modern (3.10+)</th></tr>
+        <tr><td><code>typing.List[str]</code></td><td><code>list[str]</code></td></tr>
+        <tr><td><code>typing.Dict[str, int]</code></td><td><code>dict[str, int]</code></td></tr>
+        <tr><td><code>typing.Optional[float]</code></td><td><code>float | None</code></td></tr>
+        <tr><td><code>typing.Union[int, str]</code></td><td><code>int | str</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Assuming Hints Guard Bad Runtime Inputs):</strong> Calling <code>add("hi", "!")</code> on <code>def add(a: int, b: int) -&gt; int</code> returns <code>"hi!"</code> with zero error in CPython! Always validate untrusted boundary payloads explicitly.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def add(a: int, b: int) -> int: return a + b
+print(add("hi", "!"), add.__annotations__)'</code></pre>
+    `,
+    tip: "Run mypy --strict in CI so type mismatches fail the build before they ever hit production.",
+    selfCheck: [
+      { q: "Where does CPython store type annotations while skipping runtime enforcement?", a: "In the function or class __annotations__ dictionary." },
+      { q: "What happens at runtime if you pass strings to def add(a: int, b: int) -> int: return a + b?", a: "CPython runs it normally and returns the concatenated string because hints are erased during execution." },
+      { q: "What modern Python 3.10+ syntax replaces Optional[float]?", a: "float | None." }
+    ]
+  },
+  {
+    chapter: 9,
+    level: "intermediate",
+    title: "9.2 <code>Any</code> vs. <code>object</code>, <code>Literal</code>, <code>TypedDict</code> &amp; <code>TypeVar</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>Any</code> tells Mypy <em>"turn off checking completely"</em> (dangerous!), whereas <code>object</code> says <em>"any valid Python value, so narrow it with <code>isinstance()</code> before calling methods"</em> (100% type-safe!).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>Literal["A", "B"]</code></strong> (restricts values to exact constants)</span>
+        <span class="term-chip">&middot; <strong><code>TypedDict</code></strong> (static schema for plain dicts)</span>
+        <span class="term-chip">&middot; <strong><code>TypeVar</code> / <code>Generic[T]</code></strong> (reusable typed containers)</span>
+      </div>
+
+      <h4><code>Any</code> (Safety Disabled) vs. <code>object</code> (Narrowing Required)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day09/day09_02_any_vs_object_narrowing.png" alt="Comparison showing Any allowing unchecked method calls that crash at runtime versus object requiring isinstance narrowing before calling .strip()" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Construct</th><th>Use When</th></tr>
+        <tr><td><code>object</code></td><td>Accepting unknown values safely before narrowing</td></tr>
+        <tr><td><code>Literal["DEBUG", "RELEASE"]</code></td><td>Small fixed set of allowed string/int constants</td></tr>
+        <tr><td><code>TypedDict</code></td><td>Heterogeneous JSON dicts without class overhead</td></tr>
+        <tr><td><code>TypeVar</code> + <code>Generic[T]</code></td><td>Generic stacks, caches, and algorithms</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>dict[str, Any]</code> Everywhere):</strong> <code>Any</code> spreads silently through expressions and hides <code>KeyError</code> / <code>AttributeError</code> bugs from Mypy. Prefer <code>TypedDict</code> or <code>@dataclass</code>!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from typing import TypedDict, Literal
+class Payload(TypedDict):
+    chrom: str
+    mode: Literal["DEBUG", "RELEASE"]
+print(Payload(chrom="chr1", mode="RELEASE"))'</code></pre>
+    `,
+    tip: "Default to object over Any for unknown inputs: Mypy forces you to prove the type before calling any type-specific method.",
+    selfCheck: [
+      { q: "What is the key safety difference between Any and object in Mypy?", a: "Any disables type checking completely (allowing crashing calls); object only permits base object operations until narrowed with isinstance()." },
+      { q: "When is TypedDict preferred over a @dataclass?", a: "When validating heterogeneous JSON-like dictionaries without converting them into class instances." },
+      { q: "How do you restrict a parameter strictly to 'DEBUG', 'RELEASE', or 'PROFILE'?", a: "Annotate it with Literal['DEBUG', 'RELEASE', 'PROFILE']." }
+    ]
+  },
+  {
+    chapter: 9,
+    level: "intermediate",
+    title: "9.3 <code>NewType</code> Zero-Overhead Semantic Safety &amp; PEP 8 / 257",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>NewType("PatientId", str)</code> stops you from accidentally swapping <code>patient_id</code> and <code>sample_id</code> arguments in Mypy while returning a <strong>plain <code>str</code> with zero wrapper object and zero extra bytes at runtime!</strong></div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>NewType</code></strong> (static identity, runtime identity function)</span>
+        <span class="term-chip">&middot; <strong>PEP 8 naming</strong> (<code>snake_case</code>, <code>PascalCase</code>, <code>SCREAMING_SNAKE_CASE</code>)</span>
+        <span class="term-chip">&middot; <strong>PEP 257 docstrings</strong> (Google Args / Returns / Raises)</span>
+      </div>
+
+      <h4>Distinct Static Types, Identical Runtime String</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day09/day09_03_newtype_zero_overhead.png" alt="NewType showing Mypy rejecting PatientId vs SampleId swaps statically while runtime keeps a plain zero-overhead str object" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>isinstance(x, PatientId)</code>):</strong> Because <code>NewType</code> creates no real runtime class (it is just an identity function in Python), <code>isinstance(x, PatientId)</code> fails at runtime! Use it purely for static safety.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from typing import NewType
+PatientId = NewType("PatientId", str)
+p = PatientId("P_909")
+print(p, type(p), p == "P_909")'  # P_909 <class 'str'> True</code></pre>
+    `,
+    tip: "Wrap same-primitive domain IDs (UserId, OrderId, SampleId, PatientId) in NewType so argument-order bugs fail immediately during static checks.",
+    selfCheck: [
+      { q: "What is the runtime cost of PatientId = NewType('PatientId', str); p = PatientId('P9')?", a: "Zero extra wrapper overhead: p is just the plain str 'P9'." },
+      { q: "What bug does NewType prevent in functions taking (patient_id, sample_id)?", a: "Mypy catches accidental argument swaps even though both values are strings at runtime." },
+      { q: "Can you pass a NewType to isinstance() at runtime?", a: "No; NewType is not a real runtime class, only a static typing marker." }
+    ]
+  },
+  {
+    chapter: 9,
+    level: "hard",
+    title: "9.4 Defensive Exceptions, <code>raise ... from</code> Chaining &amp; Bare <code>except:</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Build a clean module exception tree under a base class (<code>BasePipelineError</code>), always wrap low-level failures using <code>raise DomainError(...) from err</code> to preserve <code>__cause__</code>, and <strong>never write bare <code>except:</code></strong> (it traps Ctrl+C!).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>from err</code></strong> (sets <code>__cause__</code>, preserves root traceback)</span>
+        <span class="term-chip">&middot; <strong><code>from None</code></strong> (sets <code>__cause__ = None</code>, <code>__suppress_context__ = True</code>)</span>
+      </div>
+
+      <h4>Explicit Exception Chaining With <code>__cause__</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day09/day09_04_exception_chaining_cause.png" alt="Diagram contrasting raise DomainError from err (preserves FileNotFoundError in __cause__) versus raise ... from None (suppresses internal context)" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Pattern</th><th>Effect</th></tr>
+        <tr><td><code>except:</code> (bare)</td><td>Swallows <code>KeyboardInterrupt</code> &amp; <code>SystemExit</code> (avoid!)</td></tr>
+        <tr><td><code>except Exception as err:</code></td><td>Safe broad catch; signals still terminate cleanly</td></tr>
+        <tr><td><code>raise HighLevel(...) from err</code></td><td>Attaches <code>err</code> to <code>__cause__</code></td></tr>
+        <tr><td><code>raise PermissionError(...) from None</code></td><td>Hides noisy/sensitive internal details</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Bare <code>except:</code> in Worker/Cluster Jobs):</strong> Catching bare <code>except:</code> traps <code>SystemExit</code> and <code>KeyboardInterrupt</code>, preventing Ctrl+C and job schedulers from terminating stuck processes cleanly!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'try:
+    try: int("bad")
+    except ValueError as e: raise RuntimeError("parse failed") from e
+except RuntimeError as outer:
+    print("cause:", type(outer.__cause__).__name__)
+try:
+    try: 1/0
+    except ZeroDivisionError: raise PermissionError("denied") from None
+except PermissionError as p:
+    print("suppressed:", p.__cause__, p.__suppress_context__)'</code></pre>
+    `,
+    tip: "Give every package a root BaseXxxError(Exception) so callers can catch your whole domain cleanly without catching unrelated bugs.",
+    selfCheck: [
+      { q: "Why is a bare except: clause dangerous in long-running services?", a: "It catches BaseException subclasses including KeyboardInterrupt and SystemExit, blocking graceful shutdown." },
+      { q: "Which exception attribute stores the original error when using raise DomainError(...) from err?", a: "__cause__." },
+      { q: "What does raise PermissionError('denied') from None set?", a: "__cause__ = None and __suppress_context__ = True, hiding internal implementation details from the traceback." }
+    ]
+  },
+  {
+    chapter: 9,
+    level: "hard",
+    title: "9.5 <code>ParamSpec</code> Decorator Signatures &amp; <code>Self</code> Fluent Builders",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> A decorator typed with <code>(*args, **kwargs)</code> blinds Mypy to the wrapped function's real parameters. <code>ParamSpec</code> (Python 3.10+) threads the exact signature straight through, while <code>Self</code> (Python 3.11+) keeps fluent builder chains returning the <em>subclass</em> type!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>P = ParamSpec("P")</code></strong> (captures full parameter list)</span>
+        <span class="term-chip">&middot; <strong><code>*args: P.args, **kwargs: P.kwargs</code></strong> (required paired spelling)</span>
+        <span class="term-chip">&middot; <strong><code>typing.Self</code></strong> (binds to actual caller class in subclasses)</span>
+      </div>
+
+      <h4>Threading Signatures Through Decorators With <code>ParamSpec</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day09/day09_05_paramspec_signature_threading.png" alt="Comparison showing decorator without ParamSpec erasing parameter types to (*args, **kwargs) versus with ParamSpec preserving exact parameter names, defaults, and keyword-only flags" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>P</code> Without <code>.args</code> / <code>.kwargs</code>):</strong> Mypy requires both <code>*args: P.args</code> and <code>**kwargs: P.kwargs</code> together on the wrapper function. Writing <code>*args: P</code> fails static checking!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># In Python 3.10+ (or via typing_extensions on 3.9):
+from typing import ParamSpec, TypeVar, Callable
+import functools
+P = ParamSpec("P"); R = TypeVar("R")
+def audit(fn: Callable[P, R]) -> Callable[P, R]:
+    @functools.wraps(fn)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        return fn(*args, **kwargs)
+    return wrapper</code></pre>
+    `,
+    tip: "On Python 3.9/3.10 projects that want Self today, write from __future__ import annotations and import Self from typing_extensions.",
+    selfCheck: [
+      { q: "Why do naive (*args, **kwargs) decorators weaken Mypy checking?", a: "They erase the wrapped function's parameter names, types, and keyword-only constraints." },
+      { q: "What exact parameter annotations must a ParamSpec decorator wrapper use?", a: "def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:." },
+      { q: "What problem does typing.Self solve in fluent builder classes?", a: "Subclasses calling inherited builder methods keep their subclass return type instead of widening back to the base class." }
+    ]
+  },
+  {
+    chapter: 9,
+    level: "hard",
+    title: "9.6 Type Narrowing With <code>isinstance</code> &amp; <code>TypeGuard</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Mypy automatically narrows a variable inside <code>if isinstance(x, str):</code>, but <code>isinstance</code> cannot inspect <em>inside</em> generic collections like <code>list[str]</code>. Returning <code>TypeGuard[list[str]]</code> (Python 3.10+) teaches Mypy your custom predicate!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>isinstance()</code> narrowing</strong> (built into Mypy for single objects)</span>
+        <span class="term-chip">&middot; <strong><code>TypeGuard[T]</code></strong> (custom predicate narrowing for collections/complex rules)</span>
+      </div>
+
+      <h4>Narrowing Collection Contents With <code>TypeGuard[list[str]]</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day09/day09_06_typeguard_collection_narrowing.png" alt="Side-by-side showing isinstance narrowing a single variable versus TypeGuard narrowing list[unknown] to list[str] so data[0].upper() passes Mypy" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Empty List Passing <code>all(...)</code>):</strong> <code>all(isinstance(i, str) for i in [])</code> returns <code>True</code> vacuously, which is fine for <code>list[str]</code> iteration, though remember <code>data[0]</code> still requires a non-empty check!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Python 3.10+ (or typing_extensions.TypeGuard on 3.9):
+def is_list_of_str(val):
+    return isinstance(val, list) and all(isinstance(x, str) for x in val)
+print(is_list_of_str(["a", "b"]), is_list_of_str([1, "b"]))  # True False</code></pre>
+    `,
+    tip: "Combine isinstance() checks for top-level unions (int | str | None) with TypeGuard predicates whenever validating homogeneous lists or dict payloads.",
+    selfCheck: [
+      { q: "What can TypeGuard[list[str]] express that isinstance() cannot?", a: "Narrowing the element types inside a generic collection (or arbitrary custom predicate logic)." },
+      { q: "What does Mypy automatically do inside if isinstance(val, str): when val is typed as object?", a: "It narrows val to str inside the block, allowing safe calls like val.strip()." },
+      { q: "What does is_list_of_str([]) return if written as all(isinstance(x, str) for x in val)?", a: "True (vacuously true for empty iterables), so still guard against IndexError before indexing [0]." }
+    ]
+  },
+  {
+    chapter: 10,
+    level: "beginner",
+    title: "10.1 CPython 3-Layer <code>_io</code> Stack &amp; Explicit UTF-8",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When you open a text file in Python, you actually get a 3-layer stack in C: <code>TextIOWrapper</code> decodes UTF-8, <code>BufferedReader</code> grabs <strong>8 KiB chunks</strong> to cut OS syscalls, and <code>FileIO</code> talks to the kernel file descriptor (FD).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>File descriptor (FD)</strong> (integer OS handle)</span>
+        <span class="term-chip">&middot; <strong>8 KiB buffer</strong> (<code>io.DEFAULT_BUFFER_SIZE = 8192</code>)</span>
+        <span class="term-chip">&middot; <strong><code>encoding="utf-8"</code></strong> (always pass explicitly!)</span>
+      </div>
+
+      <h4>CPython 3-Layer Text I/O Architecture</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day10/day10_01_cpython_3layer_io.png" alt="Layered diagram showing User Code -> TextIOWrapper (UTF-8) -> BufferedReader (8 KiB RAM buffer) -> FileIO (raw OS syscalls) -> Kernel FD" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Mode</th><th>Top Layer</th><th>Behavior</th></tr>
+        <tr><td><code>"r"</code> / <code>"w"</code></td><td><code>TextIOWrapper</code></td><td>Decodes/encodes bytes &harr; <code>str</code></td></tr>
+        <tr><td><code>"rb"</code> / <code>"wb"</code></td><td><code>BufferedReader</code> / <code>Writer</code></td><td>Raw <code>bytes</code>, zero decoding cost</td></tr>
+        <tr><td><code>buffering=0</code> (binary)</td><td><code>FileIO</code></td><td>Unbuffered raw OS syscall per call</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Omitting <code>encoding="utf-8"</code>):</strong> Python falls back to <code>locale.getpreferredencoding()</code> (often <code>cp1252</code> on Windows vs. <code>UTF-8</code> on Linux/macOS), silently corrupting non-ASCII text or throwing <code>UnicodeDecodeError</code> across machines.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import io; print("default buf:", io.DEFAULT_BUFFER_SIZE)'  # 8192</code></pre>
+    `,
+    tip: "In Python 3, always pass encoding='utf-8' on every text open(), Path.read_text(), and Path.write_text() call.",
+    selfCheck: [
+      { q: "What is the layer order from user code down to the OS kernel for open(p, 'r')?", a: "TextIOWrapper -> BufferedReader -> FileIO -> OS kernel read()." },
+      { q: "What is CPython's default BufferedReader chunk size?", a: "8,192 bytes (8 KiB), amortizing user/kernel syscall switches." },
+      { q: "Why should you always specify encoding='utf-8' explicitly?", a: "Without it, open() depends on the OS locale default, which breaks portability across Windows/Linux/macOS." }
+    ]
+  },
+  {
+    chapter: 10,
+    level: "intermediate",
+    title: "10.2 Context Managers (<code>__enter__</code>/<code>__exit__</code>, <code>@contextmanager</code> &amp; <code>ExitStack</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python's <code>with</code> block works like Java's <code>try-with-resources</code> or C++ RAII: <code>__exit__</code> is <strong>guaranteed to run</strong> even when an exception crashes the body. Use <code>contextlib.ExitStack</code> when you open a dynamic number of files at runtime!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>__exit__(exc_type, exc_val, exc_tb)</code></strong> (returns <code>True</code> to suppress error)</span>
+        <span class="term-chip">&middot; <strong><code>@contextmanager</code></strong> (single-<code>yield</code> generator shortcut)</span>
+        <span class="term-chip">&middot; <strong><code>ExitStack</code></strong> (manages N dynamic resources)</span>
+      </div>
+
+      <h4>Normal vs. Exception Exit Lifecycle</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day10/day10_02_context_manager_exit_flow.png" alt="Flowchart showing __enter__ binding resource, normal exit calling __exit__(None, None, None), and exception path calling __exit__(typ, val, tb) with False propagating or True suppressing" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Accidentally Returning <code>True</code> From <code>__exit__</code>):</strong> Returning a truthy value from <code>__exit__</code> <em>silently swallows exceptions</em> raised inside the <code>with</code> block! Return <code>False</code> or <code>None</code> unless suppression is genuinely intended.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'class CM:
+    def __enter__(self): print("enter"); return self
+    def __exit__(self, t, v, tb): print("exit:", t.__name__ if t else None); return False
+with CM(): pass
+try:
+    with CM(): raise ValueError("boom")
+except ValueError: print("propagated")'</code></pre>
+    `,
+    tip: "With contextlib.ExitStack, stack.enter_context(open(p)) closes all opened handles in reverse (LIFO) order even if opening file #37 fails.",
+    selfCheck: [
+      { q: "What happens if __exit__ returns True after an exception occurs inside the with block?", a: "The exception is suppressed and execution continues after the with block." },
+      { q: "When should you reach for contextlib.ExitStack?", a: "When managing a dynamic, runtime-determined number of files or context managers cleanly." },
+      { q: "What arguments does __exit__ receive when a with block exits normally without errors?", a: "(None, None, None)." }
+    ]
+  },
+  {
+    chapter: 10,
+    level: "hard",
+    title: "10.3 Zero-Copy <code>mmap</code> &amp; Modern <code>pathlib.Path</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> For multi-gigabyte binary indices or reference files, <code>mmap.mmap()</code> maps the file straight into your process's virtual address space so <code>mm[100:200]</code> reads directly from the OS page cache with <strong>zero extra <code>read()</code> copies</strong>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>mmap.ACCESS_READ</code></strong> (read-only virtual mapping)</span>
+        <span class="term-chip">&middot; <strong><code>pathlib.Path</code></strong> (PEP 428: <code>/</code> join operator, <code>.stem</code>, <code>.suffix</code>, <code>.parent</code>)</span>
+      </div>
+
+      <h4>Standard <code>read()</code> Copy vs. Zero-Copy <code>mmap</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day10/day10_03_mmap_zero_copy_virtual_mem.png" alt="Comparison showing standard read() copying from disk to kernel page cache to user buffer versus mmap mapping kernel page cache directly into virtual address space" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th><code>Path("/data/runs/sample.vcf")</code></th><th>Value</th></tr>
+        <tr><td><code>.parent</code></td><td><code>Path("/data/runs")</code></td></tr>
+        <tr><td><code>.name</code></td><td><code>"sample.vcf"</code></td></tr>
+        <tr><td><code>.stem</code></td><td><code>"sample"</code></td></tr>
+        <tr><td><code>.suffix</code></td><td><code>".vcf"</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting to Close <code>mmap</code>):</strong> Always wrap <code>mmap.mmap(...)</code> inside a <code>with</code> block so virtual mappings and file descriptors are released promptly (especially critical on Windows where mapped files cannot be deleted).</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from pathlib import Path
+p = Path("/data/runs/sample.vcf")
+print(p.parent, "|", p.name, "|", p.stem, "|", p.suffix)'</code></pre>
+    `,
+    tip: "Use mmap.mmap(f.fileno(), length=0, access=mmap.ACCESS_READ) for fast binary .find() and slicing across 10+ GB files without blowing RAM.",
+    selfCheck: [
+      { q: "How does mmap reduce overhead on massive binary files?", a: "It maps the OS page cache directly into the process virtual address space, eliminating extra kernel-to-user read() buffer copies." },
+      { q: "What does Path('/data/runs/sample.vcf').stem return?", a: "'sample' (filename without its final extension)." },
+      { q: "What does length=0 mean in mmap.mmap(f.fileno(), length=0, access=mmap.ACCESS_READ)?", a: "Map the entire file." }
+    ]
+  },
+  {
+    chapter: 10,
+    level: "beginner",
+    title: "10.4 <code>for line in f:</code> Streaming vs. <code>readlines()</code> OOM &amp; Flushing",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Calling <code>f.readlines()</code> on a 50 GB file tries to materialize every line into one giant RAM list and gets OOM-killed. Iterating <code>for line in f:</code> keeps <strong>constant <code>O(1)</code> memory</strong> using CPython's internal 8 KiB buffer!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>for line in f:</code></strong> (<code>O(1)</code> lazy line iterator)</span>
+        <span class="term-chip">&middot; <strong><code>f.flush()</code></strong> (pushes user-space buffer to OS kernel)</span>
+      </div>
+
+      <h4><code>readlines()</code> Memory Spike vs. Constant Streaming</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day10/day10_04_readlines_oom_vs_streaming.png" alt="Memory comparison showing f.readlines() loading a massive list into RAM until OOM kill versus for line in f keeping flat O(1) memory" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Unflushed Writes Invisible to Subprocesses):</strong> Data passed to <code>f.write()</code> stays in CPython's 8 KiB user-space buffer until the buffer fills, the file closes, or you call <code>f.flush()</code>. Another process reading the file early sees empty or stale contents!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import tempfile, os
+fd, p = tempfile.mkstemp(); os.close(fd)
+with open(p, "w", encoding="utf-8") as f:
+    f.write("hello\\n")
+    print("before flush bytes:", os.path.getsize(p))
+    f.flush()
+    print("after flush bytes:", os.path.getsize(p))
+os.unlink(p)'</code></pre>
+    `,
+    tip: "Reserve f.read() and Path.read_text() strictly for tiny configs (< 10 MB); stream everything else line by line.",
+    selfCheck: [
+      { q: "Why does f.readlines() crash on 50 GB logs while for line in f: finishes smoothly?", a: "readlines() allocates a Python list holding every line simultaneously (O(N) RAM); for line in f yields one line at a time (O(1) RAM)." },
+      { q: "When does CPython flush BufferedWriter data to the OS kernel automatically?", a: "When the 8 KiB buffer fills up, when the file is closed, or when f.flush() is called explicitly." },
+      { q: "What happens if a subprocess reads a file while the parent still holds small unflushed writes?", a: "The subprocess sees an empty or incomplete file." }
+    ]
+  },
+  {
+    chapter: 10,
+    level: "hard",
+    title: "10.5 Atomic File Writes (Temp File + <code>fsync</code> + <code>os.replace</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> If a job crashes halfway through writing <code>output.json</code>, downstream readers choke on corrupt half-JSON. Instead, write to a temp file in the <strong>same directory</strong>, call <code>flush() + os.fsync()</code>, then swap atomically with <code>os.replace()</code>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Same directory = same filesystem</strong> (guarantees atomic rename syscall)</span>
+        <span class="term-chip">&middot; <strong><code>os.fsync(fd)</code></strong> (pushes dirty OS pages to disk)</span>
+        <span class="term-chip">&middot; <strong><code>os.replace()</code></strong> (atomic on both POSIX &amp; Windows)</span>
+      </div>
+
+      <h4>Crash-Safe Atomic Replacement</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day10/day10_05_atomic_file_write_rename.png" alt="Diagram showing writing to output.json.tmp, flushing and fsyncing to disk, then atomically swapping over output.json via os.replace so readers never see partial files" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>Path.rename()</code> on Windows or Temp in <code>/tmp</code>):</strong> Writing the temp file to <code>/tmp</code> fails with cross-device link error (<code>EXDEV</code>) if target is on another mount; and <code>Path.rename()</code> isn't atomic overwrite on Windows. Use same-directory temp + <code>os.replace()</code>!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import os, tempfile, pathlib
+d = pathlib.Path(tempfile.mkdtemp()); t = d / "out.json"
+fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    f.write("{\"ok\": true}"); f.flush(); os.fsync(f.fileno())
+os.replace(tmp, t); print(t.read_text(encoding="utf-8"))
+t.unlink(); d.rmdir()'</code></pre>
+    `,
+    tip: "Wrap atomic writes in try/except that deletes the orphaned .tmp file before re-raising on any failure.",
+    selfCheck: [
+      { q: "Why must the temp file for an atomic write be created in the same directory as the target?", a: "So both paths reside on the same filesystem mount, guaranteeing the rename/replace happens as one atomic OS syscall." },
+      { q: "Why prefer os.replace() over Path.rename()?", a: "os.replace() atomically overwrites existing targets on both POSIX and Windows." },
+      { q: "What does os.fsync(f.fileno()) do before the swap?", a: "Forces the OS kernel to flush dirty buffered pages down to physical storage so a power loss cannot leave a zero-byte file after rename." }
+    ]
+  },
+  {
+    chapter: 10,
+    level: "intermediate",
+    title: "10.6 Compressed Streams (<code>gzip</code>), CSV, JSON/JSONL &amp; <code>tomllib</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>gzip.open(path, "rt", encoding="utf-8")</code> decompresses multi-GB <code>.fastq.gz</code> / <code>.vcf.gz</code> files on the fly in fixed chunks (<strong><code>O(1)</code> RAM!</strong>). Pair that with <code>csv.reader</code>, line-delimited <strong>JSONL</strong>, and stdlib <code>tomllib</code> (Python 3.11+).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>"rt"</code> / <code>"wt"</code></strong> (text mode for <code>gzip</code>/<code>bz2</code>/<code>lzma</code>)</span>
+        <span class="term-chip">&middot; <strong>JSONL</strong> (one JSON object per line for streaming)</span>
+        <span class="term-chip">&middot; <strong><code>tomllib</code></strong> (Python 3.11+ read-only TOML parser)</span>
+      </div>
+
+      <h4>On-the-Fly <code>gzip</code> Streaming Decompression</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day10/day10_06_gzip_streaming_chunks.png" alt="Pipeline showing compressed bytes on disk passing through gzip.open into one fixed decompressed chunk at a time consumed line-by-line via for line in f" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th><code>json</code> Function</th><th>Input</th><th>Purpose</th></tr>
+        <tr><td><code>json.loads(s)</code></td><td><code>str</code> / <code>bytes</code></td><td>Parse JSON already in memory</td></tr>
+        <tr><td><code>json.load(f)</code></td><td>File object</td><td>Parse JSON directly from open file</td></tr>
+        <tr><td><code>json.dumps(d)</code></td><td>Python object</td><td>Serialize to JSON string</td></tr>
+        <tr><td><code>json.dump(d, f)</code></td><td>Object + file</td><td>Write JSON straight to open file</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Default <code>gzip.open</code> Binary Mode):</strong> Calling <code>gzip.open(path)</code> without <code>"rt"</code> defaults to <code>"rb"</code>, yielding raw <code>bytes</code> instead of <code>str</code> lines! Always specify <code>"rt"</code> + <code>encoding="utf-8"</code> for text formats.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import gzip, tempfile, os
+fd, p = tempfile.mkstemp(suffix=".gz"); os.close(fd)
+with gzip.open(p, "wt", encoding="utf-8") as f: f.write("line1\\nline2\\n")
+with gzip.open(p, "rt", encoding="utf-8") as f: print([l.rstrip() for l in f])
+os.unlink(p)'  # ['line1', 'line2']</code></pre>
+    `,
+    tip: "Use JSON Lines (JSONL) instead of giant top-level JSON arrays for log pipelines so every record streams cleanly in O(1) memory.",
+    selfCheck: [
+      { q: "What mode string opens a .gz file for UTF-8 line-by-line text reading?", a: "'rt' with encoding='utf-8' (plain gzip.open defaults to binary 'rb')." },
+      { q: "What is the difference between json.loads() and json.load()?", a: "json.loads() parses a string/bytes in memory; json.load() reads directly from a file-like object." },
+      { q: "Which stdlib module added in Python 3.11 parses pyproject.toml files?", a: "tomllib (read-only)." }
+    ]
+  },
+  {
+    chapter: 11,
+    level: "beginner",
+    title: "11.1 Three Concurrency Models: Threading, Multiprocessing &amp; Asyncio",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python offers three concurrency tools because of the GIL: <strong>threading</strong> interleaves blocking I/O on one shared heap, <strong>multiprocessing</strong> runs separate heaps &amp; GILs across CPU cores, and <strong>asyncio</strong> multiplexes tens of thousands of cooperative tasks on one thread!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Concurrency</strong> (interleaved progress)</span>
+        <span class="term-chip">&middot; <strong>Parallelism</strong> (simultaneous multi-core compute)</span>
+        <span class="term-chip">&middot; <strong>Task RAM</strong> (~2 KiB <code>asyncio</code> vs. ~8 MB OS thread vs. ~20-50 MB process)</span>
+      </div>
+
+      <h4>Python's Three Concurrency Architectures</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day11/day11_01_three_concurrency_models.png" alt="Side-by-side diagram comparing threading (shared heap, serialized by GIL), multiprocessing (separate heaps and GILs per core), and asyncio (single thread event loop running cooperative tasks)" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Model</th><th>Bypasses GIL?</th><th>Overhead</th><th>Best For</th></tr>
+        <tr><td><code>threading</code></td><td>No (bytecode)</td><td>~8 MB stack</td><td>Blocking I/O &amp; sync APIs</td></tr>
+        <tr><td><code>multiprocessing</code></td><td><strong>Yes</strong></td><td>~20-50 MB / proc</td><td>Pure Python CPU loops</td></tr>
+        <tr><td><code>asyncio</code></td><td>No (1 thread)</td><td>~2 KiB / task</td><td>1,000s+ concurrent sockets</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Using Threads for Pure Python CPU Loops):</strong> Running 4 threads on CPU-bound Python bytecode often executes <em>slower</em> than 1 thread due to GIL contention and context-switch overhead!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import os, sys; print("CPUs:", os.cpu_count(), "| switch interval:", sys.getswitchinterval())'</code></pre>
+    `,
+    tip: "Pick ThreadPoolExecutor for simple blocking I/O, asyncio for huge socket concurrency, and ProcessPoolExecutor for pure-Python CPU work.",
+    selfCheck: [
+      { q: "What is the key difference between concurrency and parallelism?", a: "Concurrency interleaves multiple tasks over time; parallelism executes them simultaneously on separate CPU cores." },
+      { q: "Roughly how much memory does one asyncio task take compared to an OS thread?", a: "About 2 KiB per asyncio task versus roughly 8 MB per OS thread stack." },
+      { q: "Which concurrency model bypasses the GIL for pure Python CPU loops (with GIL enabled)?", a: "multiprocessing / ProcessPoolExecutor (each worker has its own heap and GIL)." }
+    ]
+  },
+  {
+    chapter: 11,
+    level: "intermediate",
+    title: "11.2 The GIL, <code>ob_refcnt</code> &amp; Automatic Release Points",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> CPython's Global Interpreter Lock (GIL) is one mutex protecting reference-count updates (<code>ob_refcnt</code>) so single-threaded Python stays fast without atomic bus traffic on every pointer change. CPython drops the GIL every <strong>5 ms</strong>, and <strong>automatically during blocking OS I/O and C extensions (NumPy/zlib)!</strong></div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>sys.getswitchinterval()</code></strong> (default <code>0.005</code> s = 5 ms)</span>
+        <span class="term-chip">&middot; <strong>Automatic release</strong> (blocking I/O, <code>time.sleep</code>, NumPy/SciPy/<code>gzip</code>)</span>
+      </div>
+
+      <h4>When CPython Holds vs. Releases the GIL</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day11/day11_02_gil_refcnt_release.png" alt="Timeline showing Thread 1 holding the GIL during Python bytecode, then automatically releasing it during OS I/O or NumPy C computation so Thread 2 runs concurrently" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Thinking NumPy Always Needs Multiprocessing):</strong> Heavy C extensions like NumPy, SciPy, OpenBLAS, and <code>zlib</code> explicitly release the GIL in C, so threads can run them in true multi-core parallel with zero <code>pickle</code> cost!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import time
+from concurrent.futures import ThreadPoolExecutor
+t0 = time.perf_counter()
+with ThreadPoolExecutor(5) as ex: list(ex.map(time.sleep, [0.1]*10))
+print(f"10 x 0.1s sleeps in {time.perf_counter()-t0:.2f}s (GIL released!)")'</code></pre>
+    `,
+    tip: "Threads shine whenever your code spends most of its wall time waiting on sockets, disks, databases, or GIL-releasing C libraries.",
+    selfCheck: [
+      { q: "What memory-management problem does the GIL solve in standard CPython?", a: "It protects non-atomic ob_refcnt reference-count updates from multi-threaded race conditions without slowing single-threaded execution." },
+      { q: "What are the two major cases where CPython releases the GIL automatically?", a: "Blocking OS I/O calls (files, sockets, sleep) and GIL-releasing C extensions (NumPy, SciPy, zlib, OpenCV)." },
+      { q: "What is the default GIL thread switch interval?", a: "5 milliseconds (0.005 seconds)." }
+    ]
+  },
+  {
+    chapter: 11,
+    level: "intermediate",
+    title: "11.3 <code>ThreadPoolExecutor</code>, Race Conditions &amp; <code>threading.Lock</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> The GIL does <strong>NOT</strong> make your Python code thread-safe! A line like <code>self.value += 1</code> compiles to multiple bytecodes (load, add, store); CPython can switch threads right in the middle and drop updates unless guarded by <code>with self._lock:</code>.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>ThreadPoolExecutor</code></strong> (<code>submit</code> + <code>as_completed</code>)</span>
+        <span class="term-chip">&middot; <strong><code>threading.Lock</code></strong> (context-managed mutex for shared mutations)</span>
+      </div>
+
+      <h4>Lost Update Race Condition vs. <code>threading.Lock</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day11/day11_03_threading_race_vs_lock.png" alt="Diagram showing two threads interleaving value += 1 without a lock causing a lost update versus serializing cleanly with threading.Lock" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>threading.Lock</code> Inside <code>asyncio</code>):</strong> Holding a blocking <code>threading.Lock</code> inside an <code>async def</code> coroutine stalls the entire event-loop thread! Always use <code>asyncio.Lock</code> inside coroutines.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import threading
+val = 0; lock = threading.Lock()
+def inc():
+    global val
+    for _ in range(10000):
+        with lock: val += 1
+ts = [threading.Thread(target=inc) for _ in range(4)]
+[t.start() for t in ts]; [t.join() for t in ts]
+print("locked total:", val)'  # 40000</code></pre>
+    `,
+    tip: "Always acquire locks with a context manager (with self._lock:) so exceptions never leave a mutex permanently locked.",
+    selfCheck: [
+      { q: "Why is self.value += 1 still unsafe across threads even with the GIL enabled?", a: "It executes as multiple bytecode steps (load, add, store); the GIL can switch threads between them, causing lost updates." },
+      { q: "Why should you use with self._lock: instead of manual acquire()/release()?", a: "The context manager guarantees lock release even if an exception occurs inside the critical section." },
+      { q: "Can you safely use threading.Lock to coordinate asyncio coroutines?", a: "No; blocking synchronization primitives stall the single event-loop thread. Use asyncio.Lock instead." }
+    ]
+  },
+  {
+    chapter: 11,
+    level: "hard",
+    title: "11.4 <code>asyncio</code>, <code>TaskGroup</code> (3.11+), <code>Semaphore</code> &amp; <code>to_thread()</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>asyncio</code> runs thousands of I/O tasks on <strong>one thread</strong> via cooperative <code>await</code>. Use <code>async with asyncio.TaskGroup():</code> (Python 3.11+) for structured cleanup, <code>asyncio.Semaphore(N)</code> to rate-limit, and <code>await asyncio.to_thread(fn)</code> whenever you must call blocking code!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>TaskGroup</code></strong> (Python 3.11+: structured concurrency)</span>
+        <span class="term-chip">&middot; <strong><code>asyncio.Semaphore(N)</code></strong> (caps concurrent coroutines)</span>
+        <span class="term-chip">&middot; <strong><code>asyncio.Queue</code></strong> (backpressured async producer/consumer)</span>
+      </div>
+
+      <h4>Non-Blocking <code>TaskGroup</code> vs. Blocking the Event Loop</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day11/day11_04_asyncio_taskgroup_event_loop.png" alt="Event loop timeline showing async tasks interleaving cleanly during await asyncio.sleep versus a blocking time.sleep freezing all other tasks" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Calling <code>time.sleep()</code> or <code>requests.get()</code> in <code>async def</code>):</strong> A single synchronous blocking call freezes the entire single-threaded event loop, stalling every other concurrent connection!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import asyncio, time
+async def fetch(i): await asyncio.sleep(0.05); return i
+async def main():
+    t0 = time.perf_counter()
+    sem = asyncio.Semaphore(3)
+    async def limited(i):
+        async with sem: return await fetch(i)
+    res = await asyncio.gather(*(limited(i) for i in range(6)))
+    print(res, f"in {time.perf_counter()-t0:.2f}s")
+asyncio.run(main())'  # ~0.10s (2 waves of 3!)</code></pre>
+    `,
+    tip: "On Python 3.11+, prefer async with asyncio.TaskGroup() over bare gather() so one failing task cancels siblings cleanly without orphan tasks.",
+    selfCheck: [
+      { q: "What happens if a coroutine calls time.sleep(2) instead of await asyncio.sleep(2)?", a: "The entire single-threaded event loop freezes for 2 seconds, blocking every other task." },
+      { q: "How do you safely call a blocking synchronous library inside an async def function?", a: "Offload it with await asyncio.to_thread(blocking_fn, *args)." },
+      { q: "Which primitive caps an asyncio pool to at most N simultaneous calls?", a: "asyncio.Semaphore(N) used via async with sem:." }
+    ]
+  },
+  {
+    chapter: 11,
+    level: "hard",
+    title: "11.5 <code>ProcessPoolExecutor</code>, <code>spawn</code> Guard &amp; Zero-Copy <code>shared_memory</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Processes do not share heap RAM, so passing a 500 MB array into <code>ProcessPoolExecutor</code> normally copies it via <code>pickle</code>! For huge arrays, map the exact same physical RAM bytes into both processes using <code>multiprocessing.shared_memory</code>.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>if __name__ == "__main__":</code></strong> (mandatory for <code>spawn</code> on macOS/Windows)</span>
+        <span class="term-chip">&middot; <strong><code>shared_memory.SharedMemory</code></strong> (zero-copy IPC bytes)</span>
+        <span class="term-chip">&middot; <strong><code>shm.unlink()</code></strong> (frees the OS block after <code>close()</code>)</span>
+      </div>
+
+      <h4>Zero-Copy Shared Memory Across Worker Processes</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day11/day11_05_shared_memory_zero_copy.png" alt="Diagram showing Process A and Process B mapping the exact same physical OS RAM block into their virtual address spaces with zero pickle copying" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting <code>shm.unlink()</code> or <code>__main__</code> Guard):</strong> Without <code>if __name__ == "__main__":</code>, macOS/Windows <code>spawn</code> workers re-import the script and recurse forever. Without <code>shm.unlink()</code>, the OS shared memory block leaks after your script exits!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from multiprocessing import shared_memory; import struct
+shm = shared_memory.SharedMemory(create=True, size=16)
+struct.pack_into("4i", shm.buf, 0, 10, 20, 30, 40)
+print(struct.unpack_from("4i", shm.buf, 0))
+shm.close(); shm.unlink()'  # (10, 20, 30, 40)</code></pre>
+    `,
+    tip: "Instead of pickling huge input lists into ProcessPoolExecutor, pass file paths or shared_memory names and let workers load/slice directly.",
+    selfCheck: [
+      { q: "Why does multiprocessing normally copy data between parent and worker processes?", a: "Each process has an isolated heap, so arguments and return values are serialized with pickle across IPC pipes." },
+      { q: "What does shm.unlink() do that shm.close() alone does not?", a: "close() detaches one process; unlink() actually destroys and frees the underlying OS shared memory block." },
+      { q: "Why is if __name__ == '__main__': required on macOS/Windows with multiprocessing?", a: "The spawn start method re-imports the main module in every child process, causing infinite process spawning without the guard." }
+    ]
+  },
+  {
+    chapter: 11,
+    level: "hard",
+    title: "11.6 Python 3.13 Free-Threaded Builds (PEP 703)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Starting in <strong>Python 3.13</strong>, experimental free-threaded builds (<code>python3.13t</code>, PEP 703) let you disable the GIL completely so CPU-bound Python threads finally run in parallel across all cores!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>PYTHON_GIL=0</code> / <code>-X gil=0</code></strong> (disables GIL in <code>python3.13t</code>)</span>
+        <span class="term-chip">&middot; <strong><code>sys._is_gil_enabled()</code></strong> (Python 3.13+ runtime check)</span>
+      </div>
+
+      <h4>Standard GIL Build vs. PEP 703 Free-Threaded Build</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day11/day11_06_pep703_free_threaded_gil.png" alt="Comparison showing standard CPython serializing CPU threads behind the GIL versus PEP 703 free-threaded mode running threads in parallel using atomic reference counting" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Feature</th><th>Standard GIL On</th><th>PEP 703 Free-Threaded</th></tr>
+        <tr><td>CPU-bound threads</td><td>Serialized</td><td>True multi-core parallel</td></tr>
+        <tr><td>Refcounting</td><td>Protected by GIL</td><td>Atomic ops (~5-10% single-thread cost)</td></tr>
+        <tr><td>C extensions</td><td>Safe by default</td><td>Must opt in as thread-safe</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Assuming Every C Extension Is Safe Under <code>python3.13t</code>):</strong> Importing a C extension that has not declared free-thread safety either automatically re-enables the GIL or risks subtle data races!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys
+print("GIL enabled:", sys._is_gil_enabled() if hasattr(sys, "_is_gil_enabled") else "True (Python < 3.13)")'</code></pre>
+    `,
+    tip: "Keep ProcessPoolExecutor for production CPU workloads until your C-extension stack explicitly certifies Python 3.13+/3.14+ free-threaded support.",
+    selfCheck: [
+      { q: "Which Python 3.13+ helper checks whether the GIL is currently enabled?", a: "sys._is_gil_enabled()." },
+      { q: "Why does free-threaded Python pay a ~5-10% single-threaded overhead?", a: "Reference count updates require atomic CPU instructions instead of cheap non-atomic increments protected by the GIL." },
+      { q: "What happens with older C extensions on python3.13t?", a: "They must explicitly opt in as free-thread safe; otherwise the runtime re-enables the GIL or warns." }
+    ]
+  },
+  {
+    chapter: 12,
+    level: "beginner",
+    title: "12.1 <code>pytest</code> Foundations, AST Assert Rewriting &amp; <code>pytest.raises</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike Java/JUnit-style <code>unittest.TestCase</code> boilerplate, <code>pytest</code> runs plain <code>test_*</code> functions with ordinary <code>assert a == b</code>! During test discovery, pytest rewrites the AST of <code>assert</code> statements so failures print exact intermediate values and rich diffs automatically.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>AST rewriting</strong> (expands plain <code>assert</code> into rich failure diffs)</span>
+        <span class="term-chip">&middot; <strong><code>pytest.raises(Exc, match=...)</code></strong> (verifies exception type &amp; message)</span>
+      </div>
+
+      <h4>How <code>pytest</code> Rewrites Plain <code>assert</code> Statements</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day12/day12_01_pytest_ast_rewriting.png" alt="Flowchart showing pytest intercepting test modules at import time and rewriting plain assert expressions in the AST to capture intermediate values for failure diffs" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>assert (a, b)</code> or Bare <code>pytest.raises(Exception)</code>):</strong> Always assert a specific exception class and optional regex <code>match=</code> so accidental bugs (like <code>NameError</code> or <code>TypeError</code>) cannot masquerade as passing tests!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Run unit tests in comprehensive-python:
+cd /Users/karthik/dev/comprehensive-python
+PYTHONPATH=src python3 -m unittest discover tests -v
+# Or with pytest installed:
+pytest -v --tb=short</code></pre>
+    `,
+    tip: "With pytest, drop unittest.TestCase subclasses for new code: plain functions, plain asserts, and fixtures stay dramatically cleaner and easier to compose.",
+    selfCheck: [
+      { q: "How does pytest show detailed diffs on a plain assert a == b statement?", a: "It intercepts the module AST during collection and rewrites assert statements to record intermediate expression values." },
+      { q: "How do you verify both exception type and error message in pytest?", a: "with pytest.raises(ValueError, match='expected text') as exc_info:." },
+      { q: "Why should you avoid bare pytest.raises(Exception)?", a: "It swallows unintended bugs like NameError or TypeError and makes tests pass falsely." }
+    ]
+  },
+  {
+    chapter: 12,
+    level: "intermediate",
+    title: "12.2 Fixtures (<code>yield</code> Lifecycle &amp; Scopes), <code>parametrize</code> &amp; <code>monkeypatch</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Pytest fixtures inject reusable setup/teardown cleanly by matching parameter names. Put setup before <code>yield</code> and cleanup after <code>yield</code>; use <code>@pytest.mark.parametrize</code> to test input matrices without copy-pasting functions!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Scopes</strong> (<code>function</code> default, <code>module</code>, <code>session</code>)</span>
+        <span class="term-chip">&middot; <strong><code>tmp_path</code></strong> (auto-cleaned temp dir)</span>
+        <span class="term-chip">&middot; <strong><code>monkeypatch</code></strong> (auto-reverted env/attr changes)</span>
+      </div>
+
+      <h4><code>yield</code> Fixture Setup &amp; Teardown Lifecycle</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day12/day12_02_fixture_yield_lifecycle.png" alt="Three-stage fixture lifecycle: setup runs before yield, test executes with yielded resource, teardown runs after yield even on test failure" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Scope</th><th>Runs</th><th>Best For</th></tr>
+        <tr><td><code>function</code> (default)</td><td>Once per test</td><td>Isolated unit data</td></tr>
+        <tr><td><code>module</code></td><td>Once per file</td><td>Read-only parsed fixtures</td></tr>
+        <tr><td><code>session</code></td><td>Once per suite</td><td>DB container / heavy startup</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Leaking Global State Between Tests):</strong> Mutating <code>os.environ</code> or class attributes directly causes order-dependent flaky tests. Always use <code>monkeypatch.setenv()</code> / <code>monkeypatch.setattr()</code> so pytest reverts cleanly after every test!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def norm(c):
+    c = c.strip().upper()
+    if not c.startswith("CHR"): c = "CHR" + c
+    return "CHRM" if c == "CHRMT" else c
+for raw, exp in [("1","CHR1"),("x","CHRX"),("chrmt","CHRM")]:
+    assert norm(raw) == exp
+print("parametrized matrix passed")'</code></pre>
+    `,
+    tip: "Put shared fixtures inside tests/conftest.py so pytest discovers and injects them across every test file with zero imports.",
+    selfCheck: [
+      { q: "When does code after yield inside a @pytest.fixture execute?", a: "After the test finishes (teardown phase), even if the test raised an AssertionError." },
+      { q: "Which fixture scope initializes an expensive test resource exactly once for the entire suite?", a: "scope='session'." },
+      { q: "Which built-in fixture safely overrides environment variables and auto-restores them after the test?", a: "monkeypatch." }
+    ]
+  },
+  {
+    chapter: 12,
+    level: "hard",
+    title: "12.3 Mocking Boundaries &amp; the Patch-Where-Looked-Up Rule",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> The #1 mocking mistake in Python is patching where a function is <em>defined</em> instead of where the module under test <em>looks it up</em>! If <code>service.py</code> ran <code>from requests import get</code>, patching <code>"requests.get"</code> leaves <code>service.get</code> pointing to the real network function!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>import requests</code></strong> &rarr; patch <code>"service.requests.get"</code> (or <code>"requests.get"</code>)</span>
+        <span class="term-chip">&middot; <strong><code>from requests import get</code></strong> &rarr; patch <code>"service.get"</code>!</span>
+      </div>
+
+      <h4>Why Patch Target Must Match the Lookup Namespace</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day12/day12_03_mock_patch_lookup_rule.png" alt="Diagram comparing @patch('requests.get') modifying requests.__dict__ while my_service.get still points to the real function versus @patch('my_service.get') correctly replacing the reference in my_service.__dict__" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Over-Mocking Internal Domain Classes):</strong> Mocking your own pure business logic verifies mock wiring instead of real behavior, letting breaking changes ship green! Mock only external boundaries (HTTP, DBs, clocks, hardware).</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from unittest.mock import MagicMock
+m = MagicMock()
+m.fetch.return_value = {"status": "OK"}
+assert m.fetch("S1")["status"] == "OK"
+m.fetch.assert_called_once_with("S1")
+print("mock verified")'</code></pre>
+    `,
+    tip: "Pass autospec=True to @patch(...) so typos or wrong argument counts on mocked functions fail immediately instead of silently succeeding.",
+    selfCheck: [
+      { q: "If my_service.py executes 'from requests import get', what string must you pass to @patch()?", a: "'my_service.get' (where the name is looked up, not 'requests.get')." },
+      { q: "Why should unit tests avoid mocking pure internal domain classes?", a: "Over-mocking tests the mock setup instead of real code, hiding genuine regressions when internal contracts change." },
+      { q: "What useful check does autospec=True add to unittest.mock.patch?", a: "It enforces the real callable signature on the mock, catching bad argument counts or typoed method names." }
+    ]
+  },
+  {
+    chapter: 12,
+    level: "intermediate",
+    title: "12.4 Profiling With <code>cProfile</code>, <code>timeit</code> &amp; <code>tracemalloc</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Measure before optimizing! Use <strong><code>cProfile</code></strong> to find <em>which</em> function eats CPU across a whole workload, <strong><code>timeit</code></strong> to compare two implementations head-to-head, and <strong><code>tracemalloc</code></strong> to pinpoint heap memory leaks by line!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>tottime</code></strong> (time strictly inside this function)</span>
+        <span class="term-chip">&middot; <strong><code>cumtime</code></strong> (this function + all sub-calls)</span>
+        <span class="term-chip">&middot; <strong><code>timeit</code></strong> (micro-benchmark)</span>
+      </div>
+
+      <h4><code>tottime</code> (Self Time) vs. <code>cumtime</code> (Call Tree Total)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day12/day12_04_cprofile_tottime_vs_cumtime.png" alt="Call tree diagram illustrating cProfile tottime counting only time inside a function itself versus cumtime including time inside every callee below it" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Question</th><th>Tool</th></tr>
+        <tr><td>Where is CPU time going overall?</td><td><code>cProfile</code> + <code>pstats</code></td></tr>
+        <tr><td>Which of 2 implementations is faster?</td><td><code>timeit.timeit(...)</code></td></tr>
+        <tr><td>Which line is leaking Python RAM?</td><td><code>tracemalloc</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Building Strings With <code>+=</code> in a Loop):</strong> Concatenating immutable strings repeatedly allocates copies over and over; collecting parts and calling <code>"".join(parts)</code> is dramatically faster!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import timeit
+t1 = timeit.timeit("s=\"\"\nfor i in range(500): s += str(i)", number=2000)
+t2 = timeit.timeit("\"\".join(str(i) for i in range(500))", number=2000)
+print(f"+= {t1:.3f}s vs join {t2:.3f}s ({t1/t2:.1f}x faster)")'</code></pre>
+    `,
+    tip: "Sort cProfile output by 'tottime' to find hot inner loops, and by 'cumtime' to see which high-level workflow stage owns the latency.",
+    selfCheck: [
+      { q: "What is the difference between tottime and cumtime in cProfile?", a: "tottime excludes sub-function calls (self time only); cumtime includes the function plus every sub-function it invoked." },
+      { q: "When should you reach for timeit instead of cProfile?", a: "When micro-benchmarking or comparing two specific snippets head-to-head." },
+      { q: "Which built-in Python profiler tracks heap memory allocations by source line?", a: "tracemalloc." }
+    ]
+  },
+  {
+    chapter: 12,
+    level: "hard",
+    title: "12.5 Property-Based Testing With <code>hypothesis</code> &amp; Shrinking",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Unit tests only check inputs you remember to type. With <strong><code>hypothesis</code></strong>, you state an invariant (like <code>decode(encode(x)) == x</code>), it fires hundreds of weird random cases at your code, and on failure it <strong>shrinks</strong> the counterexample down to the tiny minimal input!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>@given(st.integers(), ...)</code></strong> (declarative input strategies)</span>
+        <span class="term-chip">&middot; <strong>Shrinking</strong> (reduces giant failing input to minimal reproducer)</span>
+      </div>
+
+      <h4>How <code>hypothesis</code> Shrinks a Failing Edge Case</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day12/day12_05_hypothesis_shrinking.png" alt="Diagram showing hypothesis discovering a huge failing random input and iteratively shrinking it down to the minimal failing counterexample stored for regression replay" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Using Only Hand-Picked Happy-Path Tests on Parsers):</strong> Parsers, codecs, and numeric algorithms break on empty strings, surrogates, negative zeroes, and giant ints. Property-based round-trip tests catch those automatically!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import random
+for _ in range(1000):
+    a, b = random.randint(-10**9, 10**9), random.randint(-10**9, 10**9)
+    assert a + b == b + a and a + 0 == a
+print("1000 randomized property checks passed")'</code></pre>
+    `,
+    tip: "Pair unit tests (for exact business rules & regression bugs) with hypothesis property tests (for parsers, serializers, and math invariants).",
+    selfCheck: [
+      { q: "What is shrinking in hypothesis?", a: "Automatically simplifying a large randomly discovered failing input down to the smallest minimal reproducer." },
+      { q: "What kind of code benefits most from property-based testing?", a: "Parsers, serializers (round-trip invariants), mathematical algorithms, and data normalizers." },
+      { q: "What happens to a failing example discovered by hypothesis on future runs?", a: "It is saved in a local example database and replayed automatically as a regression check." }
+    ]
+  },
+  {
+    chapter: 12,
+    level: "intermediate",
+    title: "12.6 Line vs. Branch Coverage (<code>pytest-cov</code>) &amp; <code>pyproject.toml</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <strong>100% line coverage can still hide untested branches!</strong> Always pass <code>--cov-branch</code> with <code>--cov-fail-under=90</code> in CI, and keep build metadata, pytest, mypy, and ruff settings together in one <code>pyproject.toml</code> (PEP 621) with a clean <code>src/</code> layout!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Branch coverage</strong> (checks both True &amp; False paths of every <code>if</code>)</span>
+        <span class="term-chip">&middot; <strong><code>pyproject.toml</code></strong> (PEP 621 single source of truth)</span>
+        <span class="term-chip">&middot; <strong><code>src/</code> layout</strong> (forces tests against the installed package)</span>
+      </div>
+
+      <h4>Why Line Coverage Misses Untested Branches</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day12/day12_06_line_vs_branch_coverage.png" alt="Side-by-side showing classify(5) hitting 100% of executable lines while covering only 50% of branches because the False path of if x > 0 was never executed" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Flag / Layout</th><th>What It Enforces</th></tr>
+        <tr><td><code>--cov-branch</code></td><td>Both True and False sides of conditionals</td></tr>
+        <tr><td><code>--cov-fail-under=90</code></td><td>Fails CI build if coverage drops below 90%</td></tr>
+        <tr><td><code>src/my_pkg/</code> layout</td><td>Prevents accidentally importing local root copy instead of installed wheel</td></tr>
+        <tr><td><code>pyproject.toml</code></td><td>Replaces legacy <code>setup.py</code> &amp; scattered tool INIs</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Root Package Layout Masking Broken Packaging):</strong> Keeping <code>my_pkg/</code> at the repo root lets <code>pytest</code> import it straight from the cwd even if your package omits files or breaks imports when installed via <code>pip install</code>. The <code>src/</code> layout catches that instantly!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># CI command for line + branch coverage gate:
+pytest --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=90 tests/</code></pre>
+    `,
+    tip: "Put [tool.pytest.ini_options], [tool.mypy], and [tool.ruff] right inside pyproject.toml so one file configures your entire engineering toolchain.",
+    selfCheck: [
+      { q: "What does branch coverage catch that line coverage misses?", a: "Conditional statements where only the True path (or only False path) was executed during tests." },
+      { q: "What does --cov-fail-under=90 do in CI?", a: "Exits non-zero and fails the pipeline build whenever measured coverage drops below 90%." },
+      { q: "Why is src/my_pkg/ preferred over placing my_pkg/ at the repo root?", a: "It ensures tests import the installed package rather than the raw working directory, catching broken packaging early." }
+    ]
+  },
+  {
+    chapter: 13,
+    level: "beginner",
+    title: "13.1 RSS vs. VSZ, Linux OOM Killer (Exit <code>137</code>) &amp; <code>O(1)</code> Streaming",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Schedulers like Kubernetes, Docker cgroups, and SLURM track <strong>RSS</strong> (physical RAM held by your process), not VSZ (virtual address space). Buffering a 50 GB file into RAM crosses the ceiling and triggers an uncatchable <code>SIGKILL</code> (signal 9) = <strong>exit code <code>137</code></strong>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>RSS</strong> (resident physical RAM) vs. <strong>VSZ</strong> (virtual address space)</span>
+        <span class="term-chip">&middot; <strong>Exit <code>137</code></strong> (<code>128 + 9</code> = OOM <code>SIGKILL</code>)</span>
+        <span class="term-chip">&middot; <strong>Uncatchable</strong> (skips <code>finally:</code> &amp; buffer flushes)</span>
+      </div>
+
+      <h4>Batch Buffering (OOM 137) vs. <code>O(1)</code> Streaming Pipeline</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day13/day13_01_batch_oom_vs_streaming.png" alt="Comparison showing batch in-memory buffering hitting the Linux OOM killer with SIGKILL exit 137 versus a multi-stage yield generator pipeline staying under 25 MB constant RAM" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Exit Code</th><th>Signal</th><th>Meaning</th></tr>
+        <tr><td><code>137</code></td><td><code>SIGKILL</code> (9)</td><td>Linux OOM killer or forced kill (uncatchable)</td></tr>
+        <tr><td><code>143</code></td><td><code>SIGTERM</code> (15)</td><td>Graceful cluster preemption / stop request</td></tr>
+        <tr><td><code>130</code></td><td><code>SIGINT</code> (2)</td><td>Ctrl+C interrupt</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Expecting <code>finally:</code> to Save You From OOM):</strong> <code>SIGKILL</code> terminates the process immediately inside the kernel. No Python exception, <code>try/finally</code> block, or signal handler ever executes!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import signal; print("SIGKILL:", 128 + signal.SIGKILL, "| SIGTERM:", 128 + signal.SIGTERM)'  # 137 | 143</code></pre>
+    `,
+    tip: "Design every batch/streaming pipeline to hold one record in flight (< 25 MB RSS) regardless of whether input is 50 KB or 500 GB.",
+    selfCheck: [
+      { q: "Which memory metric do Kubernetes cgroups and SLURM monitor for OOM kills?", a: "Resident Set Size (RSS), the physical RAM pages currently held by the process (not total VSZ)." },
+      { q: "What exit code corresponds to the Linux OOM killer sending SIGKILL?", a: "137 (128 + 9)." },
+      { q: "Can Python catch SIGKILL inside a signal handler or finally block?", a: "No; SIGKILL is uncatchable and kills the process immediately in the kernel." }
+    ]
+  },
+  {
+    chapter: 13,
+    level: "hard",
+    title: "13.2 <code>pymalloc</code> Arenas (256 KB), Pools (4 KB) &amp; RSS Pinning",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Allocations <code>&le; 512 B</code> go through CPython's <strong><code>pymalloc</code></strong> allocator (256 KB Arenas &rarr; 4 KB Pools &rarr; 8-byte aligned Blocks). An arena can only be freed back to the OS if <strong>every single pool inside it is 100% empty</strong>, so one stray tiny object can pin an entire 256 KB arena in RSS!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>&le; 512 B</code></strong> &rarr; <code>pymalloc</code> (vs. system <code>malloc</code>/<code>mmap</code>)</span>
+        <span class="term-chip">&middot; <strong>256 KB Arena</strong> &rarr; <strong>4 KB Pool</strong> &rarr; <strong>8 B Block step</strong></span>
+      </div>
+
+      <h4>How One Live Object Pins a 256 KB <code>pymalloc</code> Arena</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day13/day13_02_pymalloc_arena_pool_pinning.png" alt="Diagram of a CPython 256 KB pymalloc arena divided into 4 KB pools and 8-byte blocks showing how one surviving small object keeps the whole arena pinned in RSS" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Assuming <code>del big_list; gc.collect()</code> Always Shrinks RSS):</strong> Even after objects are freed, fragmented arenas with a single surviving small object remain mapped inside process RSS instead of returning to the OS!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys
+print("small alloc threshold: <= 512 B | int size:", sys.getsizeof(42), "B | empty str:", sys.getsizeof(""), "B")'</code></pre>
+    `,
+    tip: "Prevent high-water RSS spikes by never materializing millions of temporary objects in the first place: stream in O(1) or process isolated short-lived batches.",
+    selfCheck: [
+      { q: "What allocation size threshold routes objects to pymalloc instead of system malloc/mmap?", a: "512 bytes or smaller." },
+      { q: "What are the sizes of a pymalloc arena, pool, and block alignment step?", a: "256 KB arena, 4 KB pool, 8-byte aligned block step." },
+      { q: "Why doesn't del + gc.collect() always drop process RSS immediately?", a: "A 256 KB arena can only return to the OS when every 4 KB pool inside it is completely empty; one surviving object pins the whole arena." }
+    ]
+  },
+  {
+    chapter: 13,
+    level: "intermediate",
+    title: "13.3 Zero-Copy <code>memoryview</code> Slicing &amp; <code>64–128 KiB</code> I/O Buffers",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Slicing ordinary <code>bytes</code> copies every byte into a brand-new heap buffer. Slicing a <strong><code>memoryview</code></strong> returns a tiny <code>~184–200 B</code> metadata view pointing straight into the original memory (<strong>zero bytes copied!</strong>). On NFS/Lustre/NVMe, bump file <code>buffering=64 * 1024</code> or <code>128 * 1024</code>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>memoryview(buf)[a:b]</code></strong> (C Buffer Protocol zero-copy slice)</span>
+        <span class="term-chip">&middot; <strong><code>buffering=64 * 1024</code></strong> (matches filesystem blocks on NFS/Lustre)</span>
+      </div>
+
+      <h4>Standard <code>bytes</code> Copy vs. Zero-Copy <code>memoryview</code> View</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day13/day13_03_memoryview_zero_copy_slice.png" alt="Comparison showing bytes slicing allocating and copying a new heap buffer versus memoryview slicing creating only a tiny pointer-and-length view into the original buffer" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Default 8 KiB Buffers on Network Storage):</strong> On high-latency shared storage (NFS, Lustre, GPFS), small 8 KiB reads/writes cause excessive syscalls. Using 64–128 KiB buffers matches block boundaries and boosts throughput!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys
+buf = bytearray(b"A" * 5_000_000)
+copy_s = bytes(buf[0:1_000_000])
+view_s = memoryview(buf)[0:1_000_000]
+print("copy bytes:", sys.getsizeof(copy_s), "| memoryview wrapper:", sys.getsizeof(view_s))'</code></pre>
+    `,
+    tip: "Pair memoryview slicing with mmap or bytearray whenever parsing binary telemetry packets or fixed-width genomic blocks.",
+    selfCheck: [
+      { q: "Why is slicing a memoryview dramatically cheaper than slicing bytes for huge buffers?", a: "memoryview creates a tiny (~184-200 B) pointer+length wrapper pointing into the original buffer with zero bytes copied." },
+      { q: "What buffering size is recommended when writing high-throughput outputs to NFS/Lustre/GPFS?", a: "64 KiB to 128 KiB (buffering=64 * 1024 or 128 * 1024) to align with filesystem blocks and reduce syscalls." },
+      { q: "Can you slice a memoryview repeatedly without triggering heap duplication?", a: "Yes; every sub-slice returns another lightweight zero-copy memoryview." }
+    ]
+  },
+  {
+    chapter: 13,
+    level: "intermediate",
+    title: "13.4 String Interning (<code>sys.intern()</code>) for Low-Cardinality Fields",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Reading 5 million rows containing <code>"chr1"</code> or <code>"PASS"</code> allocates 5 million separate <code>~53 B</code> string objects (~265 MB!). Wrapping those low-cardinality labels in <strong><code>sys.intern()</code></strong> stores <em>one</em> canonical singleton pointer and unlocks <strong><code>O(1)</code> <code>is</code> comparisons!</strong></div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>sys.intern(s)</code></strong> (canonical singleton string pool)</span>
+        <span class="term-chip">&middot; <strong><code>a is b</code></strong> (<code>O(1)</code> pointer comparison when both are interned)</span>
+      </div>
+
+      <h4>5 Million Duplicate Strings vs. One Interned Singleton</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day13/day13_04_sys_intern_singleton.png" alt="Diagram showing millions of duplicate chr1 heap strings consuming hundreds of megabytes versus sys.intern pointing every row to a single shared heap singleton" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Interning High-Cardinality Strings):</strong> Never call <code>sys.intern()</code> on unique UUIDs, timestamps, or DNA read sequences! That pins millions of unique strings forever inside the global intern table (memory leak).</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys
+s = "chr1_gl000191_random"
+a, b = "".join(list(s)), "".join(list(s))
+print("raw is:", a is b, "| interned is:", sys.intern(a) is sys.intern(b))'  # False | True</code></pre>
+    `,
+    tip: "Intern only small, bounded categorical vocabularies: chromosomes, HTTP status codes, filter flags (PASS/FAIL), or tenant tiers.",
+    selfCheck: [
+      { q: "What two benefits does sys.intern() give on low-cardinality fields like 'chr1' or 'PASS'?", a: "Dramatic memory deduplication (one shared singleton) and O(1) pointer comparisons via 'is' when both sides are interned." },
+      { q: "Why should you never intern unique UUIDs or arbitrary user payloads?", a: "They never repeat and stay pinned in the intern table, causing unbounded memory growth." },
+      { q: "About how big is a 4-character ASCII Python string object like 'chr1'?", a: "About 53 bytes (49-byte compact ASCII header + 4 bytes of character data)." }
+    ]
+  },
+  {
+    chapter: 13,
+    level: "hard",
+    title: "13.5 POSIX <code>SIGTERM</code> Graceful Shutdown &amp; Structured <code>logging</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Before killing a preempted job, SLURM and Kubernetes send <code>SIGTERM</code> (signal 15) giving you 30–120 seconds to clean up. Register a tiny handler that sets a boolean flag, let the current record finish, flush buffers &amp; clean temp files, and exit cleanly with code <strong><code>143</code></strong>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>SIGTERM</code></strong> (<code>128 + 15 = 143</code>, catchable polite stop)</span>
+        <span class="term-chip">&middot; <strong>Structured <code>logging</code></strong> (ISO timestamps, levels, PID; replaces <code>print()</code>)</span>
+      </div>
+
+      <h4>Cluster Eviction Graceful Shutdown Flow</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day13/day13_05_sigterm_graceful_eviction.png" alt="Lifecycle diagram showing SLURM/Kubernetes sending SIGTERM, signal handler setting stop flag, active record completing, buffers flushing and temp files cleaning up, then exiting cleanly with code 143" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Doing Heavy I/O Directly Inside the Signal Handler):</strong> Signal handlers can interrupt your process at awkward moments (even mid-I/O or holding locks). Only flip a simple boolean flag inside the handler and shut down cleanly on the main loop!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import signal, logging
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] [pid:%(process)d] %(message)s")
+logging.info("SIGTERM name=%s exit_code=%d", signal.Signals(signal.SIGTERM).name, 128 + signal.SIGTERM)'</code></pre>
+    `,
+    tip: "Ban bare print() in production services: stdlib logging adds ISO timestamps, severity levels, PIDs, and clean thread/process safety.",
+    selfCheck: [
+      { q: "What should a SIGTERM signal handler do inside a high-throughput Python pipeline?", a: "Simply set a boolean shutdown flag so the main loop finishes the current record, flushes/cleans temp files, and exits cleanly." },
+      { q: "What is the standard Unix exit code for a process stopping due to SIGTERM?", a: "143 (128 + 15)." },
+      { q: "Why replace print() with stdlib logging in production?", a: "logging adds ISO timestamps, severity levels, PIDs, dynamic level filtering, and avoids raw stdout interleaving." }
+    ]
+  },
+  {
+    chapter: 13,
+    level: "hard",
+    title: "13.6 Capstone: Hardened High-Throughput Stream Filter &amp; Mock Streams",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Put the entire 13-day track together in one battle-tested pattern: <code>yield</code> streaming + <code>@dataclass(slots=True, frozen=True)</code> + <code>sys.intern()</code> + same-directory temp + <code>fsync</code> + <code>os.replace()</code> + <code>SIGTERM</code> flag + deterministic <code>pytest</code> tests using <code>io.StringIO</code> / <code>io.BytesIO</code>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>io.StringIO</code> / <code>io.BytesIO</code></strong> (test streaming logic without 50 GB fixtures)</span>
+        <span class="term-chip">&middot; <strong>Malformed-row recovery</strong> (log warning + skip, never crash mid-stream)</span>
+      </div>
+
+      <h4>End-to-End Hardened Stream Filter Architecture</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day13/day13_06_hardened_stream_filter_arch.png" alt="Architecture diagram of hardened genomic stream filter connecting gzipped input stream -> O(1) parser generator with sys.intern and __slots__ -> quality filter -> atomic temp + os.replace output with SIGTERM graceful drain" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Production Pillar</th><th>Implementation</th></tr>
+        <tr><td>Constant RAM</td><td><code>yield</code> generator pipeline (no <code>readlines()</code>)</td></tr>
+        <tr><td>Compact records</td><td><code>@dataclass(slots=True, frozen=True)</code> (~60% saved)</td></tr>
+        <tr><td>Deduped labels</td><td><code>sys.intern()</code> on chrom / filter status</td></tr>
+        <tr><td>Crash-safe output</td><td>Temp in target dir + <code>flush/fsync</code> + <code>os.replace()</code></td></tr>
+        <tr><td>Fast CI tests</td><td><code>io.StringIO</code> / <code>io.BytesIO</code> + <code>tmp_path</code> gzip fixture</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Crashing on One Corrupted Row at Line 40 Million):</strong> Catch numeric <code>ValueError</code> / short-column rows per record, emit a structured <code>logger.warning</code> with line number, and continue streaming!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import io
+stream = io.StringIO("#header\nchr1\t10\tA\tC\t95.0\nchr1\t20\tG\tT\t12.0\n")
+passed = [l.strip() for l in stream if not l.startswith("#") and float(l.split("\t")[4]) >= 30.0]
+print("passed:", passed)'  # ['chr1\t10\tA\tC\t95.0']</code></pre>
+    `,
+    tip: "Congratulations on finishing all 13 days! Every concept from Day 01 bytecode through Day 13 hardened pipelines locks together into one systems-level Python toolkit.",
+    selfCheck: [
+      { q: "How do you unit-test a 50 GB streaming parser fast and deterministically in CI?", a: "Feed small synthetic datasets through io.StringIO / io.BytesIO or tiny tmp_path .gz files." },
+      { q: "Why combine yield generators, slots=True, sys.intern(), and os.replace() in one pipeline?", a: "Constant O(1) RAM, minimal per-record overhead, deduplicated categorical strings, and crash-safe atomic outputs." },
+      { q: "How should a streaming parser handle one malformed row mid-file?", a: "Log a warning with the line number and skip cleanly instead of crashing hours into a batch job." }
+    ]
   }
 ];

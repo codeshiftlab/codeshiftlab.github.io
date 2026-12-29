@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 10: File I/O, Context Managers, and Parsing &middot; Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All 13 Days</a>
+        <span>&middot;</span>
+        <span>Day 10</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=10">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Day 10</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Day Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 10;
+    window.CHAPTER_META = {
+      titleHtml: 'File I/O, Context Managers, and <span class="accent">Parsing</span>',
+      intro: "CPython's 3-layer _io stack (TextIOWrapper -> BufferedReader 8 KiB -> FileIO), __enter__/__exit__ & @contextmanager, ExitStack, explicit UTF-8, zero-copy mmap, pathlib.Path, O(1) streaming vs. readlines() OOM, f.flush(), atomic writes (temp + fsync + os.replace), gzip streaming, CSV/JSON/JSONL, and tomllib (3.11+).",
+      prevHref: "day09-type-hints-mypy-and-defensive-patterns.html",
+      prevLabel: "Day 09: Type Hints, Mypy & Defensive Patterns",
+      nextHref: "day11-concurrency-gil-threading-and-asyncio.html",
+      nextLabel: "Day 11: Concurrency, GIL, Threading & Asyncio",
+      appendixTitle: "Day 10 Quick Reference: File I/O Picker",
+      appendixLead: "Choose the safest, constant-memory I/O mechanism for each file size and format.",
+      appendixHtml: `
+        <table class="guide-table">
+          <tr><th>Scenario</th><th>Best Tool</th></tr>
+          <tr><td>Huge text / log / VCF / TSV (&gt; 1 GB)</td><td><code>for line in f:</code> (8 KiB buffered, <code>O(1)</code>)</td></tr>
+          <tr><td>Compressed <code>.gz</code> / <code>.bz2</code> text</td><td><code>gzip.open(path, "rt", encoding="utf-8")</code></td></tr>
+          <tr><td>Random binary search in 10+ GB file</td><td><code>mmap.mmap(fd, 0, access=ACCESS_READ)</code></td></tr>
+          <tr><td>Dynamic list of open files</td><td><code>contextlib.ExitStack</code></td></tr>
+          <tr><td>Crash-safe output writes</td><td>Temp file same dir + <code>flush/fsync</code> + <code>os.replace</code></td></tr>
+          <tr><td>Small config files (&lt; 1 MB)</td><td><code>Path.read_text(encoding="utf-8")</code> / <code>tomllib</code></td></tr>
+        </table>
+        <pre><code>cd /Users/karthik/dev/comprehensive-python
+PYTHONPATH=src python3 -m comprehensive_python.cli --day 10
+PYTHONPATH=src python3 -m unittest discover tests -v</code></pre>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=13"></script>
+  <script src="data/stage1.js?v=13"></script>
+  <script src="data/stage2.js?v=13"></script>
+  <script src="data/stage3.js?v=13"></script>
+  <script src="data/stage4.js?v=13"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

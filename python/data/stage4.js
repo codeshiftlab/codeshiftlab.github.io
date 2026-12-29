@@ -334,5 +334,397 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "<p><code>await</code> suspends just the coroutine (never the event-loop thread), allowing thousands of concurrent I/O streams to progress cleanly on one thread.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Async generators unlock smooth non-blocking streaming for WebSockets and async DB cursors.</p>"
+  },
+  {
+    "id": "py_d7_v1",
+    "topic": "Day 7: OOP, Dunders & Protocols",
+    "grade": "Day 7 • Very Hard",
+    "question": "In Python's <code>obj.attr</code> lookup chain, what takes HIGHEST precedence?",
+    "options": [
+      "Data descriptor on MRO.",
+      "Entry in <code>obj.__dict__</code>.",
+      "Non-data descriptor on type.",
+      "Plain attribute on <code>object</code>."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>CPython checks data descriptors on <code>type(obj).__mro__</code> <em>before</em> looking in <code>obj.__dict__</code>, letting <code>@property</code> setters and validators intercept every read/write.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Non-data descriptors (only <code>__get__</code>) lose to <code>obj.__dict__</code>.</p>"
+  },
+  {
+    "id": "py_d7_v2",
+    "topic": "Day 7: OOP, Dunders & Protocols",
+    "grade": "Day 7 • Very Hard",
+    "question": "What distinguishes a <strong>data descriptor</strong> from a <strong>non-data descriptor</strong>?",
+    "options": [
+      "Subclasses <code>object</code> directly.",
+      "Stores values in <code>__slots__</code>.",
+      "Defines <code>__set__</code> or <code>__delete__</code>.",
+      "Decorated with <code>@classmethod</code>."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>A data descriptor implements <code>__set__</code> or <code>__delete__</code> (alongside or without <code>__get__</code>). A non-data descriptor implements only <code>__get__</code> (like regular functions).</p><p class='exp-tip'><strong>Systems Takeaway:</strong> That distinction drives both <code>@property</code> priority and <code>@cached_property</code> speed.</p>"
+  },
+  {
+    "id": "py_d7_v3",
+    "topic": "Day 7: OOP, Dunders & Protocols",
+    "grade": "Day 7 • Very Hard",
+    "question": "If a subclass defines <code>__slots__ = ('z',)</code> while inheriting from a parent without <code>__slots__</code>, what happens to memory?",
+    "options": [
+      "Parent fields are dropped.",
+      "Raises <code>TypeError</code> at load.",
+      "Converts parent to slots.",
+      "Instances still get <code>__dict__</code>."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Because the parent class lacks <code>__slots__</code>, subclasses inherit a per-instance <code>__dict__</code> anyway, negating the memory optimization.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Every ancestor in a slotted hierarchy must declare <code>__slots__</code>.</p>"
+  },
+  {
+    "id": "py_d7_v4",
+    "topic": "Day 7: OOP, Dunders & Protocols",
+    "grade": "Day 7 • Very Hard",
+    "question": "When Python runs a <code>class</code> statement, which metaclass creates the live <code>PyTypeObject</code> on the heap by default?",
+    "options": [
+      "<code>object</code> (root class)",
+      "<code>type</code> (default meta)",
+      "<code>abc.ABCMeta</code> (meta)",
+      "<code>super</code> (proxy type)"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Python executes the class body to build its namespace dict, then calls <code>type(name, bases, namespace)</code> to allocate the live class object on the heap.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> That is why <code>type(MyClass) is type</code> and <code>isinstance(MyClass, object)</code> are both <code>True</code>.</p>"
+  },
+  {
+    "id": "py_d8_v1",
+    "topic": "Day 8: Dataclasses & Protocols",
+    "grade": "Day 8 • Very Hard",
+    "question": "Why can <code>dataclasses.asdict(obj)</code> become a bottleneck inside ultra-hot serialization loops?",
+    "options": [
+      "Runs a JSON parser per call.",
+      "Acquires a global GC lock.",
+      "Compiles bytecode each call.",
+      "Deep-copies nested fields."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>asdict()</code> recursively deep-copies nested objects to decouple mutable state from the original instance. Direct dict literals avoid that overhead.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Build <code>{'id': obj.id}</code> manually on hot paths.</p>"
+  },
+  {
+    "id": "py_d8_v2",
+    "topic": "Day 8: Dataclasses & Protocols",
+    "grade": "Day 8 • Very Hard",
+    "question": "Roughly how much per-instance struct overhead does switching 1M 3-field records from <code>__dict__</code> to <code>slots=True</code> save?",
+    "options": [
+      "~5% (~8 MB saved)",
+      "~68% (~100 MB saved)",
+      "~100% (0 B per object)",
+      "Increases RAM by ~20%"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Removing each instance's <code>__dict__</code> drops per-object overhead from roughly ~152 B to ~48 B, saving over 100 MB per million instances.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Profile real workloads with <code>tracemalloc</code> to confirm actual savings.</p>"
+  },
+  {
+    "id": "py_d8_v3",
+    "topic": "Day 8: Dataclasses & Protocols",
+    "grade": "Day 8 • Very Hard",
+    "question": "If a parent defines <code>__slots__ = ('x',)</code> and a child writes <code>class BadChild(Parent): pass</code>, what happens?",
+    "options": [
+      "Child regains a <code>__dict__</code>.",
+      "Child inherits no attributes.",
+      "Raises <code>TypeError</code> at load.",
+      "Shares parent slot array."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Every subclass must declare <code>__slots__</code> (even <code>__slots__ = ()</code>) to prevent CPython from automatically attaching a new <code>__dict__</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Always verify with <code>hasattr(instance, '__dict__') == False</code>.</p>"
+  },
+  {
+    "id": "py_d8_v4",
+    "topic": "Day 8: Dataclasses & Protocols",
+    "grade": "Day 8 • Very Hard",
+    "question": "When should you prefer Pydantic <code>BaseModel</code> over standard-library <code>@dataclass</code>?",
+    "options": [
+      "Internal 1M-row compute.",
+      "Tuple-unpackable points.",
+      "API boundaries &amp; raw input.",
+      "Zero-dependency CLI tools."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Pydantic validates, coerces, and serializes external data at runtime, catching malformed payloads at the API edge while keeping internal domain models lightweight with <code>@dataclass</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Validate once at the boundary; run fast dataclasses internally.</p>"
+  },
+  {
+    "id": "py_d9_v1",
+    "topic": "Day 9: Type Hints & Exceptions",
+    "grade": "Day 9 • Very Hard",
+    "question": "With <code>P = ParamSpec('P')</code> and <code>R = TypeVar('R')</code>, what annotation is required on a decorator's inner wrapper?",
+    "options": [
+      "<code>(*args: P, **kwargs: P) -&gt; R</code>",
+      "<code>(*args: Any, **kwargs: P) -&gt; R</code>",
+      "<code>(*args: P.args, **kwargs: P.kwargs) -&gt; R</code>",
+      "<code>(*args: list[P], **kwargs: dict[P]) -&gt; R</code>"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>PEP 612 requires pairing <code>*args: P.args</code> and <code>**kwargs: P.kwargs</code> together so the full callable signature threads cleanly into the returned <code>Callable[P, R]</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Both annotations must always appear together.</p>"
+  },
+  {
+    "id": "py_d9_v2",
+    "topic": "Day 9: Type Hints & Exceptions",
+    "grade": "Day 9 • Very Hard",
+    "question": "What does <code>def add(a: int, b: int) -&gt; int: return a + b</code> return for <code>add('hi', '!')</code> in CPython?",
+    "options": [
+      "<code>'hi!'</code> (no check)",
+      "Raises <code>TypeError</code> at call",
+      "Raises <code>ValueError</code> at call",
+      "Returns <code>None</code> with warning"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Type hints are erased during runtime execution; CPython executes <code>'hi' + '!'</code> dynamically and returns <code>'hi!'</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Never rely on type annotations alone for input sanitization.</p>"
+  },
+  {
+    "id": "py_d9_v3",
+    "topic": "Day 9: Type Hints & Exceptions",
+    "grade": "Day 9 • Very Hard",
+    "question": "Which exception attributes are set by <code>raise DomainError('x') from None</code> inside an <code>except KeyError:</code> block?",
+    "options": [
+      "<code>__cause__=KeyError</code>, <code>__suppress_context__=False</code>",
+      "<code>__context__=None</code>, <code>__cause__=KeyError</code>",
+      "<code>__traceback__=None</code>, <code>__suppress_context__=False</code>",
+      "<code>__cause__=None</code>, <code>__suppress_context__=True</code>"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>from None</code> leaves <code>__context__</code> intact internally while setting <code>__cause__ = None</code> and <code>__suppress_context__ = True</code> so Python omits the inner traceback.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Use <code>from err</code> for debugging; <code>from None</code> for sanitized errors.</p>"
+  },
+  {
+    "id": "py_d9_v4",
+    "topic": "Day 9: Type Hints & Exceptions",
+    "grade": "Day 9 • Very Hard",
+    "question": "Which combination cleanly validates untrusted JSON at a system boundary while keeping internal code type-safe?",
+    "options": [
+      "<code>TypedDict</code> alone without checks",
+      "Boundary checks + <code>TypedDict</code>",
+      "Bare <code>except:</code> + <code>Any</code> everywhere",
+      "<code>NewType</code> string wrappers alone"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Static hints (<code>TypedDict</code>, <code>NewType</code>) cannot inspect raw external JSON. Pair explicit boundary checks (or Pydantic) with domain exceptions chained via <code>from err</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Validate once at the edge; trust static types inside.</p>"
+  },
+  {
+    "id": "py_d10_v1",
+    "topic": "Day 10: File I/O & Parsing",
+    "grade": "Day 10 • Very Hard",
+    "question": "How does <code>mmap.mmap(fd, 0, access=mmap.ACCESS_READ)</code> avoid extra data copies on a 20 GB binary file?",
+    "options": [
+      "Splits file into 8 KiB JSON rows.",
+      "Loads all 20 GB into heap RAM.",
+      "Maps OS page cache virtually.",
+      "Packs bytes into CPU L1 cache."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p><code>mmap</code> maps the OS page cache directly into the process virtual address space, letting slices read bytes without user-space <code>read()</code> copies.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Always close mappings cleanly using a <code>with</code> block.</p>"
+  },
+  {
+    "id": "py_d10_v2",
+    "topic": "Day 10: File I/O & Parsing",
+    "grade": "Day 10 • Very Hard",
+    "question": "In Python 3.11+, which built-in stdlib module parses <code>pyproject.toml</code> (read-only)?",
+    "options": [
+      "<code>tomllib</code>",
+      "<code>tomlkit</code>",
+      "<code>configtoml</code>",
+      "<code>pytoml</code>"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Python 3.11 added <code>tomllib</code> to the standard library for read-only TOML parsing (<code>loads()</code> and binary <code>load()</code>).</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Open TOML files in <code>'rb'</code> mode when calling <code>tomllib.load(f)</code>.</p>"
+  },
+  {
+    "id": "py_d10_v3",
+    "topic": "Day 10: File I/O & Parsing",
+    "grade": "Day 10 • Very Hard",
+    "question": "In an atomic JSON write, what does <code>os.fsync(f.fileno())</code> guarantee <em>before</em> <code>os.replace()</code> runs?",
+    "options": [
+      "Releases file-descriptor lock.",
+      "Validates JSON schema rules.",
+      "Clears Python text buffers.",
+      "Flushes OS pages down to disk."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>f.flush()</code> pushes Python's buffer to the OS kernel; <code>os.fsync()</code> pushes dirty kernel pages to durable storage so a crash after rename never reveals empty bytes.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Call <code>f.flush()</code> first, then <code>os.fsync(f.fileno())</code>.</p>"
+  },
+  {
+    "id": "py_d10_v4",
+    "topic": "Day 10: File I/O & Parsing",
+    "grade": "Day 10 • Very Hard",
+    "question": "Why is JSON Lines (JSONL) strongly preferred over one giant JSON array for multi-GB log ingestion?",
+    "options": [
+      "Uses binary format automatically.",
+      "Streams line-by-line in <code>O(1)</code> RAM.",
+      "Supports random <code>O(1)</code> key lookup.",
+      "Skips UTF-8 validation cleanly."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Standard JSON arrays must parse completely before returning objects; JSONL puts one self-contained JSON document per line for constant-memory streaming.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Combine JSONL with <code>gzip.open(..., 'rt')</code> for compact streaming logs.</p>"
+  },
+  {
+    "id": "py_d11_v1",
+    "topic": "Day 11: Concurrency, GIL & Asyncio",
+    "grade": "Day 11 • Very Hard",
+    "question": "What primary memory-management problem does CPython's GIL solve?",
+    "options": [
+      "Prevents circular refs",
+      "Keeps dict order stable",
+      "Protects <code>ob_refcnt</code> ops",
+      "Compacts heap segments"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>The GIL serializes bytecode execution so CPython's reference-count increments/decrements stay thread-safe without expensive atomic instructions on every pointer.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Cyclic garbage collection handles circular references separately.</p>"
+  },
+  {
+    "id": "py_d11_v2",
+    "topic": "Day 11: Concurrency, GIL & Asyncio",
+    "grade": "Day 11 • Very Hard",
+    "question": "Why does PEP 703 free-threaded Python (<code>python3.13t</code>) carry a slight single-threaded slowdown?",
+    "options": [
+      "Atomic refcount ops",
+      "Drops bytecode cache",
+      "Copies heap per call",
+      "Pickles thread calls"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Without the global lock, updating <code>ob_refcnt</code> safely across CPU cores requires atomic CPU instructions, adding roughly 5–10% single-threaded overhead.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Expect steady optimizations across Python 3.14+.</p>"
+  },
+  {
+    "id": "py_d11_v3",
+    "topic": "Day 11: Concurrency, GIL & Asyncio",
+    "grade": "Day 11 • Very Hard",
+    "question": "Which <code>sys</code> helper added in Python 3.13 reports whether the GIL is currently enabled?",
+    "options": [
+      "<code>sys.getgilstatus()</code>",
+      "<code>sys.gil_active()</code>",
+      "<code>sys.is_free_threaded()</code>",
+      "<code>sys._is_gil_enabled()</code>"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>sys._is_gil_enabled()</code> returns <code>True</code> on standard builds and <code>False</code> when running free-threaded <code>python3.13t</code> with GIL disabled.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Use <code>hasattr(sys, '_is_gil_enabled')</code> for compatibility with Python &lt; 3.13.</p>"
+  },
+  {
+    "id": "py_d11_v4",
+    "topic": "Day 11: Concurrency, GIL & Asyncio",
+    "grade": "Day 11 • Very Hard",
+    "question": "Why is <code>asyncio.TaskGroup()</code> (Python 3.11+) preferred over uncoordinated <code>create_task()</code> calls?",
+    "options": [
+      "Runs on many CPU cores.",
+      "Structured task cleanup.",
+      "Disables <code>pickle</code> cost.",
+      "Allows blocking I/O calls."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>TaskGroup</code> enforces structured concurrency: exiting the <code>async with</code> block awaits every task and cancels siblings cleanly if any task fails.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Eliminates leaked background tasks and silent errors.</p>"
+  },
+  {
+    "id": "py_d12_v1",
+    "topic": "Day 12: Testing, Profiling & Packaging",
+    "grade": "Day 12 • Very Hard",
+    "question": "Why is the <code>src/my_pkg/</code> layout preferred over putting <code>my_pkg/</code> directly at the repository root?",
+    "options": [
+      "Tests hit installed package.",
+      "Compiles Python to C speed.",
+      "Removes need for <code>__init__</code>.",
+      "Enables branch coverage."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>With <code>src/</code> layout, Python won't accidentally import the raw working directory during <code>pytest</code>, immediately exposing missing package files or bad entry points.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Pair with <code>pip install -e .[dev]</code> during local development.</p>"
+  },
+  {
+    "id": "py_d12_v2",
+    "topic": "Day 12: Testing, Profiling & Packaging",
+    "grade": "Day 12 • Very Hard",
+    "question": "In <code>pytest-cov</code>, what does <code>--cov-fail-under=90</code> enforce inside a CI/CD pipeline?",
+    "options": [
+      "Caps runtime at 90 seconds.",
+      "Runs 90% of discovered tests.",
+      "Fails build if coverage &lt; 90%.",
+      "Skips the first 10% of lines."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p><code>--cov-fail-under=90</code> exits with a non-zero status whenever total coverage falls below 90%, preventing untested regressions from merging.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Always combine with <code>--cov-branch</code> for honest test gates.</p>"
+  },
+  {
+    "id": "py_d12_v3",
+    "topic": "Day 12: Testing, Profiling & Packaging",
+    "grade": "Day 12 • Very Hard",
+    "question": "Comparing 2 snippets head-to-head vs. finding an unknown CPU bottleneck across a full pipeline uses which pair?",
+    "options": [
+      "<code>cProfile</code> micro, <code>timeit</code> macro",
+      "<code>timeit</code> micro, <code>cProfile</code> macro",
+      "<code>tracemalloc</code> for CPU timing",
+      "<code>pytest</code> for runtime profiling"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>timeit</code> isolates micro-benchmarks cleanly across many runs; <code>cProfile</code> maps call counts and time across an entire end-to-end workload.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Find the slow function with <code>cProfile</code>, then benchmark fixes with <code>timeit</code>.</p>"
+  },
+  {
+    "id": "py_d12_v4",
+    "topic": "Day 12: Testing, Profiling & Packaging",
+    "grade": "Day 12 • Very Hard",
+    "question": "What is the main risk of mocking internal domain classes instead of only external boundaries?",
+    "options": [
+      "Disables pytest AST rewriting.",
+      "Forces session-scoped fixtures.",
+      "Breaks pyproject.toml loading.",
+      "Tests mocks, misses real bugs."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Over-mocking couples tests to internal wiring instead of real behavior, letting breaking changes slip past a green test suite into production.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Mock I/O boundaries (HTTP, DB, clock); execute real domain code.</p>"
+  },
+  {
+    "id": "py_d13_v1",
+    "topic": "Day 13: Production Pipelines",
+    "grade": "Day 13 • Very Hard",
+    "question": "What are the sizes of CPython's <code>pymalloc</code> <strong>Arena</strong>, <strong>Pool</strong>, and alignment <strong>Block</strong> step?",
+    "options": [
+      "1 MB arena, 64 KB pool, 16 B step",
+      "256 KB arena, 4 KB pool, 8 B step",
+      "64 KB arena, 8 KB pool, 4 B step",
+      "4 MB arena, 4 KB pool, 32 B step"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>pymalloc</code> requests 256 KB arenas, carves them into 4 KB pools, and hands out blocks aligned in multiples of 8 bytes (up to 512 bytes).</p><p class='exp-tip'><strong>Systems Takeaway:</strong> One pinned block prevents freeing its entire 256 KB arena.</p>"
+  },
+  {
+    "id": "py_d13_v2",
+    "topic": "Day 13: Production Pipelines",
+    "grade": "Day 13 • Very Hard",
+    "question": "In a hardened cluster pipeline, what is the safest action inside a <code>SIGTERM</code> handler?",
+    "options": [
+      "Flush, call <code>os.replace</code>, &amp; exit.",
+      "Run <code>gc.collect()</code> then sleep.",
+      "Raise inside C extension loop.",
+      "Flip a flag for clean loop exit."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Signal handlers can interrupt arbitrary code mid-operation. Flipping a boolean flag lets the main loop finish the current record, flush cleanly, and exit <code>143</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Keep signal handlers tiny and side-effect-free.</p>"
+  },
+  {
+    "id": "py_d13_v3",
+    "topic": "Day 13: Production Pipelines",
+    "grade": "Day 13 • Very Hard",
+    "question": "Roughly how big is the view object <code>memoryview(bytearray(b'A' * 5_000_000))[0:1_000_000]</code> itself?",
+    "options": [
+      "~<code>184–200</code> bytes",
+      "~<code>1</code> megabyte",
+      "~<code>5</code> megabytes",
+      "~<code>64</code> kilobytes"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>A <code>memoryview</code> slice stores only view metadata (pointer, length, strides), consuming roughly 184–200 bytes regardless of slice width.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Contrast that with <code>bytes(buf[0:1_000_000])</code>, which allocates ~1 MB.</p>"
+  },
+  {
+    "id": "py_d13_v4",
+    "topic": "Day 13: Production Pipelines",
+    "grade": "Day 13 • Very Hard",
+    "question": "Combining <code>yield</code> generators, <code>slots=True</code>, <code>sys.intern()</code>, and <code>os.replace()</code> delivers what guarantee on a 50 GB VCF?",
+    "options": [
+      "Zero disk I/O and zero CPU cost",
+      "Removes the GIL on all threads",
+      "<code>O(1)</code> RAM &amp; atomic outputs",
+      "Automatic K8s cluster scaling"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Together these patterns keep heap memory strictly bounded in <code>O(1)</code> space while guaranteeing downstream readers never observe a half-written corrupt file.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> That is the blueprint for production-grade Python data pipelines.</p>"
   }
 ];

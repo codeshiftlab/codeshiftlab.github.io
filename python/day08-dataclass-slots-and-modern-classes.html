@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 08: Dataclasses, Slots, and Modern Classes &middot; Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All 13 Days</a>
+        <span>&middot;</span>
+        <span>Day 08</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=8">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Day 08</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Day Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 8;
+    window.CHAPTER_META = {
+      titleHtml: 'Dataclasses, Slots, and <span class="accent">Modern Classes</span>',
+      intro: "PEP 557 @dataclass code generation, 1M-instance memory savings with slots=True (Python 3.10+), field(default_factory=...), __post_init__, frozen=True hashing & shallow immutability, typing.Protocol structural subtyping, inheritance field ordering with kw_only=True, dataclasses.replace(), asdict()/astuple(), and @dataclass vs. Pydantic.",
+      prevHref: "day07-oop-dunder-methods-and-protocols.html",
+      prevLabel: "Day 07: OOP, Dunder Methods & Protocols",
+      nextHref: "day09-type-hints-mypy-and-defensive-patterns.html",
+      nextLabel: "Day 09: Type Hints, Mypy & Defensive Patterns",
+      appendixTitle: "Day 08 Quick Reference: Object Modeling Picker",
+      appendixLead: "Choose the lightest modern Python type that enforces the invariants you actually need.",
+      appendixHtml: `
+        <table class="guide-table">
+          <tr><th>Scenario</th><th>Best Choice</th></tr>
+          <tr><td>High-volume records (&gt; 50k in RAM)</td><td><code>@dataclass(slots=True)</code></td></tr>
+          <tr><td>Immutable dict key / cache value</td><td><code>@dataclass(frozen=True, slots=True)</code></td></tr>
+          <tr><td>Tuple-unpackable record (<code>x, y = pt</code>)</td><td><code>collections.namedtuple</code></td></tr>
+          <tr><td>Static duck-typing contract (no inheritance)</td><td><code>typing.Protocol</code></td></tr>
+          <tr><td>Runtime-enforced interface contract</td><td><code>abc.ABC</code> + <code>@abstractmethod</code></td></tr>
+          <tr><td>API boundary / untrusted JSON &amp; config</td><td>Pydantic <code>BaseModel</code></td></tr>
+        </table>
+        <pre><code>cd /Users/karthik/dev/comprehensive-python
+PYTHONPATH=src python3 -m comprehensive_python.cli --day 8
+PYTHONPATH=src python3 -m unittest discover tests -v</code></pre>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=13"></script>
+  <script src="data/stage1.js?v=13"></script>
+  <script src="data/stage2.js?v=13"></script>
+  <script src="data/stage3.js?v=13"></script>
+  <script src="data/stage4.js?v=13"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

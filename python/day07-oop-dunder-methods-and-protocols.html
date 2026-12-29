@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 07: OOP, Dunder Methods, and Protocols &middot; Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All 13 Days</a>
+        <span>&middot;</span>
+        <span>Day 07</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=7">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Day 07</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Day Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 7;
+    window.CHAPTER_META = {
+      titleHtml: 'OOP, Dunder Methods, and <span class="accent">Protocols</span>',
+      intro: "Classes as live heap PyTypeObjects created by type, __new__ vs. __init__, @classmethod & @staticmethod, __dict__ vs. __slots__ memory layouts, __repr__ vs. __str__, rich comparisons & NotImplemented, the __eq__/__hash__ contract, _ / __ name mangling, @property, C3 MRO diamond inheritance, abc.ABC contracts, and the descriptor lookup chain.",
+      prevHref: "day06-iterators-generators-and-data-streaming.html",
+      prevLabel: "Day 06: Iterators, Generators & Data Streaming",
+      nextHref: "day08-dataclass-slots-and-modern-classes.html",
+      nextLabel: "Day 08: Dataclasses, Slots & Modern Classes",
+      appendixTitle: "Day 07 Quick Reference: OOP &amp; Protocol Picker",
+      appendixLead: "Match each modeling need to the cleanest Python class or protocol mechanism.",
+      appendixHtml: `
+        <table class="guide-table">
+          <tr><th>Need</th><th>Best Pattern</th></tr>
+          <tr><td>Read-only named record</td><td><code>tuple</code> / <code>namedtuple</code></td></tr>
+          <tr><td>Data container with type hints &amp; auto methods</td><td><code>@dataclass</code> (Day 08)</td></tr>
+          <tr><td>100k+ fixed-schema instances in RAM</td><td><code>__slots__</code></td></tr>
+          <tr><td>Alternate constructors (e.g. <code>from_dict</code>)</td><td><code>@classmethod</code></td></tr>
+          <tr><td>Custom operators (<code>+</code>, <code>==</code>, <code>len</code>, <code>in</code>)</td><td>Dunder methods + <code>NotImplemented</code></td></tr>
+          <tr><td>Runtime-enforced interface contract</td><td><code>abc.ABC</code> + <code>@abstractmethod</code></td></tr>
+          <tr><td>Reusable validated field across classes</td><td>Custom descriptor (<code>__get__</code> / <code>__set__</code>)</td></tr>
+        </table>
+        <pre><code>cd /Users/karthik/dev/comprehensive-python
+PYTHONPATH=src python3 -m comprehensive_python.cli --day 7
+PYTHONPATH=src python3 -m unittest discover tests -v</code></pre>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=13"></script>
+  <script src="data/stage1.js?v=13"></script>
+  <script src="data/stage2.js?v=13"></script>
+  <script src="data/stage3.js?v=13"></script>
+  <script src="data/stage4.js?v=13"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

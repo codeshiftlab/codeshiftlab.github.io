@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 13: High-Throughput Pipelines and Production Robustness &middot; Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All 13 Days</a>
+        <span>&middot;</span>
+        <span>Day 13</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=13">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Day 13</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Day Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 13;
+    window.CHAPTER_META = {
+      titleHtml: 'High-Throughput Pipelines and <span class="accent">Production Robustness</span>',
+      intro: "RSS vs. VSZ & Linux OOM Killer (SIGKILL / exit 137), pymalloc arenas (256 KB) & pools (4 KB) pinning RSS, O(1) multi-stage generator pipelines, 64-128 KiB buffering, zero-copy memoryview slicing, sys.intern() deduplication & O(1) pointer compares, POSIX SIGTERM graceful shutdown (exit 143), structured logging, atomic os.replace() commits, and deterministic pytest stream testing.",
+      prevHref: "day12-testing-pytest-profiling-and-packaging.html",
+      prevLabel: "Day 12: Testing, Profiling & Packaging",
+      appendixTitle: "Day 13 Quick Reference: Production Pipeline Checklist",
+      appendixLead: "Verify every box before deploying a high-throughput Python pipeline to production or a cluster.",
+      appendixHtml: `
+        <table class="guide-table">
+          <tr><th>Strategy</th><th>Impact</th></tr>
+          <tr><td><code>yield</code> generator pipeline</td><td>Constant <code>O(1)</code> RAM (&lt; 25 MB) on 50+ GB inputs</td></tr>
+          <tr><td><code>@dataclass(slots=True)</code></td><td>~60-65% RAM reduction on 100k+ records</td></tr>
+          <tr><td><code>sys.intern()</code> on low-cardinality fields</td><td>Singleton reuse + <code>O(1)</code> <code>is</code> comparison</td></tr>
+          <tr><td><code>memoryview</code> slicing</td><td>Zero-copy binary parsing</td></tr>
+          <tr><td><code>buffering=64 * 1024</code> / <code>128 * 1024</code></td><td>Fewer syscalls on NFS / Lustre / SSD</td></tr>
+          <tr><td>Same-dir temp + <code>fsync</code> + <code>os.replace</code></td><td>Crash-safe atomic outputs</td></tr>
+          <tr><td><code>SIGTERM</code> flag handler + <code>logging</code></td><td>Graceful cluster eviction (exit <code>143</code>)</td></tr>
+        </table>
+        <pre><code>cd /Users/karthik/dev/comprehensive-python
+PYTHONPATH=src python3 -m comprehensive_python.cli --day 13
+PYTHONPATH=src python3 -m unittest discover tests -v</code></pre>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=13"></script>
+  <script src="data/stage1.js?v=13"></script>
+  <script src="data/stage2.js?v=13"></script>
+  <script src="data/stage3.js?v=13"></script>
+  <script src="data/stage4.js?v=13"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

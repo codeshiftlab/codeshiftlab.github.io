@@ -10,10 +10,10 @@ window.QUIZ_CONFIG = {
   guideTab: {
     desktopLabel: "Study Guide",
     mobileLabel: "Guide",
-    subLabel: "Days 1–6 of 13 · Live",
+    subLabel: "All 13 of 13 Days · Complete",
     heading: "Comprehensive Python (Java → Python)",
-    intro: "CPython internals, memory, collections, scopes, functions, decorators, generators, streaming pipelines, Aquascope diagrams, and output puzzles.",
-    searchPlaceholder: "Search bytecode, PyObject, list, dict, LEGB, closures, yield, itertools, async for..."
+    intro: "Complete 13-day track: CPython internals, memory, collections, generators, OOP, dataclasses, mypy, buffered I/O, GIL/asyncio, pytest, profiling, pymalloc, memoryview, and production pipelines.",
+    searchPlaceholder: "Search bytecode, dataclass, mypy, GIL, pytest, pymalloc, memoryview, sys.intern, SIGTERM..."
   },
 
   stages: [
@@ -29,7 +29,14 @@ window.QUIZ_CONFIG = {
     "Day 3: Collections & Data Structures",
     "Day 4: Control Flow & Scopes",
     "Day 5: Functions, Closures & Decorators",
-    "Day 6: Iterators & Generators"
+    "Day 6: Iterators & Generators",
+    "Day 7: OOP, Dunders & Protocols",
+    "Day 8: Dataclasses & Protocols",
+    "Day 9: Type Hints & Exceptions",
+    "Day 10: File I/O & Parsing",
+    "Day 11: Concurrency, GIL & Asyncio",
+    "Day 12: Testing, Profiling & Packaging",
+    "Day 13: Production Pipelines"
   ],
 
   chapterNames: {
@@ -38,7 +45,14 @@ window.QUIZ_CONFIG = {
     3: "Collections and Data Structures",
     4: "Control Flow, Comprehensions, and Scopes",
     5: "Functions, Closures, and Decorators",
-    6: "Iterators, Generators, and Data Streaming"
+    6: "Iterators, Generators, and Data Streaming",
+    7: "OOP, Dunder Methods, and Protocols",
+    8: "Dataclasses, Slots, and Modern Classes",
+    9: "Type Hints, Mypy, and Defensive Patterns",
+    10: "File I/O, Context Managers, and Parsing",
+    11: "Concurrency, GIL, Threading, and Asyncio",
+    12: "Testing with Pytest, Profiling, and Packaging",
+    13: "High-Throughput Pipelines and Production Robustness"
   },
 
   mockExam: {
@@ -47,14 +61,14 @@ window.QUIZ_CONFIG = {
     mobileBtnLabel: "Mock 40Q",
     badge: "PYTHON REVIEW",
     title: "Comprehensive Python Timed Review",
-    description: "Timed review drawn across live Python days (Days 1–6: Execution through Generators & Streaming).",
+    description: "Complete 13-day timed review covering Execution through Production Pipelines, pymalloc, memoryview & SIGTERM.",
     totalQuestions: 40,
     durationMinutes: 40,
     passingPercent: 80,
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · Comprehensive Python · Days 1–6/13",
+  footerText: "CodeShift Lab · Comprehensive Python · Complete 13/13",
   tipLabel: "Systems Takeaway",
   explanationTitle: "CPython Internals & Reasoning",
   defaultStage: 1

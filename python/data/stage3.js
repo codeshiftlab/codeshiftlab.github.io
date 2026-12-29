@@ -334,5 +334,397 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>Async generators implement <code>__aiter__</code> / <code>__anext__</code> (not <code>__iter__</code> / <code>__next__</code>), so they must be consumed with <code>async for</code> inside an <code>async def</code> coroutine.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Match <code>async def + yield</code> strictly with <code>async for</code>.</p>"
+  },
+  {
+    "id": "py_d7_h1",
+    "topic": "Day 7: OOP, Dunders & Protocols",
+    "grade": "Day 7 • Hard",
+    "question": "In diamond <code>class D(B, C)</code> where both <code>B</code> and <code>C</code> subclass <code>A</code> and every class calls <code>super().setup()</code>, what is the call order?",
+    "options": [
+      "<code>D, B, A, C, A</code> (twice)",
+      "<code>D, C, B, A</code> (reverse)",
+      "<code>A, B, C, D</code> (base first)",
+      "<code>D, B, C, A</code> (once each)"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>C3 linearization produces <code>[D, B, C, A, object]</code>. Cooperative <code>super()</code> walks that exact list so <code>A.setup()</code> runs once.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Inspect any class's lookup order with <code>cls.__mro__</code>.</p>"
+  },
+  {
+    "id": "py_d7_h2",
+    "topic": "Day 7: OOP, Dunders & Protocols",
+    "grade": "Day 7 • Hard",
+    "question": "What happens when you instantiate a subclass of <code>abc.ABC</code> that omits one <code>@abstractmethod</code>?",
+    "options": [
+      "Raises <code>TypeError</code> on init.",
+      "Fails at class load time.",
+      "Runs until method is called.",
+      "Logs warning and binds <code>pass</code>."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Python lets the incomplete class definition succeed, then raises <code>TypeError: Can't instantiate abstract class...</code> when you try to construct it.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Use <code>abc.ABC</code> for runtime checks and <code>typing.Protocol</code> for static structural checks.</p>"
+  },
+  {
+    "id": "py_d7_h3",
+    "topic": "Day 7: OOP, Dunders & Protocols",
+    "grade": "Day 7 • Hard",
+    "question": "With <code>class P: __slots__ = ('x',)</code>, what happens on <code>p = P(); p.y = 2</code>?",
+    "options": [
+      "Creates <code>p.__dict__</code> lazily.",
+      "Overwrites slot <code>x</code> with <code>2</code>.",
+      "Raises <code>AttributeError</code>.",
+      "Ignores assignment silently."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Slotted classes without <code>'__dict__'</code> in <code>__slots__</code> forbid arbitrary new attributes and raise <code>AttributeError</code> immediately.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Free typo detection plus major RAM savings in one feature.</p>"
+  },
+  {
+    "id": "py_d7_h4",
+    "topic": "Day 7: OOP, Dunders & Protocols",
+    "grade": "Day 7 • Hard",
+    "question": "If a singleton <code>__new__</code> returns the existing instance of the same class, what happens on the second call <code>S('DB')</code>?",
+    "options": [
+      "Skips <code>__init__</code> automatically.",
+      "Runs <code>__init__</code> again on it.",
+      "Raises <code>RuntimeError</code> on reuse.",
+      "Returns a shallow copy instead."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Whenever <code>__new__</code> returns an instance of <code>cls</code>, Python still invokes <code>__init__</code>, overwriting fields unless guarded by an initialized flag.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> In Python, a module-level instance is usually cleaner than a singleton class.</p>"
+  },
+  {
+    "id": "py_d8_h1",
+    "topic": "Day 8: Dataclasses & Protocols",
+    "grade": "Day 8 • Hard",
+    "question": "On <code>@dataclass(frozen=True) class C: items: list</code>, what happens if you run <code>c.items.append(4)</code>?",
+    "options": [
+      "Succeeds; inner list mutates.",
+      "Raises <code>FrozenInstanceError</code>.",
+      "Raises <code>TypeError</code> on append.",
+      "Silently ignores the append."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>frozen=True</code> only locks field reassignment (<code>c.items = ...</code>). Nested mutable objects like lists can still be mutated in-place.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Use <code>tuple</code> or <code>frozenset</code> for true deep immutability and hashability.</p>"
+  },
+  {
+    "id": "py_d8_h2",
+    "topic": "Day 8: Dataclasses & Protocols",
+    "grade": "Day 8 • Hard",
+    "question": "What happens when a child <code>@dataclass</code> adds a required field while its parent <code>@dataclass</code> has a defaulted field?",
+    "options": [
+      "Reorders required args first.",
+      "Assigns <code>None</code> as default.",
+      "Raises <code>TypeError</code> (bad order).",
+      "Drops parent's default value."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Dataclasses concatenate <code>[parent fields] + [child fields]</code> in <code>__init__</code>, violating Python's rule that non-default parameters cannot follow default ones.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Fix cleanly with <code>@dataclass(kw_only=True)</code> on Python 3.10+.</p>"
+  },
+  {
+    "id": "py_d8_h3",
+    "topic": "Day 8: Dataclasses & Protocols",
+    "grade": "Day 8 • Hard",
+    "question": "How does <code>typing.Protocol</code> differ from <code>abc.ABC</code>?",
+    "options": [
+      "Requires explicit subclassing.",
+      "Uses structural duck typing.",
+      "Disables static mypy checks.",
+      "Forces <code>__slots__</code> layout."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>Protocol</code> (PEP 544) lets any class with matching attributes/methods satisfy the type without inheriting from it.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Add <code>@runtime_checkable</code> only if you truly need runtime <code>isinstance()</code> checks.</p>"
+  },
+  {
+    "id": "py_d8_h4",
+    "topic": "Day 8: Dataclasses & Protocols",
+    "grade": "Day 8 • Hard",
+    "question": "Which Python 3.10+ flag fixes the dataclass inheritance ordering <code>TypeError</code> while keeping the child field required?",
+    "options": [
+      "<code>order=True</code>",
+      "<code>unsafe_hash=True</code>",
+      "<code>slots=True</code>",
+      "<code>kw_only=True</code>"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>kw_only=True</code> turns the child's generated fields into keyword-only arguments, completely avoiding positional default ordering conflicts.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Keyword-only constructors also make call sites clearer.</p>"
+  },
+  {
+    "id": "py_d9_h1",
+    "topic": "Day 9: Type Hints & Exceptions",
+    "grade": "Day 9 • Hard",
+    "question": "What does <code>raise PermissionError('Denied') from None</code> do to the exception traceback?",
+    "options": [
+      "Suppresses inner context.",
+      "Re-raises the inner error.",
+      "Deletes PermissionError.",
+      "Forces a <code>SyntaxError</code>."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>from None</code> sets <code>__cause__ = None</code> and <code>__suppress_context__ = True</code>, hiding low-level internal details from callers and logs.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Useful when sanitizing secrets or internal vault errors at API edges.</p>"
+  },
+  {
+    "id": "py_d9_h2",
+    "topic": "Day 9: Type Hints & Exceptions",
+    "grade": "Day 9 • Hard",
+    "question": "Why does <code>def wrapper(*args, **kwargs)</code> weaken static type checking on decorated functions?",
+    "options": [
+      "Strips <code>__annotations__</code>.",
+      "Blocks <code>functools.wraps()</code>.",
+      "Loses original signature.",
+      "Forces return type <code>None</code>."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Without <code>ParamSpec</code>, Mypy sees the decorated callable as accepting arbitrary <code>(*args: Any, **kwargs: Any)</code>, losing parameter checking at call sites.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Pair <code>@functools.wraps</code> (runtime) with <code>ParamSpec</code> (static).</p>"
+  },
+  {
+    "id": "py_d9_h3",
+    "topic": "Day 9: Type Hints & Exceptions",
+    "grade": "Day 9 • Hard",
+    "question": "What does <code>TypeGuard[list[str]]</code> let you express that plain <code>isinstance()</code> cannot?",
+    "options": [
+      "Mutate tuples in-place.",
+      "Speed up loops by 2x.",
+      "Skip importing <code>typing</code>.",
+      "Narrow element types."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>isinstance()</code> checks only the outer container (<code>list</code>); <code>TypeGuard[list[str]]</code> lets a custom predicate prove the inner element types to Mypy.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Combine with <code>all(isinstance(x, str) for x in val)</code> for safe narrowing.</p>"
+  },
+  {
+    "id": "py_d9_h4",
+    "topic": "Day 9: Type Hints & Exceptions",
+    "grade": "Day 9 • Hard",
+    "question": "Why is <code>typing.Self</code> (Python 3.11+) important for fluent builder methods returning <code>self</code>?",
+    "options": [
+      "Makes objects immutable.",
+      "Keeps subclass return type.",
+      "Avoids heap allocation entirely.",
+      "Replaces <code>__init__</code> completely."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Returning <code>Self</code> ensures that calling a base builder method on a subclass preserves the subclass type for subsequent chained calls.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Import <code>Self</code> from <code>typing_extensions</code> on Python 3.9/3.10.</p>"
+  },
+  {
+    "id": "py_d10_h1",
+    "topic": "Day 10: File I/O & Parsing",
+    "grade": "Day 10 • Hard",
+    "question": "What is the exact layer order of CPython's text file stack from user code down to the OS kernel?",
+    "options": [
+      "<code>TextIOWrapper &rarr; BufferedReader &rarr; FileIO</code>",
+      "<code>FileIO &rarr; TextIOWrapper &rarr; BufferedReader</code>",
+      "<code>BufferedReader &rarr; FileIO &rarr; TextIOWrapper</code>",
+      "<code>TextIOWrapper &rarr; FileIO &rarr; BufferedReader</code>"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>TextIOWrapper</code> decodes UTF-8, <code>BufferedReader</code> batches 8 KiB reads in C, and <code>FileIO</code> invokes the raw OS file-descriptor syscalls.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Binary mode skips <code>TextIOWrapper</code> entirely.</p>"
+  },
+  {
+    "id": "py_d10_h2",
+    "topic": "Day 10: File I/O & Parsing",
+    "grade": "Day 10 • Hard",
+    "question": "Why must the temp file for an atomic write live in the <strong>same directory</strong> as the target file?",
+    "options": [
+      "Enables faster UTF-8 mode.",
+      "Allows gzip compression.",
+      "Same mount enables atomic swap.",
+      "Grants root write permissions."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Renames across different filesystems/mounts fail with <code>EXDEV</code> and cannot happen atomically. Same directory guarantees a single atomic rename syscall.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Always pass <code>dir=target_path.parent</code> to <code>tempfile.mkstemp()</code>.</p>"
+  },
+  {
+    "id": "py_d10_h3",
+    "topic": "Day 10: File I/O & Parsing",
+    "grade": "Day 10 • Hard",
+    "question": "Why is <code>os.replace(tmp, target)</code> preferred over <code>Path.rename(target)</code> for cross-platform atomic writes?",
+    "options": [
+      "Compresses bytes automatically.",
+      "Atomic overwrite on Win + POSIX.",
+      "Calls <code>fsync()</code> automatically.",
+      "Works across separate disks."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>On Windows, <code>Path.rename()</code> fails if the target already exists; <code>os.replace()</code> atomically replaces existing targets across both Windows and POSIX.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Standardize on <code>os.replace()</code> for every atomic write helper.</p>"
+  },
+  {
+    "id": "py_d10_h4",
+    "topic": "Day 10: File I/O & Parsing",
+    "grade": "Day 10 • Hard",
+    "question": "What happens if another process reads a newly written file before the 8 KiB buffer fills, closes, or calls <code>f.flush()</code>?",
+    "options": [
+      "OS auto-flushes every byte.",
+      "Raises <code>BlockingIOError</code>.",
+      "Reader gets corrupt UTF-8.",
+      "File looks empty or stale."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Small writes stay inside CPython's user-space <code>BufferedWriter</code> RAM buffer until flushed or closed, making them invisible to other processes.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Flush explicitly before handing a path to subprocesses.</p>"
+  },
+  {
+    "id": "py_d11_h1",
+    "topic": "Day 11: Concurrency, GIL & Asyncio",
+    "grade": "Day 11 • Hard",
+    "question": "Roughly how much memory overhead does one <code>asyncio</code> task use compared to an OS thread stack?",
+    "options": [
+      "~8 MB vs ~2 KiB thread",
+      "~2 KiB vs ~8 MB thread",
+      "Identical (~4 MB each)",
+      "~50 MB per async task"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Coroutines are tiny heap frame objects (~2 KiB), whereas OS threads reserve multi-megabyte stacks (~8 MB), letting asyncio hold tens of thousands of sockets.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Asyncio scales I/O concurrency orders of magnitude past threads.</p>"
+  },
+  {
+    "id": "py_d11_h2",
+    "topic": "Day 11: Concurrency, GIL & Asyncio",
+    "grade": "Day 11 • Hard",
+    "question": "What happens if you call <code>time.sleep(2)</code> directly inside an <code>async def</code> coroutine?",
+    "options": [
+      "Freezes whole event loop.",
+      "Pauses only that coroutine.",
+      "Raises <code>RuntimeError</code> right away.",
+      "Auto-converts to async sleep."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>time.sleep()</code> blocks the single event-loop OS thread directly, stalling every other concurrent coroutine until it returns. Always use <code>await asyncio.sleep(2)</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Never call blocking sync functions directly inside coroutines.</p>"
+  },
+  {
+    "id": "py_d11_h3",
+    "topic": "Day 11: Concurrency, GIL & Asyncio",
+    "grade": "Day 11 • Hard",
+    "question": "Which module lets two worker processes read and write the <strong>same physical RAM bytes</strong> with zero <code>pickle</code> copy?",
+    "options": [
+      "<code>multiprocessing.PipeQueue</code>",
+      "<code>concurrent.futures.Shared</code>",
+      "<code>multiprocessing.shared_memory</code>",
+      "<code>threading.local_storage</code>"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p><code>shared_memory.SharedMemory</code> maps one shared OS memory segment into multiple process address spaces with zero serialization overhead.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Remember to call both <code>close()</code> and <code>unlink()</code> when finished.</p>"
+  },
+  {
+    "id": "py_d11_h4",
+    "topic": "Day 11: Concurrency, GIL & Asyncio",
+    "grade": "Day 11 • Hard",
+    "question": "In <code>multiprocessing.shared_memory</code>, what does <code>shm.unlink()</code> do that <code>shm.close()</code> alone does NOT?",
+    "options": [
+      "Flushes dirty Python dicts.",
+      "Terminates child worker PIDs.",
+      "Re-enables the global GIL.",
+      "Frees the OS shared block."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>close()</code> only detaches one process's view of the mapping; <code>unlink()</code> requests the OS to delete and free the shared memory block itself.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Call <code>unlink()</code> exactly once from the owning/coordinator process.</p>"
+  },
+  {
+    "id": "py_d12_h1",
+    "topic": "Day 12: Testing, Profiling & Packaging",
+    "grade": "Day 12 • Hard",
+    "question": "If <code>my_service.py</code> runs <code>from requests import get</code>, where MUST <code>@patch(...)</code> target?",
+    "options": [
+      "<code>'requests.get'</code>",
+      "<code>'my_service.get'</code>",
+      "<code>'builtins.get'</code>",
+      "<code>'http.client.get'</code>"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Always patch where the name is <em>looked up</em>, not where it is defined. <code>from requests import get</code> binds a local reference inside <code>my_service.__dict__</code>.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Pass <code>autospec=True</code> to catch signature mismatches on mocks.</p>"
+  },
+  {
+    "id": "py_d12_h2",
+    "topic": "Day 12: Testing, Profiling & Packaging",
+    "grade": "Day 12 • Hard",
+    "question": "What does <code>hypothesis</code> automatically do when it discovers a giant random input that fails a test?",
+    "options": [
+      "Skips the failing input.",
+      "Disables that assertion.",
+      "Pads input with zeroes.",
+      "Shrinks to minimal case."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Shrinking simplifies massive failing inputs down to the smallest counterexample and saves it locally so future runs replay it automatically.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Great for testing round-trip parsers and numeric invariants.</p>"
+  },
+  {
+    "id": "py_d12_h3",
+    "topic": "Day 12: Testing, Profiling & Packaging",
+    "grade": "Day 12 • Hard",
+    "question": "A test calls <code>f(5)</code> on:<pre><code>def f(x):\n    res = 'non-pos'\n    if x &gt; 0:\n        res = 'pos'\n    return res</code></pre>What are line vs. branch coverage?",
+    "options": [
+      "100% line, 50% branch",
+      "50% line, 100% branch",
+      "100% line, 100% branch",
+      "67% line, 67% branch"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Every executable line runs for <code>x = 5</code> (100% line coverage), yet the <code>False</code> branch of <code>if x &gt; 0</code> never executes (50% branch coverage).</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Always enable <code>--cov-branch</code> in CI so untested <code>if</code> False paths surface immediately.</p>"
+  },
+  {
+    "id": "py_d12_h4",
+    "topic": "Day 12: Testing, Profiling & Packaging",
+    "grade": "Day 12 • Hard",
+    "question": "Which built-in Python profiler tracks <strong>heap memory allocations by line number</strong> to hunt leaks?",
+    "options": [
+      "<code>cProfile</code>",
+      "<code>timeit</code>",
+      "<code>tracemalloc</code>",
+      "<code>line_profiler</code>"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p><code>tracemalloc</code> snapshots Python memory blocks and attributes bytes back to exact source files and lines, pinpointing memory leaks fast.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Combine with <code>cProfile</code> (CPU) for full performance visibility.</p>"
+  },
+  {
+    "id": "py_d13_h1",
+    "topic": "Day 13: Production Pipelines",
+    "grade": "Day 13 • Hard",
+    "question": "Why can a single tiny living object keep an entire <code>256 KB</code> <code>pymalloc</code> arena pinned inside process RSS?",
+    "options": [
+      "Frees only when all pools empty.",
+      "<code>del</code> marks arenas locked forever.",
+      "<code>gc.collect()</code> skips small pools.",
+      "OS refuses 256 KB free requests."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>A 256 KB arena returns to the OS only when every single 4 KB pool inside it is completely empty. One surviving object pins the whole arena.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Stream in <code>O(1)</code> rather than spiking heap memory then calling <code>gc.collect()</code>.</p>"
+  },
+  {
+    "id": "py_d13_h2",
+    "topic": "Day 13: Production Pipelines",
+    "grade": "Day 13 • Hard",
+    "question": "Can a Python signal handler catch <code>SIGKILL</code> (sent by the OOM killer) to flush buffers before dying?",
+    "options": [
+      "Yes, via <code>signal.signal()</code>.",
+      "Yes, inside a <code>finally:</code> block.",
+      "No; <code>SIGKILL</code> is uncatchable.",
+      "Only inside <code>asyncio</code> tasks."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>The kernel handles <code>SIGKILL</code> immediately without delivering it to the process. No handler, <code>try/finally</code>, or buffer flush ever runs.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Use atomic temp-file writes so even sudden <code>SIGKILL</code> leaves old files intact.</p>"
+  },
+  {
+    "id": "py_d13_h3",
+    "topic": "Day 13: Production Pipelines",
+    "grade": "Day 13 • Hard",
+    "question": "Why should production pipelines use stdlib <code>logging</code> instead of <code>print()</code>?",
+    "options": [
+      "<code>print()</code> blocks <code>SIGTERM</code> signals.",
+      "No timestamps/levels &amp; interleaves.",
+      "<code>print()</code> leaks 4 KB memory pools.",
+      "Fails on non-ASCII UTF-8 strings."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>logging</code> provides ISO timestamps, severity levels, PIDs, dynamic filtering, and avoids raw interleaved stdout lines across threads/processes.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Format logs consistently for automated cluster ingestion.</p>"
+  },
+  {
+    "id": "py_d13_h4",
+    "topic": "Day 13: Production Pipelines",
+    "grade": "Day 13 • Hard",
+    "question": "When comparing two strings both returned by <code>sys.intern()</code>, what complexity does <code>a is b</code> achieve?",
+    "options": [
+      "<code>O(n log n)</code> hash sort",
+      "<code>O(n)</code> char-by-char scan",
+      "<code>O(log n)</code> trie search",
+      "<code>O(1)</code> pointer compare"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Because both strings point to the exact same canonical heap object, <code>is</code> executes a single pointer comparison instead of scanning characters.</p><p class='exp-tip'><strong>Systems Takeaway:</strong> Use <code>is</code> only when you explicitly interned both operands.</p>"
   }
 ];

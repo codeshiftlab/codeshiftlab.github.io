@@ -124,7 +124,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; Comprehensive Python</span>
-    <span>6 of 13 days live &middot; 96 quiz questions</span>
+    <span>13 of 13 days complete &middot; 208 quiz questions</span>
   </footer>
 
   <script>
@@ -203,59 +203,87 @@
       },
       {
         num: "07",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "OOP, Dunder Methods, and Protocols",
-        desc: "__new__ vs. __init__, __repr__ vs. __str__, descriptors, @property, and C3 MRO linearization.",
-        pills: ["Dunders", "Descriptors", "MRO"]
+        desc: "Classes as live heap PyTypeObjects, __new__ vs. __init__, @classmethod/@staticmethod, __dict__ vs. __slots__, __repr__ vs. __str__, rich comparisons & hash contract, _ / __ mangling, @property, C3 MRO, ABCs, and descriptors.",
+        pills: ["Dunders", "__slots__", "C3 MRO", "Descriptors", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day07-oop-dunder-methods-and-protocols.html",
+        quizHref: "day07-oop-dunder-methods-and-protocols.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "08",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Dataclasses, Slots, and Modern Classes",
-        desc: "@dataclass, eliminating __dict__ with __slots__, frozen immutables, and typing.Protocol.",
-        pills: ["dataclass", "__slots__", "Protocol"]
+        desc: "PEP 557 @dataclass code generation, 1M-instance memory savings with slots=True, field(default_factory), __post_init__, frozen=True shallow immutability, typing.Protocol, kw_only=True inheritance, dataclasses.replace(), and Pydantic vs. dataclass.",
+        pills: ["dataclass", "slots=True", "frozen", "Protocol", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day08-dataclass-slots-and-modern-classes.html",
+        quizHref: "day08-dataclass-slots-and-modern-classes.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "09",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Type Hints, Mypy, and Defensive Patterns",
-        desc: "Gradual typing, mypy strict mode, generics, unions, custom exceptions, chaining (from e), and PEP 8.",
-        pills: ["mypy", "TypeVar", "Exceptions"]
+        desc: "Gradual typing & bytecode erasure, Any vs. object, Literal, TypedDict, NewType, TypeVar/Generic, raise ... from chaining, PEP 8/257, ParamSpec decorator signatures, Self fluent builders, and TypeGuard narrowing.",
+        pills: ["mypy", "TypedDict", "ParamSpec", "TypeGuard", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day09-type-hints-mypy-and-defensive-patterns.html",
+        quizHref: "day09-type-hints-mypy-and-defensive-patterns.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "10",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "File I/O, Context Managers, and Parsing",
-        desc: "__enter__/__exit__, @contextmanager, buffering, mmap, and high-speed CSV/JSON/log parsing.",
-        pills: ["Context Managers", "mmap", "Parsing"]
+        desc: "CPython 3-layer _io stack, __enter__/__exit__, ExitStack, UTF-8 rule, zero-copy mmap, pathlib, O(1) streaming vs. readlines() OOM, atomic writes (os.replace), gzip streaming, CSV/JSONL, and tomllib.",
+        pills: ["Context Managers", "mmap", "Atomic Writes", "gzip", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day10-file-io-context-managers-and-parsing.html",
+        quizHref: "day10-file-io-context-managers-and-parsing.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "11",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Concurrency, GIL, Threading, and Asyncio",
-        desc: "GIL mechanics, ThreadPoolExecutor vs. ProcessPoolExecutor, asyncio event loop, and task cancellation.",
-        pills: ["GIL", "Threading", "Multiprocessing", "asyncio"]
+        desc: "Three concurrency models, GIL & ob_refcnt (5 ms switch interval), ThreadPoolExecutor + Lock, asyncio TaskGroup/Semaphore/Queue/to_thread(), ProcessPoolExecutor + shared_memory, and Python 3.13 PEP 703 free-threaded builds.",
+        pills: ["GIL", "Threading", "asyncio", "shared_memory", "PEP 703", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day11-concurrency-gil-threading-and-asyncio.html",
+        quizHref: "day11-concurrency-gil-threading-and-asyncio.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "12",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Testing with Pytest, Profiling, and Packaging",
-        desc: "pytest fixtures & parametrize, cProfile/tracemalloc profiling, and modern pyproject.toml packaging.",
-        pills: ["pytest", "tracemalloc", "pyproject.toml"]
+        desc: "pytest AST rewriting, yield fixtures & parametrize, patch-where-looked-up rule, cProfile (tottime vs. cumtime), timeit, tracemalloc, hypothesis shrinking, branch coverage, and PEP 621 pyproject.toml src/ layout.",
+        pills: ["pytest", "mock", "cProfile", "hypothesis", "pyproject.toml", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day12-testing-pytest-profiling-and-packaging.html",
+        quizHref: "day12-testing-pytest-profiling-and-packaging.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "13",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "High-Throughput Pipelines and Production Robustness",
-        desc: "End-to-end streaming pipelines, backpressure, structured logging, retries, and memory bounds in production.",
-        pills: ["Pipelines", "Backpressure", "Production"]
+        desc: "RSS vs. VSZ & OOM Killer (exit 137), pymalloc arenas (256 KB) & pools (4 KB), O(1) generator pipelines, 64-128 KiB buffering, zero-copy memoryview, sys.intern(), SIGTERM eviction (exit 143), structured logging, and atomic os.replace().",
+        pills: ["pymalloc", "memoryview", "sys.intern", "SIGTERM", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day13-high-throughput-pipelines-and-production-robustness.html",
+        quizHref: "day13-high-throughput-pipelines-and-production-robustness.html#exercises",
+        quizLabel: "Exercises (16) →"
       }
     ];
 
