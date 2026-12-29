@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 06: Iterators, Generators, and Data Streaming &middot; Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All 13 Days</a>
+        <span>&middot;</span>
+        <span>Day 06</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=6">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Day 06</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Day Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 6;
+    window.CHAPTER_META = {
+      titleHtml: 'Iterators, Generators, and <span class="accent">Data Streaming</span>',
+      intro: "The Iterable/Iterator protocol (__iter__/__next__), GET_ITER/FOR_ITER bytecode, PyGenObject frame suspension, two-way send()/close() coroutines, yield from delegation, @contextlib.contextmanager, O(1)-memory generator pipelines, itertools, and async generators (async for).",
+      prevHref: "day05-functions-closures-and-decorators.html",
+      prevLabel: "Day 05: Functions, Closures & Decorators",
+      appendixTitle: "Day 06 Quick Reference: Streaming &amp; <code>itertools</code>",
+      appendixLead: "Keep constant O(1) memory even on 100 GB log files or unbounded live feeds.",
+      appendixHtml: `
+        <table class="guide-table">
+          <tr><th>Tool</th><th>What It Does</th></tr>
+          <tr><td><code>itertools.islice(it, start, stop)</code></td><td>Lazy stream slicing with zero intermediate list</td></tr>
+          <tr><td><code>itertools.chain(a, b)</code></td><td>Concatenates iterables without copying</td></tr>
+          <tr><td><code>itertools.batched(it, n)</code> (3.12+)</td><td>Yields fixed-size tuples for bulk DB inserts</td></tr>
+          <tr><td><code>itertools.accumulate(it, fn)</code></td><td>Running sums / prefixes / max</td></tr>
+          <tr><td><code>itertools.compress(data, flags)</code></td><td>Boolean-mask lazy filtering</td></tr>
+          <tr><td><code>itertools.takewhile(pred, it)</code></td><td>Stops cleanly at first failing item</td></tr>
+        </table>
+        <pre><code>cd /Users/karthik/dev/comprehensive-python
+PYTHONPATH=src python3 -m comprehensive_python.cli --day 6
+PYTHONPATH=src python3 -m unittest discover tests -v</code></pre>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=6"></script>
+  <script src="data/stage1.js?v=6"></script>
+  <script src="data/stage2.js?v=6"></script>
+  <script src="data/stage3.js?v=6"></script>
+  <script src="data/stage4.js?v=6"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

@@ -10,10 +10,10 @@ window.QUIZ_CONFIG = {
   guideTab: {
     desktopLabel: "Study Guide",
     mobileLabel: "Guide",
-    subLabel: "Day 1 of 13 · Live",
+    subLabel: "Days 1–6 of 13 · Live",
     heading: "Comprehensive Python (Java → Python)",
-    intro: "CPython internals, memory layout, Aquascope diagrams, and output-prediction puzzles built from the 13-day comprehensive-python track.",
-    searchPlaceholder: "Search bytecode, dis, refcount, gc, interning, PyFrameObject, GIL, weakref..."
+    intro: "CPython internals, memory, collections, scopes, functions, decorators, generators, streaming pipelines, Aquascope diagrams, and output puzzles.",
+    searchPlaceholder: "Search bytecode, PyObject, list, dict, LEGB, closures, yield, itertools, async for..."
   },
 
   stages: [
@@ -24,27 +24,37 @@ window.QUIZ_CONFIG = {
   ],
 
   topics: [
-    "Day 1: Execution Model & Memory"
+    "Day 1: Execution Model & Memory",
+    "Day 2: Types, Mutability & Memory",
+    "Day 3: Collections & Data Structures",
+    "Day 4: Control Flow & Scopes",
+    "Day 5: Functions, Closures & Decorators",
+    "Day 6: Iterators & Generators"
   ],
 
   chapterNames: {
-    1: "Execution Model and Memory Architecture"
+    1: "Execution Model and Memory Architecture",
+    2: "Types, Mutability, and Memory Layout",
+    3: "Collections and Data Structures",
+    4: "Control Flow, Comprehensions, and Scopes",
+    5: "Functions, Closures, and Decorators",
+    6: "Iterators, Generators, and Data Streaming"
   },
 
   mockExam: {
     enabled: true,
-    desktopBtnLabel: "Sprint Mock (16 Q)",
-    mobileBtnLabel: "Mock 16Q",
+    desktopBtnLabel: "Sprint Mock (40 Q)",
+    mobileBtnLabel: "Mock 40Q",
     badge: "PYTHON REVIEW",
     title: "Comprehensive Python Timed Review",
-    description: "Timed review drawn across live Python days (currently Day 1: Execution Model & Memory).",
-    totalQuestions: 16,
-    durationMinutes: 18,
+    description: "Timed review drawn across live Python days (Days 1–6: Execution through Generators & Streaming).",
+    totalQuestions: 40,
+    durationMinutes: 40,
     passingPercent: 80,
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · Comprehensive Python · Day 1/13",
+  footerText: "CodeShift Lab · Comprehensive Python · Days 1–6/13",
   tipLabel: "Systems Takeaway",
   explanationTitle: "CPython Internals & Reasoning",
   defaultStage: 1

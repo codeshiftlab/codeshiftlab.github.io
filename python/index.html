@@ -124,7 +124,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; Comprehensive Python</span>
-    <span>1 of 13 days live &middot; 16 quiz questions</span>
+    <span>6 of 13 days live &middot; 96 quiz questions</span>
   </footer>
 
   <script>
@@ -143,48 +143,68 @@
       },
       {
         num: "02",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Types, Mutability, and Memory Layout",
-        desc: "PyObject C structs, arbitrary-precision ints, IEEE 754 floats, Unicode string representations, mutability, and shallow vs. deep copy.",
-        pills: ["PyObject", "Mutability", "Unicode", "Shallow/Deep Copy"]
+        desc: "PyObject 28-byte ints, arbitrary precision, PEP 393 flexible Unicode strings, mutability, shallow vs. deep copy, tuple-with-list paradox, += vs. +, bytes/bytearray, truthiness, and sys.getsizeof vs. tracemalloc.",
+        pills: ["PyObject", "Shallow/Deep Copy", "PEP 393", "tracemalloc", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day02-types-mutability-and-memory-layout.html",
+        quizHref: "day02-types-mutability-and-memory-layout.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "03",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Collections and Data Structures",
-        desc: "Dynamic list over-allocation, tuple vs. list footprints, and compact hash tables powering dict and set.",
-        pills: ["List Growth", "Tuple", "Hash Tables", "Big-O"]
+        desc: "Dynamic list over-allocation & memmove, tuple free lists, PEP 468 compact dicts & sets, deque vs. list.pop(0), list comp vs. generator expressions, Timsort, heapq, and bisect.",
+        pills: ["List / Tuple", "Compact Dict", "deque", "heapq / bisect", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day03-collections-and-data-structures.html",
+        quizHref: "day03-collections-and-data-structures.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "04",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Control Flow, Comprehensions, and Scopes",
-        desc: "Structural pattern matching (match/case), LEGB scope resolution, and comprehension bytecode efficiency.",
-        pills: ["match/case", "LEGB", "Comprehensions"]
+        desc: "LEGB scope chain (no block scope), UnboundLocalError vs. nonlocal/global, LIST_APPEND bytecode, late-binding closure trap, match/case, walrus (:=), for/else, EAFP vs. LBYL, and O(1) dispatch tables.",
+        pills: ["LEGB", "match/case", "Walrus :=", "Dispatch Table", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day04-control-flow-comprehensions-and-scopes.html",
+        quizHref: "day04-control-flow-comprehensions-and-scopes.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "05",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Functions, Closures, and Decorators",
-        desc: "First-class functions, pass-by-object-reference, mutable defaults, __closure__ cells, and functools.wraps decorators.",
-        pills: ["Closures", "Decorators", "Mutable Defaults"]
+        desc: "PyFunctionObject heap structs, call-by-object-sharing, mutable defaults, / and * signatures, PyCellObject closures, @functools.wraps decorators, stacking order, partial, lru_cache vs. cache vs. cached_property.",
+        pills: ["Closures", "Decorators", "lru_cache", "partial", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day05-functions-closures-and-decorators.html",
+        quizHref: "day05-functions-closures-and-decorators.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "06",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "Iterators, Generators, and Data Streaming",
-        desc: "__iter__/__next__, yield frame suspension, gigabyte-scale streaming pipelines, and itertools.",
-        pills: ["Generators", "yield", "itertools", "Streaming"]
+        desc: "Iterator protocol (__iter__/__next__), StopIteration, PyGenObject frame suspension, coroutines with .send()/throw/close, yield from delegation, O(1)-memory streaming pipelines, itertools, and async generators.",
+        pills: ["Generators", "yield from", "itertools", "Streaming", "6 Diagrams"],
+        labPill: "Output Puzzles",
+        href: "day06-iterators-generators-and-data-streaming.html",
+        quizHref: "day06-iterators-generators-and-data-streaming.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "07",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "OOP, Dunder Methods, and Protocols",
         desc: "__new__ vs. __init__, __repr__ vs. __str__, descriptors, @property, and C3 MRO linearization.",
         pills: ["Dunders", "Descriptors", "MRO"]

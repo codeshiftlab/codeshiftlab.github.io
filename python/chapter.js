@@ -2,7 +2,7 @@
   const ch = window.CHAPTER_NUM;
   const meta = window.CHAPTER_META || {};
   const guideCards = (window.QUIZ_STUDY_GUIDE || []).filter(c => c.chapter === ch);
-  const topicPrefix = `Ch. ${ch}:`;
+  const topicPrefix = `Day ${ch}:`;
 
   // Dark mode sync with index.html & index.html
   const THEME_KEY = "devquiz_dark_mode_v1";
@@ -16,7 +16,7 @@
   }
 
   // Hero
-  document.getElementById("chEyebrow").textContent = `Module ${String(ch).padStart(2, "0")}`;
+  document.getElementById("chEyebrow").textContent = `Day ${String(ch).padStart(2, "0")}`;
   document.getElementById("chTitle").innerHTML = meta.titleHtml || meta.title || `Chapter ${ch}`;
   document.getElementById("chIntro").textContent = meta.intro || "";
 
@@ -52,7 +52,7 @@
         `).join("")}
       </div>` : "";
 
-    const tipHtml = c.tip ? `<div class="guide-tip"><strong>Architect's Takeaway:</strong> ${c.tip}</div>` : "";
+    const tipHtml = c.tip ? `<div class="guide-tip"><strong>Systems Takeaway:</strong> ${c.tip}</div>` : "";
     return `
       <article class="section-card" id="sec-${idx + 1}">
         <div class="section-head">
@@ -88,10 +88,10 @@
 
   // Exercises grouped by stage (Easy / Medium / Hard / Very Hard)
   const stageSources = [
-    { num: 1, title: "Easy", sub: "Core Models" },
-    { num: 2, title: "Medium", sub: "Trade-Offs" },
-    { num: 3, title: "Hard", sub: "Scenarios" },
-    { num: 4, title: "Very Hard", sub: "Architect" }
+    { num: 1, title: "Easy", sub: "Core Model" },
+    { num: 2, title: "Medium", sub: "Internals" },
+    { num: 3, title: "Hard", sub: "Traps" },
+    { num: 4, title: "Very Hard", sub: "Systems" }
   ];
   const letters = ["A", "B", "C", "D"];
   let globalIdx = 0;
@@ -183,15 +183,15 @@
   // Bottom nav
   const navEl = document.getElementById("chNav");
   navEl.innerHTML = `
-    ${meta.prevHref ? `<a href="${meta.prevHref}">&larr; ${meta.prevLabel}</a>` : `<a href="index.html">&larr; All Modules</a>`}
+    ${meta.prevHref ? `<a href="${meta.prevHref}">&larr; ${meta.prevLabel}</a>` : `<a href="index.html">&larr; All 13 Days</a>`}
     <a href="quiz.html?quiz=${ch}">Sprint Quiz Mode &rarr;</a>
-    ${meta.nextHref ? `<a href="${meta.nextHref}">${meta.nextLabel} &rarr;</a>` : `<a href="index.html">All 5 Modules &rarr;</a>`}
+    ${meta.nextHref ? `<a href="${meta.nextHref}">${meta.nextLabel} &rarr;</a>` : `<a href="index.html">All 13 Days &rarr;</a>`}
   `;
 
   // Subtle attribution disclaimer footer
   const disc = document.createElement("p");
   disc.style.cssText = "margin:28px 0 0;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.5;color:var(--muted);opacity:0.85;text-align:center;";
-  disc.innerHTML = "Personal hands-on JVM profiling notes. All diagrams and benchmark measurements are original (recorded locally on Apple Silicon OpenJDK 21).";
+  disc.innerHTML = "Systems-oriented Python notes for experienced engineers. Diagrams, bytecode walkthroughs, and quizzes pair directly with the comprehensive-python companion repository.";
   navEl.insertAdjacentElement("afterend", disc);
 
   // Minimal 2px reading progress bar

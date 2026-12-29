@@ -274,5 +274,1093 @@ print(f(), f(), f.__defaults__)'  # [1] [1, 1] ([1, 1],)</code></pre>
       { q: "Where does Python store the shared list created by def append_log(event, buf=[])?", a: "Directly inside the PyFunctionObject.__defaults__ tuple on the heap, created once when the def statement executes." },
       { q: "What is the idiomatic fix for mutable default arguments?", a: "Use buf: list | None = None and create buf = [] inside the function body when buf is None." }
     ]
+  },
+  {
+    chapter: 2,
+    level: "beginner",
+    title: "2.1 Everything Is a <code>PyObject</code> (Why <code>int 0</code> Costs 28 Bytes)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike Java's 4-byte stack <code>int</code>, Python has zero raw primitive values: even the integer <code>1</code> is a 28-byte heap-allocated C struct (<code>PyObject</code>) carrying a refcount, type pointer, and digit array (<code>0</code> is 24 B with 0 digit limbs).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>PyObject</code></strong> (16-byte C base header: 8 B <code>ob_refcnt</code> + 8 B <code>ob_type</code>)</span>
+        <span class="term-chip">&middot; <strong><code>PyVarObject</code></strong> (adds 8 B <code>ob_size</code> for variable-length objects)</span>
+        <span class="term-chip">&middot; <strong>PEP 393</strong> (flexible string storage: 1, 2, or 4 bytes per character)</span>
+      </div>
+
+      <h4><code>PyLongObject</code> Memory Layout (28 Bytes on 64-bit)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day02/day02_01_pyobject_layout.png" alt="PyObject 28-byte layout showing 8-byte ob_refcnt, 8-byte ob_type, 8-byte ob_size, and 4-byte ob_digit chunk" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Scalar Type</th><th>64-bit Size</th><th>Key Internal Behavior</th></tr>
+        <tr><td><strong><code>int</code></strong></td><td><code>24–28 B</code>, grows</td><td><code>0</code> = 24 B (no limb); <code>1</code> = 28 B; arbitrary precision!</td></tr>
+        <tr><td><strong><code>float</code></strong></td><td><code>24 B</code></td><td>16 B header + 8 B IEEE 754 C <code>double</code></td></tr>
+        <tr><td><strong><code>bool</code></strong></td><td>Singleton</td><td>Subclass of <code>int</code>: <code>True == 1</code>, <code>True + True == 2</code></td></tr>
+        <tr><td><strong><code>str</code></strong></td><td>1 / 2 / 4 B per char</td><td>PEP 393 picks ASCII/Latin-1, UCS-2 (BMP), or UCS-4 (emoji)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (One Emoji Quadruples String RAM):</strong> Under PEP 393, appending a single emoji (code point &gt; <code>0xFFFF</code>) to a million-character ASCII string upgrades the <em>entire</em> string buffer from 1 byte/char to 4 bytes/char!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys; print(sys.getsizeof(0), sys.getsizeof(1), sys.getsizeof(2**30), sys.getsizeof(0.0), True + True)'</code></pre>
+    `,
+    tip: "Remember the 28-byte cost of a Python int when storing millions of numbers: switch to array('q'), numpy arrays, or columnar formats instead of huge Python lists.",
+    selfCheck: [
+      { q: "Why does Python's integer 1 consume 28 bytes on a 64-bit platform (while 0 is 24 bytes)?", a: "16 bytes for the base PyObject header (ob_refcnt + ob_type), 8 bytes for ob_size, plus 4 bytes for the first 30-bit ob_digit chunk (0 needs no limb)." },
+      { q: "Why can Python compute 2**1000 cleanly where Java int/long overflows?", a: "PyLongObject dynamically allocates extra 30-bit digit chunks instead of using a fixed 32- or 64-bit width." },
+      { q: "How does PEP 393 save memory for plain English strings?", a: "It picks the smallest fixed width covering every code point in the string: 1 byte/char for ASCII/Latin-1, 2 for BMP, and 4 for emojis/wide chars." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "beginner",
+    title: "2.2 Mutability vs. Immutability &amp; <code>bytes</code> / <code>bytearray</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Immutable objects (<code>int</code>, <code>str</code>, <code>tuple</code>, <code>bytes</code>) never change in place, so every "edit" allocates a new heap object; mutable objects (<code>list</code>, <code>dict</code>, <code>set</code>, <code>bytearray</code>) edit right at the same address.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>bytes</code></strong> (immutable sequence of <code>int</code> 0–255; indexing returns <code>int</code>!)</span>
+        <span class="term-chip">&middot; <strong><code>bytearray</code></strong> (mutable raw byte buffer for streaming/in-place edits)</span>
+        <span class="term-chip">&middot; <strong><code>"".join()</code></strong> (single-pass <code>O(N)</code> string builder replacing <code>O(N^2)</code> loop <code>+=</code>)</span>
+      </div>
+
+      <h4>Re-Allocation (Immutable) vs. In-Place Edit (Mutable)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day02/day02_02_mutability_vs_immutability.png" alt="Comparison between string concatenation allocating a new heap object versus list append mutating the same object in place" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Type</th><th>Mutable?</th><th>Element Type</th><th>Best For</th></tr>
+        <tr><td><strong><code>str</code></strong></td><td>No</td><td>Unicode char (len-1 <code>str</code>)</td><td>Human text; encode to UTF-8 for sockets/files</td></tr>
+        <tr><td><strong><code>bytes</code></strong></td><td>No</td><td><code>int</code> (0–255)</td><td>HTTP bodies, crypto, binary files</td></tr>
+        <tr><td><strong><code>bytearray</code></strong></td><td><strong>Yes</strong></td><td><code>int</code> (0–255)</td><td>Streaming protocol buffers &amp; chunk decoding</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (<code>+=</code> String Loop &amp; Indexing <code>bytes</code>):</strong> Using <code>result += chunk</code> inside a big loop allocates a new string every iteration (<code>O(N^2)</code>); collect into a list and call <code>"".join(chunks)</code>. Also, <code>b"hi"[0]</code> returns <strong><code>104</code></strong> (an <code>int</code>), NOT <code>b"h"</code>!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'raw = b"hi"; print(raw[0], type(raw[0]), "café".encode("utf-8"))'</code></pre>
+    `,
+    tip: "In Java you reach for StringBuilder inside loops; in Python you append chunks to a list and finish once with ''.join(chunks).",
+    selfCheck: [
+      { q: "What does type(b'hello'[0]) return in Python 3?", a: "<class 'int'> (value 104): indexing bytes returns an integer 0 to 255, not a 1-char string." },
+      { q: "Why is ''.join(chunks) asymptotically faster than result += chunk in a loop?", a: "join computes the total required buffer length up front and copies once (O(N)), avoiding repeated full-string reallocations (O(N^2))." },
+      { q: "Does s = s + 's' mutate the original string object?", a: "No. Strings are immutable, so Python allocates a brand-new string object and rebinds the name s." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "intermediate",
+    title: "2.3 Shallow Copy vs. Deep Copy (<code>copy.copy</code> vs. <code>deepcopy</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>b = a</code> copies zero objects (alias); <code>copy.copy(a)</code> duplicates only the outer shell (nested lists stay shared!); <code>copy.deepcopy(a)</code> recursively clones the entire graph (even handling reference cycles safely via memoization).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Shallow copy</strong> (<code>a.copy()</code>, <code>a[:]</code>, <code>copy.copy(a)</code>: new outer container, shared inner pointers)</span>
+        <span class="term-chip">&middot; <strong>Deep copy</strong> (<code>copy.deepcopy(a)</code>: recursively clones nested objects)</span>
+        <span class="term-chip">&middot; <strong>Memo dict</strong> (internal visited-ID map preventing infinite recursion on cycles)</span>
+      </div>
+
+      <h4>Shallow Copy (Shared Inner Lists) vs. Deep Copy (Isolated Graph)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day02/day02_03_shallow_vs_deep_copy.png" alt="Diagram showing shallow copy sharing inner list pointers 0x111 and 0x222 while deep copy creates fully independent nested lists" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Operation</th><th>Outer Container</th><th>Nested Mutable Objects</th></tr>
+        <tr><td><code>b = a</code> (alias)</td><td>Shared</td><td>Shared</td></tr>
+        <tr><td><code>copy.copy(a)</code> / <code>a[:]</code></td><td><strong>New</strong></td><td>Shared (mutation leaks!)</td></tr>
+        <tr><td><code>copy.deepcopy(a)</code></td><td><strong>New</strong></td><td><strong>New</strong> (fully isolated)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (<code>a.copy()</code> on Nested Config Dicts):</strong> Calling <code>safe = cfg.copy()</code> protects top-level keys, yet mutating <code>safe["retries"].append(10)</code> still corrupts <code>cfg["retries"]</code> silently!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import copy; a=[[1],[2]]; s=copy.copy(a); d=copy.deepcopy(a); s[0].append(9); d[1].append(8); print(a)'</code></pre>
+    `,
+    tip: "Reach for copy.deepcopy() when handing nested mutable configs or state snapshots to workers; avoid slicing a[:] as a 'safe clone' for nested structures.",
+    selfCheck: [
+      { q: "What happens if you run orig = [[1], [2]]; s = orig.copy(); s.append([3]); s[0].append(9)?", a: "orig stays length 2 (outer list is distinct), yet orig[0] becomes [1, 9] because the inner list pointer is shared." },
+      { q: "Why doesn't copy.deepcopy() hit infinite recursion on a circular reference graph?", a: "deepcopy maintains an internal memo dict mapping already-visited object IDs to their newly created clones." },
+      { q: "Are list slices like a[:] shallow or deep copies?", a: "Shallow copies: they allocate a new outer list containing pointers to the same inner objects." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "intermediate",
+    title: "2.4 Immutable Tuples With Mutable Elements &amp; <code>+=</code> vs. <code>+</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Tuple immutability is <em>shallow</em> (its slot pointers cannot change, yet a list inside a tuple can still mutate in place!), and <code>list += [3]</code> calls <code>__iadd__</code> in place while <code>list = list + [3]</code> creates a brand-new list.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>__iadd__</code></strong> (in-place <code>+=</code> hook mutating lists directly)</span>
+        <span class="term-chip">&middot; <strong><code>__add__</code></strong> (creates a new list object for <code>+</code>)</span>
+        <span class="term-chip">&middot; <strong>Shallow immutability</strong> (container slots frozen; nested contents may mutate)</span>
+      </div>
+
+      <h4>Mutable List Inside an Immutable Tuple</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day02/day02_04_tuple_mutable_element.png" alt="Tuple with frozen pointer slots where slot 1 points to a mutable list that allows in-place append" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <h4><code>+=</code> (<code>__iadd__</code> In-Place) vs. <code>+</code> (<code>__add__</code> New Object)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day02/day02_05_iadd_vs_add.png" alt="Comparison showing list_a += [3] mutating shared alias_a in place while list_b = list_b + [3] leaves alias_b untouched" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (The <code>t = (1, [2]); t[1] += [3]</code> Double Surprise!):</strong> Running <code>t[1] += [3]</code> raises <code>TypeError: 'tuple' object does not support item assignment</code> <strong>AND</strong> still leaves <code>t</code> mutated to <code>(1, [2, 3])</code> because <code>__iadd__</code> extended the list <em>before</em> reassigning the tuple slot!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'a=[1,2]; x=a; a+=[3]; b=[1,2]; y=b; b=b+[3]; print(x, y)'  # [1, 2, 3] [1, 2]</code></pre>
+    `,
+    tip: "A tuple is hashable (usable as a dict key or set item) only if every nested item inside it is also immutable and hashable.",
+    selfCheck: [
+      { q: "Why can hash((1, [2, 3])) raise TypeError even though tuples are immutable?", a: "Because the tuple contains a mutable unhashable list, making shallow tuple immutability insufficient for a stable hash." },
+      { q: "What is the key aliasing difference between a += [3] and a = a + [3] on a Python list?", a: "a += [3] calls __iadd__ and mutates the existing list in place (aliases see it); a = a + [3] allocates a new list and rebinds a (aliases stay unchanged)." },
+      { q: "Why does mixed_tuple[1].append('gamma') succeed without TypeError?", a: "The tuple slot pointer itself never changes; only the heap list that the pointer refers to mutates." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "intermediate",
+    title: "2.5 Truthiness, Coercion &amp; <code>namedtuple</code> vs. <code>dataclass</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python never auto-coerces <code>"3" + 3</code> (raises <code>TypeError</code>), checks <code>__bool__</code> then <code>__len__</code> for truthiness, and offers lightweight <code>namedtuple</code> vs. richer <code>@dataclass(frozen=True)</code> for structured records.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Falsy values</strong> (<code>None</code>, <code>0</code>, <code>0.0</code>, <code>0j</code>, <code>""</code>, <code>[]</code>, <code>{}</code>, <code>set()</code>, <code>()</code>)</span>
+        <span class="term-chip">&middot; <strong><code>namedtuple</code></strong> (tuple-sized immutable record with field names)</span>
+        <span class="term-chip">&middot; <strong><code>@dataclass(frozen=True)</code></strong> (immutable, hashable class with auto <code>__init__</code>/<code>__repr__</code>/<code>__eq__</code>)</span>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Feature</th><th><code>tuple</code></th><th><code>namedtuple</code></th><th><code>dataclass</code></th><th><code>dataclass(frozen=True)</code></th></tr>
+        <tr><td>Mutable</td><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+        <tr><td>Named fields</td><td>No</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Hashable</td><td>If contents are</td><td>If contents are</td><td>No (default)</td><td><strong>Yes</strong> (if contents are)</td></tr>
+        <tr><td>Memory overhead</td><td>Minimal</td><td>Minimal</td><td>Moderate (<code>__dict__</code>)</td><td>Moderate</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Confusing <code>None</code> With <code>""</code>):</strong> Both <code>None</code> (missing result) and <code>""</code> (empty submitted string) are falsy! Never write <code>if not val:</code> when you specifically mean <code>if val is None:</code>.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'print(bool(None), bool(0), bool(""), bool([]), bool({}), bool(()))'  # all False</code></pre>
+    `,
+    tip: "Choose namedtuple for tiny read-only records needing tuple unpacking; choose @dataclass(frozen=True) when you want methods, defaults, and clear typing.",
+    selfCheck: [
+      { q: "What happens in Python when you evaluate '3' + 3?", a: "TypeError: Python never performs implicit JS-style string/number coercion." },
+      { q: "In what order does Python check dunder methods to determine an object's truthiness?", a: "__bool__ first; if absent, __len__ (returning 0 means falsy)." },
+      { q: "How do you make a @dataclass immutable and hashable (usable as a dict key)?", a: "Decorate it with @dataclass(frozen=True) (and keep all field types immutable)." }
+    ]
+  },
+  {
+    chapter: 2,
+    level: "hard",
+    title: "2.6 Memory Profiling: <code>sys.getsizeof</code> (Shallow) vs. <code>tracemalloc</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>sys.getsizeof([1, 2, 3])</code> reports only the <strong>88-byte pointer array</strong> (missing all three 28-byte <code>int</code>s = <strong>172 bytes real total</strong>!); use <code>tracemalloc</code> to see real line-by-line total allocations.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>sys.getsizeof()</code></strong> (shallow size of 1 object only; misses referenced children)</span>
+        <span class="term-chip">&middot; <strong><code>tracemalloc</code></strong> (built-in allocator tracker showing total bytes &amp; allocation lines)</span>
+      </div>
+
+      <h4><code>sys.getsizeof</code> (88 B Shallow) vs. Real Graph Footprint (172 B Total)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day02/day02_06_sys_getsizeof_shallow.png" alt="Diagram showing sys.getsizeof([1,2,3]) returning 88 bytes for the outer list while ignoring three 28-byte PyLong elements that push total size to 172 bytes" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Tool</th><th>Scope</th><th>Best For</th></tr>
+        <tr><td><strong><code>sys.getsizeof(obj)</code></strong></td><td>Shallow (1 object)</td><td>Quick single-struct check</td></tr>
+        <tr><td><strong><code>tracemalloc</code></strong></td><td>All heap allocations</td><td>Pinpointing which lines allocate GiB in prod/tests</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Under-Counting Huge Nested Dicts):</strong> Running <code>sys.getsizeof(big_list)</code> on 100,000 ints reports ~<code>800 KiB</code>, completely hiding the <strong>~3.5 MiB</strong> of actual <code>PyLongObject</code> allocations revealed instantly by <code>tracemalloc</code>!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import tracemalloc, sys
+tracemalloc.start(); xs = list(range(100_000))
+print("getsizeof:", sys.getsizeof(xs))
+print("top:", tracemalloc.take_snapshot().statistics("lineno")[0])'</code></pre>
+    `,
+    tip: "Use tracemalloc before and after optimization changes to measure real total bytes allocated, never relying on shallow sys.getsizeof() on containers.",
+    selfCheck: [
+      { q: "Why does sys.getsizeof([1, 2, 3]) NOT equal the total RAM consumed by that list?", a: "It measures only the PyListObject header and array of pointers, ignoring the heap memory of every referenced element (each int is 28 bytes)." },
+      { q: "What problem does passing a seen=set() of object IDs solve in a recursive total_size() helper?", a: "It avoids double-counting shared aliases and prevents infinite recursion on reference cycles." },
+      { q: "Which built-in Python module ranks memory allocations by source file and line number?", a: "tracemalloc (start(), take_snapshot(), statistics('lineno'))." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "beginner",
+    title: "3.1 Dynamic <code>list</code> Over-Allocation &amp; <code>memmove</code> Costs",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Just like Java's <code>ArrayList</code>, a Python <code>list</code> is a contiguous array of object pointers (<code>PyObject**</code>) that over-allocates slack capacity so <code>append()</code> stays amortized <code>O(1)</code>, while <code>insert(0, x)</code> and <code>pop(0)</code> shift every pointer (<code>O(N)</code>).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>ob_item</code></strong> (contiguous pointer array inside <code>PyListObject</code>)</span>
+        <span class="term-chip">&middot; <strong><code>memmove</code></strong> (C memory shift copying N-1 pointers on front insert/pop)</span>
+        <span class="term-chip">&middot; <strong>Amortized O(1)</strong> (rare resize cost averaged across many cheap appends)</span>
+      </div>
+
+      <h4>List Over-Allocation Growth &amp; Front-Insert Shift</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day03/day03_01_list_overalloc_memmove.png" alt="Python list showing slack slot growth for O(1) append versus realloc and memmove shifting all pointers on insert(0, 99)" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Operation</th><th>Complexity</th><th>Physical Reason</th></tr>
+        <tr><td><code>list.append(x)</code> / <code>pop()</code></td><td><code>O(1)</code></td><td>Writes/decrements end slack slot</td></tr>
+        <tr><td><code>list.insert(0, x)</code> / <code>pop(0)</code></td><td><strong><code>O(N)</code></strong></td><td><code>memmove</code> shifts all remaining pointers</td></tr>
+        <tr><td><code>list[i]</code></td><td><code>O(1)</code></td><td>Pointer arithmetic <code>ob_item + i * 8</code></td></tr>
+        <tr><td><code>list[a:b]</code> (slice)</td><td><code>O(K)</code></td><td>Allocates new list &amp; copies K pointers</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>list.pop(0)</code> as a Queue):</strong> Draining a 100,000-item job queue with <code>jobs.pop(0)</code> performs ~5 billion pointer moves (<code>O(N^2)</code> total)! Use <code>collections.deque.popleft()</code> instead.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys; a=[]; p=0
+for i in range(20):
+    a.append(i); s=sys.getsizeof(a)
+    if s!=p: print(len(a), s); p=s'</code></pre>
+    `,
+    tip: "CPython grows list capacity roughly as 0 -> 4 -> 8 -> 16 -> 25 -> 35 -> 46... keeping append() cheap while bounding wasted slack to ~12.5% on large lists.",
+    selfCheck: [
+      { q: "Why does list.append(x) avoid O(N^2) total cost when appending 100,000 items?", a: "CPython over-allocates extra pointer slots ahead of time, so resizing occurs infrequently enough that append() averages O(1)." },
+      { q: "Why is list.pop(0) O(N) while list.pop() is O(1)?", a: "pop() simply decrements ob_size; pop(0) must call memmove to shift all N-1 remaining pointers left by one slot." },
+      { q: "What does slicing a[10:20] allocate?", a: "A brand-new list object containing shallow copies of those 10 element pointers (O(K))." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "beginner",
+    title: "3.2 <code>tuple</code> Static Arrays &amp; Free Lists",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Because a <code>tuple</code> never resizes, CPython packs its pointers inline inside a single allocation with zero over-allocation slack, and caches freed small tuples (up to 20 items) on an internal free list for instant reuse.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Inline allocation</strong> (1 heap block instead of header + separate pointer array)</span>
+        <span class="term-chip">&middot; <strong>Tuple free list</strong> (CPython cache holding destroyed tuples up to size 20)</span>
+      </div>
+
+      <h4>List (2 Allocations + Slack) vs. Tuple (1 Inline Allocation)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day03/day03_02_list_vs_tuple_layout.png" alt="Memory comparison between Python list requiring two allocations plus slack slots versus tuple storing pointers inline in one compact block" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Creating Lists for Fixed Coordinates):</strong> Using <code>[lat, lon]</code> millions of times wastes an extra heap allocation plus over-allocation slack per record compared to <code>(lat, lon)</code>.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys; l=[1,2,3,4]; t=(1,2,3,4); print("list:", sys.getsizeof(l), "tuple:", sys.getsizeof(t))'</code></pre>
+    `,
+    tip: "Default to tuples for fixed-length heterogeneous records (coordinates, composite keys, multiple return values); reach for lists only when sequences grow or mutate.",
+    selfCheck: [
+      { q: "Why does a tuple require only one heap allocation whereas a non-empty list needs two?", a: "A tuple never resizes, so its element pointers sit inline right after the PyTupleObject header; a list points separately to a resizable ob_item array." },
+      { q: "Does a tuple carry over-allocation slack slots?", a: "No: allocated always equals ob_size." },
+      { q: "How does CPython speed up repeated creation of short tuples (up to 20 items)?", a: "It caches destroyed small tuples on an internal free list instead of returning memory to the allocator every time." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.3 Compact <code>dict</code> Hash Tables (PEP 468) &amp; <code>set</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Since Python 3.6, <code>dict</code> splits into a tiny sparse <code>indices</code> array plus a dense insertion-ordered <code>entries</code> array, cutting RAM by 30–40% and keeping insertion order automatically while delivering average <code>O(1)</code> lookups.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Open addressing</strong> (collision resolution probing new array slots, no linked lists)</span>
+        <span class="term-chip">&middot; <strong>Perturbation</strong> (<code>j = (5*j + 1 + perturb) % size</code> spreading colliding hashes)</span>
+        <span class="term-chip">&middot; <strong>Hashable invariant</strong> (if <code>a == b</code>, then <code>hash(a) == hash(b)</code> always!)</span>
+      </div>
+
+      <h4>PEP 468 Compact Dictionary Lookup Trace</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day03/day03_03_compact_dict_lookup.png" alt="Compact dict architecture showing sparse integer indices array mapping into dense insertion-ordered entries array" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Set Operator</th><th>Meaning</th><th>Avg Complexity</th></tr>
+        <tr><td><code>a | b</code></td><td>Union (items in either)</td><td><code>O(len(a) + len(b))</code></td></tr>
+        <tr><td><code>a &amp; b</code></td><td>Intersection (items in both)</td><td><code>O(min(len(a), len(b)))</code></td></tr>
+        <tr><td><code>a - b</code> / <code>a ^ b</code></td><td>Difference / Symmetric diff</td><td><code>O(len(a))</code> / <code>O(len(a)+len(b))</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Deleting From a Dict While Iterating):</strong> Running <code>del d[k]</code> inside <code>for k, v in d.items():</code> raises <code>RuntimeError: dictionary changed size during iteration</code>! Iterate over <code>list(d.keys())</code> or build a filtered dict comprehension.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'd={"id":1,"ok":True}; print(list(d.keys()), {1,2,3} &amp; {2,3,4})'  # ['id', 'ok'] {2, 3}</code></pre>
+    `,
+    tip: "Never check membership in a large list ('x in big_list' is O(N)); convert lookup tables to a set or dict once for instant O(1) checks.",
+    selfCheck: [
+      { q: "How does Python 3.6+ compact dict cut memory by 30-40% and preserve insertion order?", a: "It stores small integer offsets in a sparse indices array pointing into a tightly packed dense entries array appended in insertion order." },
+      { q: "How does CPython handle hash collisions inside a dict without linked-list chaining?", a: "Open addressing with pseudo-random probing using the shifted perturb value of the key's hash." },
+      { q: "What invariant MUST hold between __eq__ and __hash__ for a valid dict key?", a: "Whenever a == b is True, hash(a) == hash(b) must also be True, and the hash must never mutate while stored." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.4 <code>collections.deque</code>, <code>defaultdict</code> &amp; <code>Counter</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When <code>list.pop(0)</code> chokes, <code>deque</code> gives true <code>O(1)</code> operations on <em>both</em> ends via a doubly linked list of 62-slot blocks (and <code>maxlen=N</code> builds a free ring buffer!).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>deque(maxlen=N)</code></strong> (fixed-capacity ring buffer auto-evicting oldest items)</span>
+        <span class="term-chip">&middot; <strong><code>defaultdict(list)</code></strong> (auto-creates missing group lists cleanly)</span>
+        <span class="term-chip">&middot; <strong><code>Counter</code></strong> (multiset frequency counter with <code>most_common(k)</code>)</span>
+      </div>
+
+      <h4><code>deque</code> Doubly Linked Fixed Blocks (62 Slots Each)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day03/day03_04_deque_vs_list_blocks.png" alt="Doubly linked fixed-size 62-slot blocks inside collections.deque enabling O(1) appendleft and popleft" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Structure</th><th>Use Case</th><th>Key Win</th></tr>
+        <tr><td><code>deque(maxlen=K)</code></td><td>FIFO queues, sliding windows, ring buffers</td><td><code>O(1)</code> both ends; bounded RAM</td></tr>
+        <tr><td><code>defaultdict(list)</code></td><td>Grouping events by key</td><td>Skips boilerplate <code>if k not in d:</code></td></tr>
+        <tr><td><code>Counter(items)</code></td><td>Top-K frequencies</td><td>C-speed counts + <code>most_common(k)</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Random Indexing Into a Huge <code>deque</code>):</strong> Fast at both ends, <em>slow</em> in the middle (<code>dq[500_000]</code> is <code>O(N)</code> because it walks block links!). Pick <code>list</code> when random middle indexing dominates.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'from collections import deque, Counter; q=deque(maxlen=3); [q.append(i) for i in range(5)]; print(list(q), Counter("ababa").most_common(1))'</code></pre>
+    `,
+    tip: "Need a bounded telemetry buffer keeping the latest 100,000 events with zero leaks? deque(maxlen=100_000) beats hand-rolled list slicing every time.",
+    selfCheck: [
+      { q: "Why does deque.popleft() run in O(1) while list.pop(0) takes O(N)?", a: "deque stores items in doubly linked 62-slot blocks and just increments a head index pointer instead of shifting the whole array." },
+      { q: "What happens when you append a new item to deque(maxlen=3) that already holds [1, 2, 3]?", a: "The oldest item (1) is evicted automatically in O(1), leaving [2, 3, 4]." },
+      { q: "When is list still better than deque?", a: "When you need frequent O(1) random middle indexing (items[i]) or binary search with bisect." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.5 List Comprehensions vs. Generator Expressions",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Square brackets <code>[x*x for x in ...]</code> allocate every single result in RAM right now; parentheses <code>(x*x for x in ...)</code> create a tiny lazy generator producing one value at a time in <code>O(1)</code> memory!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Eager</strong> (computes &amp; stores entire collection up front)</span>
+        <span class="term-chip">&middot; <strong>Lazy</strong> (computes next item only when requested via <code>next()</code>)</span>
+      </div>
+
+      <h4>Eager List Comprehension vs. Lazy Generator Object</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day03/day03_05_listcomp_vs_gen.png" alt="Comparison between list comprehension allocating all values in RAM immediately versus generator expression yielding one value on demand" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Need</th><th><code>[... for ...]</code> (List Comp)</th><th><code>(... for ...)</code> (Gen Expr)</th></tr>
+        <tr><td>Random access / reuse twice</td><td><strong>Yes</strong></td><td>No (single-pass exhausted)</td></tr>
+        <tr><td><code>sum()</code> / <code>any()</code> / <code>max()</code> over 10M rows</td><td>Huge RAM spike</td><td><strong>Constant O(1) RAM!</strong></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Iterating a Generator Twice):</strong> Once exhausted, a second <code>for x in gen:</code> loop yields <strong>zero items</strong> silently (no error!). Convert to a <code>list</code> only if you must scan multiple times.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import sys; l=[x*x for x in range(100000)]; g=(x*x for x in range(100000)); print(sys.getsizeof(l), sys.getsizeof(g))'</code></pre>
+    `,
+    tip: "Pass generator expressions directly into sum(), min(), max(), any(), and all() without wrapping them in square brackets.",
+    selfCheck: [
+      { q: "What happens if you pass a generator expression to sum(g) and then call list(g) right after?", a: "list(g) returns [] because the generator was already exhausted by sum(g)." },
+      { q: "Why does sum(x*x for x in range(1_000_000)) use almost zero RAM compared to sum([x*x for x in range(1_000_000)])?", a: "The generator computes and discards one square at a time instead of allocating a 1-million-element list." },
+      { q: "When MUST you prefer a list comprehension over a generator expression?", a: "When you need len(), random indexing (xs[i]), sorting, or iterating over the results more than once." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "hard",
+    title: "3.6 Timsort, <code>heapq</code> Min-Heap &amp; <code>bisect</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python's built-in sort (<strong>Timsort</strong>) is stable and <code>O(N)</code> on already-sorted data; <code>heapq</code> turns any plain list into an <code>O(log N)</code> priority queue, and <code>bisect</code> searches sorted lists in <code>O(log N)</code>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Timsort</strong> (hybrid merge/insertion sort; stable, exploits natural sorted runs)</span>
+        <span class="term-chip">&middot; <strong><code>heapq</code></strong> (min-heap on plain list: parent <code>(i-1)//2</code>, children <code>2i+1, 2i+2</code>)</span>
+        <span class="term-chip">&middot; <strong><code>bisect_left</code></strong> (binary search insertion point in <code>O(log N)</code>)</span>
+      </div>
+
+      <h4><code>heapq</code> Binary Min-Heap Mapped Onto a Plain List</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day03/day03_06_heapq_array_tree.png" alt="Array-to-binary-tree mapping inside heapq where parent index is (i-1)//2 and children are 2i+1 and 2i+2" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Tool</th><th>Return / Behavior</th><th>Complexity</th></tr>
+        <tr><td><code>list.sort(key=...)</code> vs. <code>sorted()</code></td><td>In-place (returns <code>None</code>!) vs. new list</td><td><code>O(N log N)</code> worst / <code>O(N)</code> sorted</td></tr>
+        <tr><td><code>heapq.heappush</code> / <code>heappop</code></td><td>Min-heap smallest item first (<code>heap[0]</code>)</td><td><code>O(log N)</code> push/pop, <code>O(1)</code> peek</td></tr>
+        <tr><td><code>bisect.bisect_left</code> / <code>insort</code></td><td>Find index / insert keeping sorted</td><td><code>O(log N)</code> search / <code>O(N)</code> shift</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (<code>x = nums.sort()</code> Sets <code>x = None</code>!):</strong> Like other mutating list methods, <code>nums.sort()</code> sorts in place and returns <code>None</code>. Use <code>x = sorted(nums)</code> when you want a new sorted list.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import heapq, bisect; h=[9,3,7,1]; heapq.heapify(h); print(heapq.heappop(h), bisect.bisect_left([10,20,30], 25))'  # 1 2</code></pre>
+    `,
+    tip: "Need just the top 5 alerts out of 1 million rows? heapq.nlargest(5, items, key=...) avoids paying for a full sort.",
+    selfCheck: [
+      { q: "What does x = [3, 1, 2].sort(); print(x) output?", a: "None, because list.sort() mutates the list in place and returns None." },
+      { q: "In heapq's array representation, where are the children of index i located?", a: "2*i + 1 and 2*i + 2 (and its parent is at (i - 1) // 2)." },
+      { q: "Why is bisect.insort(sorted_list, x) still O(N) overall even though the search is O(log N)?", a: "Because inserting into the middle of a Python list still shifts trailing pointers via memmove." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "beginner",
+    title: "4.1 LEGB Scope Chain (No Block Scope for <code>if</code> / <code>for</code>!)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike Java/C++ curly-brace block scoping, Python <code>if</code>, <code>for</code>, <code>while</code>, and <code>try</code> blocks do <em>not</em> create scopes: only functions, classes, and modules do, searched strictly in <strong>L &rarr; E &rarr; G &rarr; B</strong> order.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>LEGB</strong> (Local &rarr; Enclosing &rarr; Global &rarr; Built-in lookup chain)</span>
+        <span class="term-chip">&middot; <strong><code>NameError</code></strong> (raised when a name is missing across all four scopes)</span>
+      </div>
+
+      <h4>CPython LEGB Scope Resolution Chain</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day04/day04_01_legb_scope_chain.png" alt="LEGB scope resolution order showing Local, Enclosing, Global, and Built-in nested namespaces" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Shadowing Built-Ins):</strong> Naming a local variable <code>list = [1, 2]</code> or <code>id = 42</code> silently shadows the Built-in scope inside that function, breaking later calls to <code>list(...)</code>!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'if True: msg="leaks out"\nprint(msg)'  # leaks out</code></pre>
+    `,
+    tip: "Only def, lambda, class, comprehensions, and modules introduce new namespaces in Python; loop/if variables stay visible in the surrounding function.",
+    selfCheck: [
+      { q: "What does if True: x = 42; print(x) do in Python vs. Java?", a: "Prints 42 in Python because if-blocks do not create a new scope; fails to compile in Java." },
+      { q: "What is the exact lookup order when CPython resolves a variable name?", a: "Local (L), Enclosing (E), Global (G), Built-in (B)." },
+      { q: "What exception fires when a name is absent in all four LEGB scopes?", a: "NameError." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.2 <code>UnboundLocalError</code>, <code>global</code> &amp; <code>nonlocal</code> (<code>PyCellObject</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Assigning anywhere inside a function marks that name as <em>local at compile time</em>, so <code>counter += 1</code> without <code>global</code> or <code>nonlocal</code> crashes with <code>UnboundLocalError</code> before even reaching the outer value!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>UnboundLocalError</code></strong> (reading a compile-time local variable before it is assigned)</span>
+        <span class="term-chip">&middot; <strong><code>nonlocal</code></strong> (rebinds a variable in the nearest enclosing function via a <code>PyCellObject</code>)</span>
+        <span class="term-chip">&middot; <strong><code>global</code></strong> (rebinds a module-level name; use sparingly)</span>
+      </div>
+
+      <h4><code>UnboundLocalError</code> vs. Shared <code>PyCellObject</code> via <code>nonlocal</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day04/day04_02_unboundlocal_nonlocal_cell.png" alt="Comparison showing UnboundLocalError when f_locals slot is NULL versus nonlocal sharing a PyCellObject between outer and inner frames" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Keyword</th><th>Target Namespace</th><th>Typical Use</th></tr>
+        <tr><td><em>(none)</em></td><td>Local frame</td><td>Standard assignments</td></tr>
+        <tr><td><code>nonlocal</code></td><td>Enclosing function frame</td><td>Stateful closures / accumulators</td></tr>
+        <tr><td><code>global</code></td><td>Module globals dict</td><td>Rare module-level state</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Assuming Reading Works Only Until Assignment):</strong> Even if <code>counter += 1</code> appears at the <em>bottom</em> of a function, CPython marks <code>counter</code> as local for the <em>entire</em> function body at compile time!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'c=0
+def f(): c+=1
+f()'  # UnboundLocalError</code></pre>
+    `,
+    tip: "Prefer nonlocal inside small stateful factories (or return values from pure functions) instead of mutating module globals.",
+    selfCheck: [
+      { q: "Why does def inc(): counter += 1 raise UnboundLocalError even when counter = 0 exists at module scope?", a: "Any assignment inside a function causes CPython to classify that name as local at compile time, so reading it first sees NULL." },
+      { q: "How does nonlocal differ from global?", a: "nonlocal targets the nearest enclosing function scope (via PyCellObject), whereas global targets the module-level namespace." },
+      { q: "Can you read a global variable inside a function without declaring global?", a: "Yes! You only need global when assigning/rebinding that name inside the function." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.3 Comprehension Bytecode (<code>LIST_APPEND</code>) &amp; Nested Flattening",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> List comprehensions compile to a dedicated <code>LIST_APPEND</code> opcode that pushes straight into the C list array, skipping repeated <code>.append</code> attribute lookups on every iteration!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>LIST_APPEND</code></strong> (specialized bytecode skipping <code>getattr(res, 'append')</code>)</span>
+        <span class="term-chip">&middot; <strong>Nested comprehension order</strong> (outer loop first, inner loop second: same left-to-right order as <code>for</code> loops)</span>
+      </div>
+
+      <h4>Bytecode: <code>[x*2 for x in r]</code> vs. Manual <code>result.append()</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day04/day04_03_comprehension_bytecode.png" alt="Comparison between comprehension using LIST_APPEND opcode directly versus manual loop performing LOAD_METHOD append lookup every iteration" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <pre><code>matrix = [[1, 2], [3, 4]]
+flat = [x for row in matrix for x in row]   # [1, 2, 3, 4] (outer loop first!)</code></pre>
+
+      <div class="callout-watchout"><strong>Common Trap (3+ Level Nested Comprehensions):</strong> Anything beyond 2 short loops becomes write-only puzzle code; switch to a clean <code>yield from</code> generator function when nesting deepens.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import dis; dis.dis(lambda r: [x*2 for x in r])' | grep LIST_APPEND</code></pre>
+    `,
+    tip: "Read nested comprehensions left to right identically to nested for loops: [x for row in matrix for x in row].",
+    selfCheck: [
+      { q: "Which CPython optimization makes a list comprehension faster than a manual for-loop calling result.append(x)?", a: "The dedicated LIST_APPEND opcode writes straight into the internal C list array, avoiding per-iteration .append attribute lookups." },
+      { q: "What does [x for row in [[1,2],[3,4]] for x in row] produce?", a: "[1, 2, 3, 4]: the outer loop (for row in matrix) appears first, then the inner loop." },
+      { q: "What is the cleanest alternative to a 3-level nested comprehension on a large dataset?", a: "A named generator function using yield from for both readability and O(1) streaming memory." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "hard",
+    title: "4.4 Late-Binding Closures &amp; Loop Variable Mechanics",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Lambdas created inside a <code>for</code> loop share a single cell pointing to <code>i</code> and look it up at <strong>call time</strong> (printing <code>[2, 2, 2]</code>!); capture early with <code>lambda val=i: val</code>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Late binding</strong> (closure resolves free variable when <em>called</em>, not when defined)</span>
+        <span class="term-chip">&middot; <strong>Early binding</strong> (default argument <code>val=i</code> freezes the current loop value inside <code>__defaults__</code>)</span>
+      </div>
+
+      <h4>Late-Binding Bug (<code>[2, 2, 2]</code>) vs. Default-Arg Early Binding (<code>[0, 1, 2]</code>)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day04/day04_04_late_binding_closure_bug.png" alt="Three lambdas sharing one PyCellObject holding i=2 at loop end versus default argument binding 0, 1, 2 separately" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <pre><code>bugs = [lambda: i for i in range(3)]
+print([f() for f in bugs])             # [2, 2, 2]
+
+fixed = [lambda val=i: val for i in range(3)]
+print([f() for f in fixed])            # [0, 1, 2]</code></pre>
+
+      <div class="callout-watchout"><strong>Common Trap (Reassigning <code>i</code> Inside <code>for i in range(5):</code>):</strong> Unlike C/Java <code>for (int i=0; ...)</code>, setting <code>i = 99</code> inside a Python <code>for</code> loop does <strong>not</strong> skip iterations: the next step just pulls <code>3</code> from the iterator!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'print([f() for f in [lambda: i for i in range(3)]], [f() for f in [lambda v=i: v for i in range(3)]])'</code></pre>
+    `,
+    tip: "Whenever you create callbacks/lambdas inside a loop, freeze loop values immediately with val=i or functools.partial.",
+    selfCheck: [
+      { q: "What does [f() for f in [lambda: i for i in range(3)]] print?", a: "[2, 2, 2]: all three lambdas share the same PyCellObject for i, which holds 2 when the loop finishes." },
+      { q: "How does lambda val=i: val fix the late-binding closure bug?", a: "Default arguments evaluate once at lambda creation time, saving 0, 1, and 2 inside each function's own __defaults__ tuple." },
+      { q: "What does for i in range(5): i = 99 if i == 2 else i; print(i, end=' ') output?", a: "0 1 99 3 4: reassigning i never alters what range(5) yields on the next step." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "intermediate",
+    title: "4.5 <code>try/except/else/finally</code>, <code>for/else</code> &amp; EAFP vs. LBYL",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Put success-only code inside <code>else:</code> (never at the bottom of <code>try:</code>) so you don't accidentally catch unrelated bugs; Python favors <strong>EAFP</strong> ("try first, catch failure"), which runs at zero setup cost in Python 3.11+!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>for / else</code></strong> (<code>else</code> runs ONLY if the loop finished without <code>break</code>)</span>
+        <span class="term-chip">&middot; <strong>EAFP</strong> (Easier to Ask for Forgiveness than Permission: Pythonic)</span>
+        <span class="term-chip">&middot; <strong>LBYL</strong> (Look Before You Leap: C/Java check-first style)</span>
+      </div>
+
+      <h4>Complete 4-Part <code>try / except / else / finally</code> Flow</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day04/day04_05_try_except_else_finally.png" alt="Execution flow diagram for try, except, else running only on success, and finally always running" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Style</th><th>Example</th><th>Best When</th></tr>
+        <tr><td><strong>EAFP</strong> (Python)</td><td><code>try: v = d[k] except KeyError: v = 0</code></td><td>Success is common; avoids check-then-act race</td></tr>
+        <tr><td><strong>LBYL</strong> (C/Java)</td><td><code>v = d[k] if k in d else 0</code></td><td>Failure is common or hot-loop exceptions are pricey</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Misreading <code>for/else</code>):</strong> Read Python's loop <code>else:</code> as <strong>"if no break happened"</strong> (NOT "if the loop never ran"!). If the loop exits via <code>break</code>, <code>else:</code> is skipped completely.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'for x in [1,2]:\n    if x==2: break\nelse: print("no break")'  # prints nothing!</code></pre>
+    `,
+    tip: "On Python 3.11+, static exception tables make non-throwing try blocks zero-cost, making EAFP both cleaner and faster on the happy path.",
+    selfCheck: [
+      { q: "When does the else block of a try/except/else/finally statement execute?", a: "Only when the try block finishes without raising any exception (keeping downstream bugs out of the except clause)." },
+      { q: "When does the else block of a for/else loop execute?", a: "Only when the loop finishes naturally without executing a break statement." },
+      { q: "When should you prefer LBYL over EAFP in Python?", a: "When failures are common (e.g., inside a tight hot loop) so avoiding exception-handling overhead matters." }
+    ]
+  },
+  {
+    chapter: 4,
+    level: "hard",
+    title: "4.6 <code>match/case</code>, Walrus (<code>:=</code>) &amp; <code>O(1)</code> Dispatch Tables",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python 3.10's <code>match/case</code> destructures nested dicts/dataclasses with zero fall-through, walrus (<code>:=</code>) binds and checks in one expression, and a <code>dict</code> dispatch table turns an <code>O(N)</code> <code>if/elif</code> chain into <code>O(1)</code> lookup!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>match / case</code></strong> (PEP 634 structural pattern matcher; no <code>break</code> needed!)</span>
+        <span class="term-chip">&middot; <strong>Walrus <code>:=</code></strong> (PEP 572 assignment expression inside <code>if</code> / <code>while</code> / comps)</span>
+        <span class="term-chip">&middot; <strong>Dispatch table</strong> (<code>dict[str, Callable]</code> mapping command keys to handlers in <code>O(1)</code>)</span>
+      </div>
+
+      <h4><code>O(N)</code> <code>if/elif</code> Chain vs. <code>O(1)</code> Dictionary Dispatch Table</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day04/day04_06_dispatch_table_vs_elif.png" alt="Comparison between linear O(N) if/elif checks and constant O(1) dictionary hash dispatch table" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <pre><code># Walrus operator avoids calling calc(x) twice!
+filtered = [m for x in readings if (m := calc(x)) > 100.0]
+
+# Structural pattern matching with guard (zero fall-through):
+match event:
+    case {"type": "METRIC", "cpu": float(u)} if u > 90.0:
+        alert(u)
+    case _:
+        ignore()</code></pre>
+
+      <div class="callout-watchout"><strong>Common Trap (Unnecessary <code>break</code> or Bare Name Capture):</strong> In <code>match/case</code>, only the first matching branch runs (no fall-through!). Also, writing <code>case FOO:</code> (unqualified bare name) <em>binds a capture variable</em> named <code>FOO</code> instead of comparing against a constant unless dotted (<code>Status.FOO</code>)!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'xs=[10,20,30]; print([y for x in xs if (y:=x*2)>30])'  # [40, 60]</code></pre>
+    `,
+    tip: "Use match/case for nested structural shapes, a dict dispatch table (+ functools.partial) for exact command keys, and simple if/elif for numeric ranges.",
+    selfCheck: [
+      { q: "How does Python match/case avoid a common C/Java switch bug?", a: "There is zero fall-through: only the first matching case runs, so break statements are never needed." },
+      { q: "Why is a dict dispatch table faster than a 50-branch if/elif chain for exact string commands?", a: "The dict computes a single hash lookup (O(1)) instead of scanning up to 50 sequential comparisons (O(N))." },
+      { q: "What problem does (m := expensive(x)) solve inside [m for x in xs if (m := expensive(x)) > 100]?", a: "It evaluates expensive(x) once per element instead of calling it twice (once for the filter, once for the output)." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "beginner",
+    title: "5.1 First-Class <code>PyFunctionObject</code> &amp; <code>/</code> / <code>*</code> Signatures",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python functions are full heap objects (<code>PyFunctionObject</code>) you can store, pass, and return like any value, and <code>/</code> plus <code>*</code> let you lock down positional-only vs. keyword-only API parameters!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>PyFunctionObject</code></strong> (C heap struct holding code, globals, defaults, closure, metadata)</span>
+        <span class="term-chip">&middot; <strong>Positional-only (<code>/</code>)</strong> (PEP 570: callers cannot pass by keyword)</span>
+        <span class="term-chip">&middot; <strong>Keyword-only (<code>*</code>)</strong> (PEP 3102: callers must pass by explicit name)</span>
+        <span class="term-chip">&middot; <strong><code>inspect.signature</code></strong> (runtime parser for parameter kinds and defaults)</span>
+      </div>
+
+      <h4><code>PyFunctionObject</code> Living on the Heap</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day05/day05_01_pyfunctionobject_heap.png" alt="PyFunctionObject struct on heap holding func_code, func_globals, func_defaults, func_closure, doc, and annotations" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <pre><code>def configure(buf_size: int, /, timeout: float = 5.0, *, tls: bool) -> dict: ...
+configure(1024, 2.0, tls=True)        # OK
+# configure(buf_size=1024, tls=True)  # TypeError (before '/')
+# configure(1024, 2.0, True)          # TypeError (after '*')</code></pre>
+
+      <div class="callout-watchout"><strong>Common Trap (Ambiguous Boolean Positional Flags):</strong> Writing <code>connect(host, True, False)</code> hides meaning at call sites; putting <code>*, tls: bool, verify: bool</code> forces crystal-clear named arguments!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import inspect
+def f(a, /, b=2, *, c): pass
+print([(n, p.kind.name) for n, p in inspect.signature(f).parameters.items()])'</code></pre>
+    `,
+    tip: "Put '/' after parameters whose names you may refactor later, and put '*' before boolean/tuning flags so call sites stay self-documenting.",
+    selfCheck: [
+      { q: "In def f(a, /, b, *, c):, how must a and c be passed?", a: "a must be passed positionally (before '/'); c must be passed by keyword (after '*'); b accepts either." },
+      { q: "Why do library authors use positional-only parameters before '/'?", a: "So they can rename internal parameter names in future versions without breaking existing callers." },
+      { q: "Which standard library call inspects a function's parameter kinds and return annotation at runtime?", a: "inspect.signature(func)." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "beginner",
+    title: "5.2 Call-by-Object-Sharing: Mutation vs. Reassignment",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python copies object <em>pointers</em> by value onto the callee's frame: mutating a passed list (<code>lst.append(9)</code>) is visible to the caller, while reassigning the parameter name (<code>x = 42</code>) only moves the local sticky note!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Call-by-object-sharing</strong> (also called pass-by-object-reference; identical mental model to Java references!)</span>
+      </div>
+
+      <h4>Caller &amp; Callee Sharing the Same Heap Object Pointer</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day05/day05_02_call_by_object_sharing.png" alt="Caller and callee frames both pointing to the same list on the heap where append mutates caller state while scalar rebinding does not" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Expecting Reassignment to Swap Caller Variables):</strong> Calling <code>def swap(a, b): a, b = b, a</code> only swaps the local pointers inside <code>swap</code>'s frame; the caller's names remain untouched!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def m(lst, n): lst.append(9); n=42
+a=[1]; x=10; m(a, x); print(a, x)'  # [1, 9] 10</code></pre>
+    `,
+    tip: "Mutate passed containers only when documented explicitly; otherwise copy or return a new collection for fewer side-effect bugs.",
+    selfCheck: [
+      { q: "What does def m(lst, n): lst.append(9); n=42; a=[1]; x=10; m(a, x); print(a, x) output?", a: "[1, 9] 10: append mutates the shared list in place, while n=42 only rebinds the local parameter name." },
+      { q: "Is Python call-by-value or call-by-reference?", a: "Call-by-object-sharing: object pointers are passed by value, pointing at the exact same heap object." },
+      { q: "Why can't a Python function swap two caller integers with a, b = b, a?", a: "Rebinding parameter names only modifies the callee's local frame, never the caller's bindings." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "intermediate",
+    title: "5.3 The Mutable Default Argument Trap (<code>__defaults__</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Python evaluates default parameter expressions <strong>once when <code>def</code> executes</strong> (saving them in <code>func.__defaults__</code>), so <code>def f(buf=[]):</code> silently reuses the same list across every single call!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>func.__defaults__</code></strong> (tuple storing pre-evaluated positional defaults on the heap)</span>
+        <span class="term-chip">&middot; <strong><code>func.__kwdefaults__</code></strong> (dict storing keyword-only defaults)</span>
+      </div>
+
+      <h4>Shared <code>__defaults__</code> List vs. Fresh <code>None</code> Sentinel</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day05/day05_03_mutable_default_trap.png" alt="Shared default list stored in func.__defaults__ accumulating items across calls versus None sentinel allocating a fresh list per call" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Also Bites <code>timestamp=datetime.now()</code>!):</strong> Putting <code>def log(msg, ts=datetime.now()):</code> freezes <code>ts</code> at module import time, stamping every log line hours later with the startup timestamp!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def f(b=[]): b.append(1); return b
+print(f(), f(), f.__defaults__)'  # [1] [1, 1] ([1, 1],)</code></pre>
+    `,
+    tip: "Use None as default for every mutable argument AND every dynamic expression like datetime.now() or uuid4().",
+    selfCheck: [
+      { q: "When is the default list [] evaluated in def append_event(ev, reg=[]):?", a: "Once when the def statement runs at import/definition time, stored inside append_event.__defaults__." },
+      { q: "Why is ts=datetime.now() as a default argument just as buggy as reg=[]?", a: "It captures the single import-time timestamp instead of computing the current time on each invocation." },
+      { q: "What is the standard Pythonic fix?", a: "Default to None and allocate a fresh list (or call datetime.now()) inside the function body when the argument is None." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "intermediate",
+    title: "5.4 Closures &amp; <code>PyCellObject</code> Survival",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When an outer function returns an inner function referencing local variable <code>factor</code>, CPython moves <code>factor</code> into a heap <code>PyCellObject</code> so it outlives the collapsed outer stack frame cleanly!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Closure</strong> (inner function + captured free variables from enclosing scope)</span>
+        <span class="term-chip">&middot; <strong><code>__closure__</code></strong> (tuple of <code>PyCellObject</code>s attached to the function)</span>
+        <span class="term-chip">&middot; <strong><code>cell_contents</code></strong> (inspects the live object stored inside a closure cell)</span>
+      </div>
+
+      <h4><code>PyCellObject</code> Bridging Collapsed Outer Frame to Inner Function</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day05/day05_04_closure_cell_survival.png" alt="Outer stack frame collapsing while PyCellObject keeps captured variable alive on the heap referenced by inner.__closure__" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Holding Huge Objects in a Closure):</strong> Capturing a 500 MB DataFrame inside a tiny returned callback keeps that entire DataFrame pinned on the heap for as long as the callback lives! Extract only the tiny value you need first.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def mk(k): return lambda x: x*k
+d = mk(3); print(d(10), d.__closure__[0].cell_contents)'  # 30 3</code></pre>
+    `,
+    tip: "Remember: in C, returning a pointer to a stack local is undefined behavior; in Python, PyCellObject moves captured locals safely to the heap.",
+    selfCheck: [
+      { q: "How does CPython prevent dangling pointers when a closure outlives its enclosing function?", a: "Any enclosing local referenced by an inner function is wrapped in a heap-allocated PyCellObject pointed to by __closure__." },
+      { q: "How can you inspect the live value captured inside a closure from Python code?", a: "Read fn.__closure__[0].cell_contents." },
+      { q: "When should you prefer a standard class over a closure?", a: "When you need multiple methods coordinating shared mutable state cleanly." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "hard",
+    title: "5.5 Decorators, <code>@functools.wraps</code>, Stacking &amp; Class Decorators",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> A decorator wraps a callable (<code>@d1 @d2 def f</code> equals <code>d1(d2(f))</code>: wrapped <strong>bottom-up</strong>, called <strong>top-down</strong>); always add <code>@functools.wraps(func)</code> so <code>__name__</code>, <code>__doc__</code>, and signatures survive!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>@functools.wraps</code></strong> (copies <code>__name__</code>, <code>__doc__</code>, <code>__annotations__</code> onto wrapper)</span>
+        <span class="term-chip">&middot; <strong>Parameterized decorator</strong> (3-level factory: config &rarr; decorator &rarr; wrapper)</span>
+        <span class="term-chip">&middot; <strong>Class decorator</strong> (class implementing <code>__call__</code> + <code>update_wrapper</code> for rich state/<code>.reset()</code>)</span>
+      </div>
+
+      <h4>Decorator Stacking: Wrap Bottom-Up, Execute Top-Down</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day05/day05_05_decorator_stacking_wrapping.png" alt="Stacking decorators showing bottom-up wrapping at definition time and top-down wrapper execution at call time" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting <code>@functools.wraps</code>):</strong> Skipping <code>@functools.wraps(func)</code> turns every decorated function's <code>__name__</code> into <code>"wrapper"</code> and wipes <code>__doc__</code>, breaking logging, FastAPI/Click introspection, and docs!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def d(tag):
+    def dec(fn):
+        def w(): print(tag, end=" "); fn()
+        return w
+    return dec
+@d("1")
+@d("2")
+def hi(): print("hi")
+hi()'  # 1 2 hi</code></pre>
+    `,
+    tip: "Need a decorator with .reset() or live counters? Use a class-based decorator implementing __call__ and functools.update_wrapper(self, func).",
+    selfCheck: [
+      { q: "In @d1 / @d2 / def target():, which decorator wraps target first and which wrapper executes first at call time?", a: "d2 wraps target first (bottom-up: d1(d2(target))); d1's wrapper executes first at call time (top-down)." },
+      { q: "Why is @functools.wraps(func) essential in production decorators?", a: "It preserves __name__, __doc__, __annotations__, and __wrapped__ so logs, docs, and test tools still identify the original function." },
+      { q: "How many nested def levels does a parameterized decorator like @retry(max_attempts=3) require?", a: "Three: factory(config) -> decorator(func) -> wrapper(*args, **kwargs)." }
+    ]
+  },
+  {
+    chapter: 5,
+    level: "hard",
+    title: "5.6 <code>partial</code>, <code>lru_cache</code>, <code>cache</code>, <code>cached_property</code> &amp; <code>map/filter/reduce</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>functools.partial</code> freezes args while keeping identity, <code>@cache</code>/<code>@lru_cache</code> store results on the <em>function</em> (shared across calls, thread-safe), while <code>@cached_property</code> caches per <em>instance</em> inside <code>self.__dict__</code>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>lru_cache(maxsize=N)</code></strong> (bounded LRU memoization; args MUST be hashable!)</span>
+        <span class="term-chip">&middot; <strong><code>@functools.cache</code></strong> (Python 3.9+ unbounded fast memoization)</span>
+        <span class="term-chip">&middot; <strong><code>@cached_property</code></strong> (computes once, stores directly in <code>instance.__dict__</code>; NOT thread-safe)</span>
+        <span class="term-chip">&middot; <strong><code>functools.partial</code></strong> (pre-fills args, preserves <code>__name__</code>/<code>.func</code>/<code>.keywords</code>)</span>
+      </div>
+
+      <h4>Where Cache Results Live: <code>@cache</code> vs. <code>@cached_property</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day05/day05_06_cache_vs_cached_property.png" alt="Comparison showing functools.cache storing shared entries on the function object versus cached_property writing directly into instance.__dict__" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Decorator</th><th>Cache Location</th><th>Eviction</th><th>Thread-Safe?</th></tr>
+        <tr><td><code>@lru_cache(maxsize=N)</code></td><td>Function object</td><td>LRU</td><td>Yes</td></tr>
+        <tr><td><code>@functools.cache</code></td><td>Function object</td><td>Never (unbounded!)</td><td>Yes</td></tr>
+        <tr><td><code>@cached_property</code></td><td><code>instance.__dict__</code></td><td>Never (until <code>del obj.prop</code>)</td><td>No</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (<code>@lru_cache</code> on Instance Methods Leaks <code>self</code>!):</strong> Decorating a normal instance method with <code>@lru_cache</code> caches <code>self</code> inside the shared function-level dict, keeping every instance alive forever! Use <code>@cached_property</code> for per-instance values.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import functools
+@functools.lru_cache(maxsize=4)
+def sq(n): return n*n
+print(sq(5), sq(5), sq.cache_info())'  # 25 25 CacheInfo(hits=1, misses=1, ...)</code></pre>
+    `,
+    tip: "Pass already-named functions straight to lazy map()/filter(), prefer comprehensions over lambdas, and reserve functools.reduce() for true folds.",
+    selfCheck: [
+      { q: "Where does @functools.cached_property store its computed value after the first access?", a: "Directly inside the instance's __dict__, bypassing the descriptor on subsequent attribute reads." },
+      { q: "Why does passing a list argument to an @lru_cache function raise TypeError?", a: "lru_cache keys its internal dictionary by function arguments, so every argument must be hashable (use tuple instead)." },
+      { q: "How does functools.partial beat lambda for pre-filling function arguments?", a: "partial keeps readable introspection (.func, .args, .keywords) and avoids cryptic <lambda> names." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "beginner",
+    title: "6.1 Iterator Protocol &amp; <code>for</code>-Loop Bytecode",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Every Python <code>for</code> loop lowers to <code>GET_ITER</code> (calls <code>__iter__</code>) plus <code>FOR_ITER</code> (calls <code>__next__</code> until <code>StopIteration</code> fires), separating <em>iterables</em> (containers) from stateful <em>iterators</em>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Iterable</strong> (implements <code>__iter__()</code> returning an iterator)</span>
+        <span class="term-chip">&middot; <strong>Iterator</strong> (implements <code>__iter__()</code> returning <code>self</code> + <code>__next__()</code>)</span>
+        <span class="term-chip">&middot; <strong><code>StopIteration</code></strong> (signal ending the <code>FOR_ITER</code> loop cleanly)</span>
+      </div>
+
+      <h4>Bytecode Lowering of <code>for item in collection:</code></h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day06/day06_01_iterator_protocol_for_loop.png" alt="Python for-loop bytecode sequence showing GET_ITER, FOR_ITER calling next, STORE_FAST, and StopIteration exit" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Confusing Iterable vs. Iterator):</strong> A <code>list</code> is an <em>iterable</em> (calling <code>iter(xs)</code> twice gives two independent cursors), while an <em>iterator</em> or generator yields items once and returns <code>self</code> from <code>__iter__</code>!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import dis
+def f(xs):
+    for x in xs: pass
+dis.dis(f)' | grep -E "GET_ITER|FOR_ITER"</code></pre>
+    `,
+    tip: "Java uses hasNext() + next(); Python uses next() directly and raises StopIteration when exhausted (caught automatically by for loops).",
+    selfCheck: [
+      { q: "What two dunder methods define a Python Iterator?", a: "__iter__ (returning self) and __next__ (returning the next value or raising StopIteration)." },
+      { q: "Which two opcodes drive a CPython for-loop?", a: "GET_ITER (calls iter() once) and FOR_ITER (calls next() repeatedly until StopIteration)." },
+      { q: "Why can you loop over a list twice but not over a generator twice?", a: "A list is an iterable that produces a fresh iterator on each iter(list) call; a generator is its own single-pass iterator." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "beginner",
+    title: "6.2 Generator Frame Suspension (<code>CO_GENERATOR</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Calling a function containing <code>yield</code> does <em>not</em> run a single line yet: CPython returns a tiny heap <code>PyGenObject</code> whose execution frame freezes locals and instruction pointer at each <code>yield</code>!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>CO_GENERATOR</code></strong> (flag set on <code>f_code.co_flags</code> when compiler sees <code>yield</code>)</span>
+        <span class="term-chip">&middot; <strong><code>PyGenObject</code></strong> (heap object holding suspended <code>f_locals</code> + <code>f_lasti</code>)</span>
+      </div>
+
+      <h4>Generator Frame Suspension &amp; Resumption</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day06/day06_02_generator_frame_suspension.png" alt="Generator execution suspending f_locals and instruction pointer at yield 1 and resuming seamlessly on next()" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Forgetting Validation Runs Late):</strong> If you put argument validation inside a generator function, it won't execute until the caller calls <code>next(gen)</code> for the first time! Validate eagerly inside a wrapper function if needed.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def g(): print("started"); yield 1
+x = g(); print("created"); print(next(x))'  # prints: created, started, 1</code></pre>
+    `,
+    tip: "A generator object consumes only ~0.2 KiB whether it streams 1,000 or 1,000,000,000 items: memory stays O(1) until a consumer stores results.",
+    selfCheck: [
+      { q: "What happens immediately when you call gen = count_up() on a function containing yield?", a: "Zero body code runs; CPython allocates and returns a paused PyGenObject." },
+      { q: "What two pieces of state stay frozen inside a suspended generator frame?", a: "Local variables (f_locals) and the bytecode instruction pointer (f_lasti)." },
+      { q: "What happens if you call len(gen) on a generator object?", a: "TypeError: object of type 'generator' has no len() because values are produced lazily on demand." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "intermediate",
+    title: "6.3 Bi-Directional Generators: <code>send()</code> &amp; <code>close()</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Generators can also <em>consume</em> data: <code>gen.send(val)</code> injects <code>val</code> right back as the result of the paused <code>yield</code> expression, and <code>gen.close()</code> raises <code>GeneratorExit</code> so <code>finally:</code> cleans up resources!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Priming</strong> (calling <code>next(gen)</code> once to reach the first <code>yield</code> before <code>send()</code>)</span>
+        <span class="term-chip">&middot; <strong><code>GeneratorExit</code></strong> (special exception raised by <code>gen.close()</code> to run <code>finally</code>)</span>
+      </div>
+
+      <h4>Two-Way <code>yield</code> &amp; <code>send()</code> Data Flow</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day06/day06_03_coroutine_send_yield.png" alt="Bi-directional coroutine diagram showing next priming the generator to yield, then send(10) injecting value back as new_val" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Sending Non-<code>None</code> Before Priming):</strong> Calling <code>gen.send(10)</code> on a brand-new unstarted generator raises <code>TypeError: can't send non-None value to a just-started generator</code>! Always call <code>next(gen)</code> (or <code>gen.send(None)</code>) first.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def avg():
+    t=c=0; a=None
+    while True:
+        v=yield a; t+=v; c+=1; a=t/c
+g=avg(); next(g); print(g.send(10), g.send(20))'  # 10.0 15.0</code></pre>
+    `,
+    tip: "Remember: calling gen.close() raises GeneratorExit inside the suspended frame so finally blocks release open files or sockets cleanly.",
+    selfCheck: [
+      { q: "Why must you call next(gen) before calling gen.send(10) on a fresh generator?", a: "The generator must advance to its first yield expression before there is a paused receiver waiting for a sent value." },
+      { q: "What exception does gen.close() inject into a suspended generator?", a: "GeneratorExit, triggering finally cleanup blocks immediately." },
+      { q: "What happens if a generator catches GeneratorExit and tries to yield another value?", a: "CPython raises RuntimeError: generator ignored GeneratorExit." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "intermediate",
+    title: "6.4 <code>yield from</code> Delegation &amp; <code>@contextlib.contextmanager</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>yield from sub()</code> wires the caller straight through to a sub-generator (forwarding <code>next()</code>, <code>send()</code>, and exceptions transparently), and <code>@contextmanager</code> turns one single-<code>yield</code> generator into a <code>with</code> block!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>yield from</code></strong> (PEP 380 delegation forwarding values, <code>send()</code>, and exceptions)</span>
+        <span class="term-chip">&middot; <strong><code>@contextmanager</code></strong> (before <code>yield</code> = <code>__enter__</code>; <code>finally</code> after <code>yield</code> = <code>__exit__</code>)</span>
+      </div>
+
+      <h4><code>yield from</code> Sub-Generator Delegation Pipeline</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day06/day06_04_yield_from_delegation.png" alt="Caller communicating transparently through parent generator gi_yieldfrom directly with sub-generators" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <pre><code>@contextmanager
+def timer(label):
+    t0 = time.perf_counter()
+    try:
+        yield
+    finally:
+        print(f"{label}: {time.perf_counter() - t0:.4f}s")</code></pre>
+
+      <div class="callout-watchout"><strong>Common Trap (Omitting <code>try / finally</code> Inside <code>@contextmanager</code>):</strong> If code inside the caller's <code>with</code> block raises an exception and your generator lacks <code>try: yield finally: cleanup()</code>, the cleanup code <em>after</em> <code>yield</code> never runs!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'def a(): yield 1; yield 2
+def both(): yield from a(); yield 3
+print(list(both()))'  # [1, 2, 3]</code></pre>
+    `,
+    tip: "Use yield from whenever forwarding sub-generators or flattening nested iterables; wrap @contextmanager yields inside try / finally always.",
+    selfCheck: [
+      { q: "How does yield from sub() beat writing for x in sub(): yield x?", a: "It transparently delegates send(), throw(), and close() directly to the sub-generator with lower overhead." },
+      { q: "In @contextlib.contextmanager, what runs if an exception happens inside the caller's with-block?", a: "The exception is thrown into the yield point, so cleanup runs ONLY if wrapped in try: yield finally: cleanup()." },
+      { q: "How many times must a @contextmanager generator yield?", a: "Exactly once (yielding 0 or 2+ times raises RuntimeError)." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "intermediate",
+    title: "6.5 <code>O(1)</code> Streaming Pipelines vs. Batch Materialization &amp; <code>itertools</code>",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Chaining pure generator stages (<code>stringify(keep_even(double(source(N))))</code>) processes 100 GB datasets with <strong>one item in flight at a time (~200 B RAM!)</strong>, whereas batch lists materialize tens of megabytes at every single stage!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Pipeline stage</strong> (accepts <code>Iterable[T]</code>, yields <code>Iterator[U]</code>)</span>
+        <span class="term-chip">&middot; <strong><code>itertools.batched</code></strong> (Python 3.12+ chunking into fixed tuples for bulk inserts)</span>
+        <span class="term-chip">&middot; <strong><code>itertools.islice / chain / compress</code></strong> (C-speed zero-copy combinators)</span>
+      </div>
+
+      <h4>Batch Intermediate Lists vs. <code>O(1)</code> Generator Pipeline</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day06/day06_05_batch_vs_pipeline_memory.png" alt="Comparison showing batch list stages holding megabytes in RAM simultaneously versus generator pipeline holding one item in O(1) memory" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <div class="callout-watchout"><strong>Common Trap (Holding a Reference to a Suspended Generator With Huge Locals):</strong> Even in streaming code, if a paused generator holds a big local buffer in <code>f_locals</code>, that RAM stays pinned until the generator exhausts or is deleted!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import itertools
+print(list(itertools.compress(["A","B","C"], [True, False, True])))  # ["A", "C"]
+print(list(itertools.takewhile(lambda x: x < 5, [1,2,4,9,2])))       # [1, 2, 4]'</code></pre>
+    `,
+    tip: "Use generator functions for branching/stateful/try-finally stages and compact generator expressions for one-line maps and filters.",
+    selfCheck: [
+      { q: "Why does stringify(keep_even(double(source(1_000_000)))) use constant O(1) memory?", a: "Each stage pulls and emits one item at a time on demand; no intermediate list is ever allocated." },
+      { q: "How does itertools.takewhile(lambda x: x < 90, [12, 18, 95, 11]) differ from filter()?", a: "takewhile stops permanently at the first element failing the predicate (returning [12, 18]); filter checks every element ([12, 18, 11])." },
+      { q: "Which Python 3.12+ helper chunks a streaming generator into fixed-size batches for bulk DB inserts?", a: "itertools.batched(iterable, batch_size)." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "hard",
+    title: "6.6 Async Generators (<code>async def</code> + <code>yield</code> &amp; <code>async for</code>)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Combining <code>async def</code> with <code>yield</code> creates an <strong>async generator</strong> iterated via <code>async for</code>: each <code>await</code> suspends only the coroutine (never the OS thread!), letting the event loop handle thousands of concurrent streams!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Async generator</strong> (Python 3.6+: <code>async def</code> containing <code>yield</code>)</span>
+        <span class="term-chip">&middot; <strong><code>StopAsyncIteration</code></strong> (signals end of an <code>async for</code> loop)</span>
+      </div>
+
+      <h4>How <code>async for</code> Cooperates With the Event Loop</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/day06/day06_06_async_generator_event_loop.png" alt="Async generator suspending at await asyncio.sleep to free the event loop for other coroutines before yielding next record to async for" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Loop</th><th>Blocks Thread?</th><th>Exhaustion Signal</th><th>Use Case</th></tr>
+        <tr><td><code>for x in gen():</code></td><td>Yes (until <code>next()</code> returns)</td><td><code>StopIteration</code></td><td>Files, CPU streams</td></tr>
+        <tr><td><code>async for x in agen():</code></td><td><strong>No</strong> (suspends coroutine)</td><td><code>StopAsyncIteration</code></td><td>WebSockets, async DB cursors, paginated APIs</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Using <code>for</code> Instead of <code>async for</code>):</strong> Looping over an async generator with a normal <code>for</code> raises <code>TypeError: 'async_generator' object is not iterable</code>! Always consume with <code>async for</code> inside an <code>async def</code> function.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>python3 -c 'import asyncio
+async def s():
+    for i in range(3): await asyncio.sleep(0); yield i
+async def m(): print([x async for x in s()])
+asyncio.run(m())'  # [0, 1, 2]</code></pre>
+    `,
+    tip: "Async comprehensions ([x async for x in stream()]) work cleanly in Python 3.6+ whenever you genuinely need to materialize a small bounded async feed.",
+    selfCheck: [
+      { q: "What exception ends an async for loop cleanly?", a: "StopAsyncIteration." },
+      { q: "What is the key concurrency difference between regular for and async for?", a: "Regular for blocks the thread while waiting; async for yields control to the event loop at every await so other tasks keep progressing." },
+      { q: "What happens if you accidentally iterate an async generator using a plain for loop?", a: "TypeError: 'async_generator' object is not iterable." }
+    ]
   }
 ];
