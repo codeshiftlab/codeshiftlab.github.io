@@ -12,6 +12,14 @@ window.QUIZ_STUDY_GUIDE = [
     title: "1.1 Data-Intensive Apps, OLTP vs. OLAP & Systems of Record",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Most backend headaches are about moving, storing, and trusting data (not doing hard math). Always know which database is the real <em>truth</em> and which ones are just rebuildable <em>copies</em>.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>OLTP</strong> (Online Transaction Processing: live user-facing DB)</span>
+        <span class="term-chip">&middot; <strong>OLAP</strong> (Online Analytical Processing: big reporting/BI scans)</span>
+        <span class="term-chip">&middot; <strong>BI</strong> (Business Intelligence dashboards)</span>
+        <span class="term-chip">&middot; <strong>ETL / ELT</strong> (Extract, Transform, Load pipelines)</span>
+        <span class="term-chip">&middot; <strong>QPS</strong> (queries per second)</span>
+      </div>
 
       <h4>Diagram Key</h4>
       <div class="svg-wrap">
@@ -121,6 +129,8 @@ window.QUIZ_STUDY_GUIDE = [
       </div>
 
       <p><strong>Key nuance:</strong> A database product itself is neutral. Whether Redis or Postgres is a system of record or derived data depends strictly on <em>how your app uses it</em>.</p>
+    
+      <div class="callout-watchout"><strong>Common Trap (Mixing OLTP &amp; OLAP):</strong> Running heavy reporting/BI scans directly against your live OLTP production database steals CPU, RAM, and disk I/O from real users. Route analytics to a replica, warehouse, or batch rollup instead.</div>
     `,
     tip: "One whiteboard test clears up 80% of architecture confusion: label every store either <strong>Truth</strong> (system of record) or <strong>Copy</strong> (derived data).",
     selfCheck: [
@@ -136,6 +146,13 @@ window.QUIZ_STUDY_GUIDE = [
     title: "1.2 Warehouses, Data Lakes, ETL/ELT, HTAP & Reverse ETL",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Keep live customer traffic separate from heavy reporting. Copy raw data out to a cheap lake (for ML) or clean warehouse (for SQL), then send useful results back if the app needs them.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>HTAP</strong> (Hybrid Transactional/Analytical Processing)</span>
+        <span class="term-chip">&middot; <strong>PII</strong> (Personally Identifiable Information, e.g., email, SSN)</span>
+        <span class="term-chip">&middot; <strong>ML / NLP</strong> (Machine Learning / Natural Language Processing)</span>
+        <span class="term-chip">&middot; <strong>Reverse ETL</strong> (syncing warehouse outputs back into live app DBs/CRMs)</span>
+      </div>
 
       <p>Companies separate OLTP from OLAP for four practical reasons: <strong>data silos</strong> across many apps, <strong>heavy scan interference</strong>, <strong>different schemas</strong> (normalized vs. analytics-friendly), and <strong>security boundaries</strong> keeping PII isolated.</p>
 
@@ -196,6 +213,8 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>HTAP:</strong> Hybrid systems blending OLTP + analytics in one product (useful for fraud detection), though many pair separate engines under the hood and still don't replace a company-wide warehouse across dozens of microservices.</li>
         <li><strong>Reverse ETL:</strong> Pushing derived analytical outputs (risk scores, recommendations) back into live operational apps.</li>
       </ul>
+    
+      <div class="callout-watchout"><strong>Common Trap (Unguarded Reverse ETL):</strong> Pushing bulk warehouse updates straight back into an OLTP database or external API without rate limits and idempotency keys can trigger write spikes and duplicate records.</div>
     `,
     tip: "<strong>Data Engineer</strong> = builds the pipelines &amp; data infrastructure. <strong>Analytics Engineer</strong> = models clean analytical tables for BI &amp; ML teams.",
     selfCheck: [
@@ -211,6 +230,13 @@ window.QUIZ_STUDY_GUIDE = [
     title: "1.3 Cloud vs. Self-Hosting & Cloud-Native Disaggregation",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Cloud trades control for speed and elastic billing. Cloud-native databases split storage from compute so machines can crash or scale without losing data.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>EBS</strong> (Elastic Block Store: AWS networked virtual disk)</span>
+        <span class="term-chip">&middot; <strong>VM</strong> (virtual machine)</span>
+        <span class="term-chip">&middot; <strong>SRE</strong> (Site Reliability Engineer)</span>
+        <span class="term-chip">&middot; <strong>RAID</strong> (Redundant Array of Independent Disks)</span>
+      </div>
 
       <h4>The Build vs. Buy &amp; Operations Spectrum</h4>
       <div class="svg-wrap">
@@ -315,6 +341,8 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>Multitenant systems:</strong> Multiple customers share hardware for efficiency, requiring strict security isolation and noisy-neighbor limits.</li>
         <li><strong>Cloud ops shift (DevOps/SRE):</strong> Less racking disks, more automation, service integration, monitoring <strong>quotas</strong>, and <strong>FinOps</strong> (capacity planning becomes cost optimization).</li>
       </ul>
+    
+      <div class="callout-watchout"><strong>Common Trap ("Managed = Zero Ops"):</strong> Cloud-managed databases remove patching and backups, <em>not</em> schema design, bad SQL, missing indexes, or connection-pool exhaustion. You still own query performance and cost runaway.</div>
     `,
     tip: "In the cloud, <strong>capacity planning turns into financial planning</strong>, and forgotten service quotas (like max concurrent connections) still cause outages.",
     selfCheck: [
@@ -330,6 +358,13 @@ window.QUIZ_STUDY_GUIDE = [
     title: "1.4 Single-Node vs. Distributed Systems (& When NOT to Distribute)",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Every network hop adds failure modes that do not exist inside one machine. Stay single-node until a concrete reason forces you to distribute.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>AZ</strong> (Availability Zone: isolated datacenter in a cloud region)</span>
+        <span class="term-chip">&middot; <strong>HA</strong> (High Availability: staying up when one node fails)</span>
+        <span class="term-chip">&middot; <strong>RAM</strong> (Random-Access Memory)</span>
+        <span class="term-chip">&middot; <strong>COST</strong> (Configuration that Outperforms a Single Thread)</span>
+      </div>
 
       <h4>9 Legitimate Reasons to Distribute</h4>
       <ul>
@@ -408,6 +443,8 @@ window.QUIZ_STUDY_GUIDE = [
         <li><strong>COST tax:</strong> Coordination and network shuffling can make a 100-core cluster slower than one well-tuned thread (modern single-node engines like <strong>DuckDB, SQLite, and KuzuDB</strong> handle huge datasets!).</li>
         <li><strong>Observability &amp; consistency:</strong> Debugging hops requires distributed tracing (<strong>OpenTelemetry, Jaeger, Zipkin</strong>). Separate DBs per service push consistency work up to your app.</li>
       </ul>
+    
+      <div class="callout-watchout"><strong>Common Trap (Premature Distribution):</strong> Splitting a problem across multiple machines before one strong node genuinely hits a limit trades simple local bugs for partial failures, network partitions, retries, and consistency headaches.</div>
     `,
     tip: "Move <strong>compute to the data</strong> for huge scans, and benchmark one fast single-node engine before paying the distributed-systems tax.",
     selfCheck: [
@@ -423,6 +460,13 @@ window.QUIZ_STUDY_GUIDE = [
     title: "1.5 Microservices, Serverless (FaaS) & Cloud vs. Supercomputing (HPC)",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Microservices solve <em>team-coordination</em> problems, not small-team speed. Cloud prioritizes nonstop multi-tenant services; HPC prioritizes raw tightly-coupled scientific batch speed.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>FaaS</strong> (Function as a Service, e.g., AWS Lambda)</span>
+        <span class="term-chip">&middot; <strong>SOA</strong> (Service-Oriented Architecture)</span>
+        <span class="term-chip">&middot; <strong>HPC</strong> (High-Performance Computing / supercomputers)</span>
+        <span class="term-chip">&middot; <strong>API</strong> (Application Programming Interface)</span>
+      </div>
 
       <ul>
         <li><strong>SOA → Microservices:</strong> Each service owns one purpose, one team, one API, and <strong>its own database</strong>. Sharing a DB turns internal schema into a brittle public API! Evolve APIs safely with contracts (<strong>OpenAPI, gRPC</strong>). Small team? Start with a modular monolith.</li>
@@ -465,6 +509,8 @@ window.QUIZ_STUDY_GUIDE = [
         <tr><td><strong>Failure handling</strong></td><td>Route around failed node, stay online</td><td>Stop batch job, replace node, resume from checkpoint</td></tr>
         <tr><td><strong>Geography</strong></td><td>Multi-region / global</td><td>Tightly co-located in one facility</td></tr>
       </table>
+    
+      <div class="callout-watchout"><strong>Common Trap (Distributed Monolith):</strong> Creating 20 microservices that share the same database tables or must all deploy together gives you <em>all</em> the network latency and debugging pain with <em>none</em> of the independent deployment benefits.</div>
     `,
     tip: "Classic design trap: sharing one database across microservices silently couples teams and turns table structure into a brittle public API.",
     selfCheck: [
@@ -480,6 +526,13 @@ window.QUIZ_STUDY_GUIDE = [
     title: "1.6 Data Systems, Law, Privacy & Society",
     body: `
       <div class="plain-anchor"><strong>In plain English:</strong> Keeping extra user data isn't free just because disk is cheap. Laws, breach liability, and deletion rights reshape how databases and logs must be designed.</div>
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>GDPR</strong> (EU General Data Protection Regulation)</span>
+        <span class="term-chip">&middot; <strong>CCPA</strong> (California Consumer Privacy Act)</span>
+        <span class="term-chip">&middot; <strong>PCI</strong> (Payment Card Industry security standard)</span>
+        <span class="term-chip">&middot; <strong>SOC 2</strong> (security &amp; privacy audit framework)</span>
+      </div>
 
       <ul>
         <li><strong>Privacy &amp; AI laws:</strong> <strong>GDPR</strong> (EU), <strong>CCPA</strong> (California), and the <strong>EU AI Act</strong> regulate personal data purpose, retention, and automated decisions (loans, hiring, insurance, policing).</li>
@@ -520,6 +573,8 @@ window.QUIZ_STUDY_GUIDE = [
           <text x="398" y="106" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9e1c20">Erasure must account for downstream derived &amp; immutable artifacts too!</text>
         </svg>
       </div>
+    
+      <div class="callout-watchout"><strong>Common Trap (Incomplete Deletion):</strong> Deleting a user row from Postgres while leaving copies forever in search indexes, analytics lakes, or backups can silently violate "right to be forgotten" rules. Design deletion propagation early (or use crypto-shredding).</div>
     `,
     tip: "Data you never collect can never leak, get subpoenaed, or violate retention limits. Always map your full derived-data graph before shipping PII pipelines.",
     selfCheck: [
