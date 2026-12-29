@@ -3560,5 +3560,551 @@ POST /payments   Idempotency-Key: 7c3f8a12-...</code></pre>
       { q: "Why does location transparency fit distributed actor frameworks better than classic RPC?", a: "Actors already assume asynchronous message passing where delivery can be delayed or lost, even inside a single process." },
       { q: "Why did gzipping a single 77-byte JSON alert inflate it to 95 bytes in our local lab?", a: "Compression framing headers and checksums outweigh any savings on a tiny 1-record payload; compression shines on batches or larger docs." }
     ]
+  },
+  {
+    chapter: 6,
+    level: "beginner",
+    title: "6.1 Why Replicate? Backups vs. Replication &amp; Single-Leader Basics",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Replication keeps live copies of the same data on multiple networked machines for lower latency, higher availability, and read scale; single-leader replication sends every write to one leader node that streams changes to read-only followers.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Replica</strong> (node holding a copy of the dataset)</span>
+        <span class="term-chip">&middot; <strong>Leader / Follower</strong> (primary accepting writes vs. read-only standby copies)</span>
+        <span class="term-chip">&middot; <strong>Semisynchronous</strong> (1 sync follower + remaining async followers)</span>
+        <span class="term-chip">&middot; <strong>LSN / GTID</strong> (exact log position tagging a follower snapshot)</span>
+        <span class="term-chip">&middot; <strong>ZDA</strong> (Zero-Disk Architecture: persist straight to object storage, disk/RAM as cache only)</span>
+      </div>
+
+      <h4>Single-Leader Replication: Sync vs. Async Follower</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 156" width="640" height="156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Single-leader replication showing a client writing to the leader, synchronous ACK wait from follower 1 before responding, and asynchronous background copy to follower 2">
+          <defs>
+            <marker id="c6a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+            <marker id="c6a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#1c5b2a"/>
+            </marker>
+          </defs>
+          <rect x="14" y="54" width="96" height="46" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="62" y="75" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">Client App</text>
+          <text x="62" y="88" text-anchor="middle" font-size="6.8" fill="#334155">W post alert</text>
+
+          <line class="anim-flow" x1="110" y1="77" x2="178" y2="77" stroke="#003366" stroke-width="1.5" marker-end="url(#c6a1)"/>
+
+          <rect x="182" y="42" width="136" height="70" rx="6" fill="#003366"/>
+          <text x="250" y="68" text-anchor="middle" font-size="8.6" font-weight="700" fill="#fcba19">Leader (Primary)</text>
+          <text x="250" y="83" text-anchor="middle" font-size="7" fill="#fff">Accepts ALL writes</text>
+          <text x="250" y="96" text-anchor="middle" font-size="6.7" fill="#cbd5e1">Assigns log order (LSN)</text>
+
+          <!-- Sync follower -->
+          <line class="anim-flow" x1="318" y1="60" x2="404" y2="40" stroke="#1c5b2a" stroke-width="1.5" marker-end="url(#c6a2)"/>
+          <rect x="408" y="14" width="218" height="52" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="517" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">Follower 1 (SYNC)</text>
+          <text x="517" y="48" text-anchor="middle" font-size="6.9" fill="#1c5b2a">Leader waits for ACK &rarr; zero loss on crash</text>
+          <text x="517" y="59" text-anchor="middle" font-size="6.4" fill="#334155">(blocks writes if Follower 1 hangs!)</text>
+
+          <!-- Async follower -->
+          <line class="anim-flow" x1="318" y1="94" x2="404" y2="114" stroke="#b45309" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#c6a1)"/>
+          <rect x="408" y="88" width="218" height="52" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="517" y="108" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">Follower 2 (ASYNC)</text>
+          <text x="517" y="122" text-anchor="middle" font-size="6.9" fill="#8f5600">No ACK wait &rarr; low write latency</text>
+          <text x="517" y="133" text-anchor="middle" font-size="6.4" fill="#334155">(may lag behind; may lose recent writes)</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Why backups are still mandatory:</strong> Replication copies mistakes immediately (a rogue <code>DELETE</code> wipes every replica!). Backups preserve immutable past snapshots so you can travel back in time.</li>
+        <li><strong>Adding a new follower without downtime:</strong> (1) Take a consistent snapshot tagged with its exact log position (Postgres <strong>LSN</strong>, MySQL <strong>binlog / GTID</strong>), (2) copy it over, (3) replay changes after that LSN until caught up.</li>
+        <li><strong>2nd Edition shift: Object-storage-backed &amp; Zero-Disk Databases (ZDA):</strong> Cloud stores (S3, GCS) offer multi-zone durability and conditional writes (compare-and-set / CAS) for leader election. Systems like <strong>SlateDB</strong>, <strong>Turbopuffer</strong>, <strong>WarpStream</strong>, and <strong>Bufstream</strong> persist data straight to object storage and treat local SSD/RAM purely as caches (trading higher raw latency and per-API call fees for simpler operations).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Mode</th><th>Durability on Leader Loss</th><th>Write Availability</th><th>Used In Practice</th></tr>
+        <tr><td><strong>All Synchronous</strong></td><td>Zero lost writes</td><td>One dead node stops ALL writes</td><td>Impractical</td></tr>
+        <tr><td><strong>Semisynchronous</strong></td><td>Zero lost writes (2+ copies)</td><td>Promotes another follower if sync dies</td><td>Common balanced HA</td></tr>
+        <tr><td><strong>Fully Asynchronous</strong></td><td>Recent unreplicated writes lost</td><td>Leader writes even if all followers lag</td><td>Read scaling / cross-region</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Confusing Replication With Backups):</strong> If an engineer runs <code>DROP TABLE alerts</code> or deploys a bad batch delete, replication faithfully deletes that data across every single follower in milliseconds! Always keep point-in-time backups in separate object storage (e.g., WAL-G, Litestream).</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>-- Live Postgres primary: inspect followers, sync_state, and exact byte lag:
+SELECT application_name, state, sync_state,
+       pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) AS lag_bytes
+FROM pg_stat_replication;</code></pre>
+    `,
+    tip: "Semisynchronous replication (leader + 1 sync follower, rest async) guarantees at least two up-to-date copies without halting writes whenever a single read replica restarts.",
+    selfCheck: [
+      { q: "Why can't replication replace regular backups?", a: "Replication immediately propagates accidental deletes or corrupt updates to every copy; only historical snapshots let you restore past state." },
+      { q: "Why isn't making ALL followers synchronous realistic in production?", a: "If any single follower crashes or hangs on a network hiccup, the leader must block every write until it recovers, turning one fault into a full outage." },
+      { q: "How do Zero-Disk Architectures (like SlateDB or WarpStream) simplify replication?", a: "They persist state directly to durable cloud object storage (using conditional writes for coordination) and treat node disks purely as disposable caches." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "intermediate",
+    title: "6.2 Node Outages, Failover, Split Brain &amp; Fencing",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Recovering a crashed follower is easy (replay missed log entries from its last LSN), but replacing a failed leader (<em>failover</em>) risks lost writes, reused primary keys, and two nodes thinking they are both leader (<em>split brain</em>).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Catch-up recovery</strong> (follower replays log entries since its last committed LSN)</span>
+        <span class="term-chip">&middot; <strong>Failover</strong> (promoting a follower to leader and rerouting writes)</span>
+        <span class="term-chip">&middot; <strong>Split brain</strong> (two leaders accepting conflicting writes simultaneously)</span>
+        <span class="term-chip">&middot; <strong>Fencing</strong> (stopping or isolating the old leader so it cannot keep writing)</span>
+      </div>
+
+      <h4>Real Failover Hazard: Auto-Increment PK Reuse + Redis Leak</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 132" width="640" height="132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Async failover hazard where old leader assigns id=101 in MySQL and Redis, crashes before replicating, promoted follower reuses id=101 for Patient B, causing Redis cross-patient leak">
+          <defs>
+            <marker id="c6b1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#a61b1b"/>
+            </marker>
+          </defs>
+          <rect x="10" y="16" width="144" height="80" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="82" y="36" text-anchor="middle" font-size="7.8" font-weight="700" fill="#003366">1. Old Leader</text>
+          <text x="82" y="52" text-anchor="middle" font-size="7" fill="#151412">INSERT Patient A</text>
+          <text x="82" y="66" text-anchor="middle" font-size="7" font-weight="700" fill="#003366">id = 101</text>
+          <text x="82" y="82" text-anchor="middle" font-size="6.5" fill="#a61b1b">Crashes before sync!</text>
+
+          <line class="anim-flow" x1="154" y1="56" x2="184" y2="56" stroke="#a61b1b" stroke-width="1.4" marker-end="url(#c6b1)"/>
+
+          <rect x="188" y="16" width="144" height="80" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="260" y="36" text-anchor="middle" font-size="7.8" font-weight="700" fill="#8f5600">2. Redis Cache</text>
+          <text x="260" y="56" text-anchor="middle" font-size="7" fill="#8f5600">key: <tspan font-weight="700">101</tspan></text>
+          <text x="260" y="72" text-anchor="middle" font-size="6.6" fill="#334155">"Patient A private lab"</text>
+
+          <line class="anim-flow" x1="332" y1="56" x2="362" y2="56" stroke="#a61b1b" stroke-width="1.4" marker-end="url(#c6b1)"/>
+
+          <rect x="366" y="16" width="264" height="80" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.4"/>
+          <text x="498" y="36" text-anchor="middle" font-size="7.8" font-weight="700" fill="#a61b1b">3. Promoted Follower (Lagging at id=100)</text>
+          <text x="498" y="53" text-anchor="middle" font-size="7" fill="#7f1d1d">Inserts Patient B &rarr; reuses <tspan font-weight="700">id = 101</tspan></text>
+          <text x="498" y="70" text-anchor="middle" font-size="7" font-weight="700" fill="#a61b1b">Reads Redis[101] &rarr; LEAKS Patient A's report!</text>
+          <text x="498" y="84" text-anchor="middle" font-size="6.4" fill="#7f1d1d">(Same failure class as GitHub's classic MySQL/Redis outage)</text>
+
+          <text x="320" y="117" text-anchor="middle" font-size="7.1" fill="#475569">Lab proof (ch06-replication-lab.mjs Exp 4): discarding unreplicated async writes breaks external systems sharing auto-increment IDs.</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Three steps of automatic failover:</strong> (1) Detect leader failure via timeout (no foolproof way to distinguish crash vs. slow network!), (2) elect the most up-to-date follower (highest LSN), (3) reconfigure clients and force any returning old leader to step down.</li>
+        <li><strong>The timeout dilemma:</strong> Too long means slow recovery; too short triggers unnecessary failovers during transient CPU/GC/network spikes, making an overload worse!</li>
+        <li><strong>Follower disk risk:</strong> If a follower stays down for days, the leader must either hold huge WAL files (risking disk-full!) or drop them (forcing the returning follower to restore from backup).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Failover Risk</th><th>Why It Happens</th><th>Mitigation</th></tr>
+        <tr><td><strong>Lost committed writes</strong></td><td>Async follower promoted before catching up</td><td>Semisync replication or consensus (Raft)</td></tr>
+        <tr><td><strong>External ID reuse leak</strong></td><td>DB counter rolls back while Redis/Kafka kept ID</td><td>Use UUIDs/ULIDs or avoid discarding writes</td></tr>
+        <tr><td><strong>Split brain</strong></td><td>Network partition leaves two active leaders</td><td>Majority election + fencing tokens</td></tr>
+        <tr><td><strong>Manual vs. auto failover</strong></td><td>Auto failover can misfire under transient load</td><td>Some ops teams still prefer manual promotion</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Unchecked Auto-Shutdown Fencing):</strong> Poorly designed "shut down if two leaders exist" scripts can accidentally shut down <em>both</em> leaders during a partition, turning a split-brain risk into 100% downtime.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node /Users/karthik/dev/ddia2/notes/ch06-replication-lab.mjs  # see Exp 4 live!</code></pre>
+    `,
+    tip: "Avoid leaking sequential DB auto-increment primary keys into external caches when using async failover; prefer globally unique IDs or synchronous/consensus replication.",
+    selfCheck: [
+      { q: "Why is choosing the failover leader-timeout threshold always a painful trade-off?", a: "Too long delays recovery during real outages; too short causes unnecessary failovers during brief network hiccups or GC spikes, worsening overload." },
+      { q: "How did promoting a lagging async MySQL follower cause private data disclosure via Redis?", a: "The new leader reused auto-increment primary keys that the crashed old leader had already written into Redis for different users." },
+      { q: "What is fencing in leader failover?", a: "A safety mechanism that isolates, revokes permissions from, or shuts down an old leader so split-brain writes cannot corrupt data." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "intermediate",
+    title: "6.3 Replication Logs: Statement vs. WAL Shipping vs. Logical",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Databases copy changes to followers in three ways: raw SQL statements (fragile with <code>NOW()</code>/<code>RAND()</code>), low-level disk-byte WAL shipping (fast, tightly coupled to one version), or row-level logical logs (decoupled, great for zero-downtime upgrades and CDC!).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Statement-based</strong> (forwards raw <code>INSERT/UPDATE/DELETE</code> SQL text)</span>
+        <span class="term-chip">&middot; <strong>WAL shipping</strong> (physical byte-offset changes to B-tree/heap disk blocks)</span>
+        <span class="term-chip">&middot; <strong>Logical (row-based)</strong> (decoupled row insert/update/delete events)</span>
+        <span class="term-chip">&middot; <strong>CDC</strong> (Change Data Capture: streaming logical row events to Kafka/warehouses)</span>
+      </div>
+
+      <h4>Comparing What Actually Crosses the Wire</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 120" width="640" height="120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing statement-based SQL text, physical WAL byte offsets, and logical row-based JSON-like change events">
+          <rect x="10" y="14" width="198" height="92" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="109" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">1. Statement-Based</text>
+          <text x="109" y="54" text-anchor="middle" font-size="6.8" fill="#7f1d1d">"UPDATE alerts SET ts=NOW()"</text>
+          <text x="109" y="72" text-anchor="middle" font-size="6.7" fill="#334155">Breaks on NOW(), RAND(),</text>
+          <text x="109" y="85" text-anchor="middle" font-size="6.7" fill="#334155">triggers, ordering &amp; UDFs</text>
+          <text x="109" y="99" text-anchor="middle" font-size="6.3" font-weight="700" fill="#a61b1b">Compact, fragile</text>
+
+          <rect x="221" y="14" width="198" height="92" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="320" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">2. Physical WAL Shipping</text>
+          <text x="320" y="54" text-anchor="middle" font-size="6.8" fill="#8f5600">"Page 4812, offset 96: 0x3F.."</text>
+          <text x="320" y="72" text-anchor="middle" font-size="6.7" fill="#334155">Tied to exact disk format</text>
+          <text x="320" y="85" text-anchor="middle" font-size="6.7" fill="#334155">&amp; exact DB major version</text>
+          <text x="320" y="99" text-anchor="middle" font-size="6.3" font-weight="700" fill="#8f5600">Zero-downtime upgrade: HARD</text>
+
+          <rect x="432" y="14" width="198" height="92" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="531" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">3. Logical (Row-Based)</text>
+          <text x="531" y="54" text-anchor="middle" font-size="6.8" fill="#1c5b2a">"UPD id=42 status='ACK'"</text>
+          <text x="531" y="72" text-anchor="middle" font-size="6.7" fill="#334155">Decoupled from storage bytes;</text>
+          <text x="531" y="85" text-anchor="middle" font-size="6.7" fill="#334155">supports cross-version &amp; CDC</text>
+          <text x="531" y="99" text-anchor="middle" font-size="6.3" font-weight="700" fill="#1c5b2a">Zero-downtime upgrade: YES</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Method</th><th>Examples</th><th>Rolling Major Upgrade?</th><th>External CDC Friendly?</th></tr>
+        <tr><td><strong>Statement-based</strong></td><td>Old MySQL &lt;5.1, VoltDB (deterministic)</td><td>Sometimes</td><td>Poor</td></tr>
+        <tr><td><strong>Physical WAL</strong></td><td>PostgreSQL streaming, Oracle</td><td>No (same binary format)</td><td>No (raw block bytes)</td></tr>
+        <tr><td><strong>Logical (row)</strong></td><td>MySQL binlog (row), Postgres logical</td><td><strong>Yes</strong></td><td><strong>Yes</strong> (Debezium, warehouses)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Nondeterministic Functions in Statement Logs):</strong> Writing <code>UPDATE t SET created_at = NOW()</code> or <code>RAND()</code> under raw statement replication assigns <em>different</em> values on leader vs. follower! Databases either replace them with fixed literals at log time or switch to row-based logical logs.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>-- Inspect Postgres WAL mode (set 'logical' for CDC or zero-downtime upgrades):
+SHOW wal_level;</code></pre>
+    `,
+    tip: "Choose logical replication whenever you need rolling major-version database upgrades or downstream Change Data Capture into Kafka or analytics warehouses.",
+    selfCheck: [
+      { q: "Why does physical WAL shipping block running a newer Postgres major version on followers while the leader stays on the old version?", a: "Physical WAL logs exact byte-level disk block changes, tightly coupling the replication stream to the storage engine's internal binary layout." },
+      { q: "What information does a logical replication log record contain for a DELETE when a table has a primary key vs. when it does not?", a: "With a PK it logs just the primary key; without one it must log the old values of all columns to uniquely identify the deleted row." },
+      { q: "Why do systems like VoltDB make statement-based replication safe?", a: "They restrict transactions to be strictly deterministic and execute them in a fixed total order (state machine replication)." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "intermediate",
+    title: "6.4 Replication Lag Anomalies: Read-After-Write, Monotonic &amp; Prefix",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> "Eventual consistency" gives zero promise about <em>how soon</em> async followers catch up, creating three jarring user bugs: your own write vanishes, time seems to jump backward, or an answer arrives before the question!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Read-after-write</strong> (user always sees their own submitted edits on reload)</span>
+        <span class="term-chip">&middot; <strong>Monotonic reads</strong> (user never sees older state after observing newer state)</span>
+        <span class="term-chip">&middot; <strong>Consistent prefix</strong> (causally ordered writes stay in the same order when read)</span>
+        <span class="term-chip">&middot; <strong>Region vs. Zone</strong> (region = geographic area; zone = independent datacenter inside it)</span>
+      </div>
+
+      <h4>The Three Classic Lag Anomalies</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three replication lag anomalies: read-after-write miss, monotonic reads going backward in time, and consistent prefix showing an answer before the question">
+          <rect x="10" y="14" width="198" height="96" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="109" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">1. Read-After-Write</text>
+          <text x="109" y="53" text-anchor="middle" font-size="6.8" fill="#151412">W leader: CODE_BLUE (v2)</text>
+          <text x="109" y="67" text-anchor="middle" font-size="6.8" fill="#a61b1b">R stale follower: null (v1)</text>
+          <text x="109" y="85" text-anchor="middle" font-size="6.5" fill="#334155">Fix: read own edits / 1 min</text>
+          <text x="109" y="98" text-anchor="middle" font-size="6.5" font-weight="700" fill="#003366">from leader or >= write LSN</text>
+
+          <rect x="221" y="14" width="198" height="96" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="320" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">2. Monotonic Reads</text>
+          <text x="320" y="53" text-anchor="middle" font-size="6.8" fill="#151412">R1 fresh follower: sees alert</text>
+          <text x="320" y="67" text-anchor="middle" font-size="6.8" fill="#8f5600">R2 lagging follower: vanishes!</text>
+          <text x="320" y="85" text-anchor="middle" font-size="6.5" fill="#334155">Fix: pin each user to 1</text>
+          <text x="320" y="98" text-anchor="middle" font-size="6.5" font-weight="700" fill="#003366">replica (hash user_id)</text>
+
+          <rect x="432" y="14" width="198" height="96" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="531" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">3. Consistent Prefix</text>
+          <text x="531" y="53" text-anchor="middle" font-size="6.8" fill="#151412">Shard B fast: "Yes, send ICU!"</text>
+          <text x="531" y="67" text-anchor="middle" font-size="6.8" fill="#003366">Shard A slow: "Need backup?"</text>
+          <text x="531" y="85" text-anchor="middle" font-size="6.5" fill="#334155">Fix: co-locate causal writes</text>
+          <text x="531" y="98" text-anchor="middle" font-size="6.5" font-weight="700" fill="#003366">on 1 shard or track deps</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Cross-device &amp; multi-region wrinkle:</strong> Remembering "last write timestamp" on one browser tab fails when the same user switches to mobile cellular data (different device + maybe routed to a different region!). Centralize metadata or route all of that user's requests to the leader region.</li>
+        <li><strong>Zones vs. Regions:</strong> Availability Zones inside one region have low enough latency to act like one location (surviving a datacenter outage). Surviving a <em>regional</em> outage requires cross-region replication (higher latency + egress bills).</li>
+        <li><strong>NewSQL note:</strong> Modern distributed SQL databases offer strong consistency (linearizability + ACID) at scale, sparing app code from tricky manual lag workarounds.</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Guarantee</th><th>Stronger Than Eventual?</th><th>Cross-User Promise?</th></tr>
+        <tr><td><strong>Read-after-write</strong></td><td>Yes</td><td>No (own writes only)</td></tr>
+        <tr><td><strong>Monotonic reads</strong></td><td>Yes</td><td>No (no moving backward per user)</td></tr>
+        <tr><td><strong>Consistent prefix</strong></td><td>Yes</td><td>Orders causally linked writes</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Pretending Async Is Sync):</strong> Assuming replication lag stays under 50 ms forever leads to baffling phantom-data bugs during traffic bursts or follower restarts. Design explicitly for minutes of lag!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node /Users/karthik/dev/ddia2/notes/ch06-replication-lab.mjs  # see Exp 2 live!</code></pre>
+    `,
+    tip: "Hash each user ID to a sticky replica for monotonic reads, and route reads to the leader (or wait for >= client write LSN) right after that user submits a write.",
+    selfCheck: [
+      { q: "What is the exact difference between read-after-write and monotonic reads?", a: "Read-after-write ensures you immediately see your own updates; monotonic reads ensure subsequent reads never travel backward to older data (even updates made by others)." },
+      { q: "Why does cross-device read-after-write break if the browser stores lastWriteLSN in localStorage?", a: "The user's mobile phone cannot read the laptop's localStorage and may even hit a completely different geographic region." },
+      { q: "Which anomaly occurs when causally linked messages across different shards replicate at different speeds?", a: "A consistent-prefix violation: an observer sees the reply before the question that triggered it." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "hard",
+    title: "6.5 Multi-Leader Replication, Topologies &amp; Sync Engines (Local-First)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Multi-leader replication lets multiple nodes accept writes independently (e.g., one leader per cloud region, or every user's offline laptop/phone via a <strong>sync engine</strong>), hiding network latency and surviving partitions at the cost of write conflicts.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Topology</strong> (communication graph: circular, star, or all-to-all)</span>
+        <span class="term-chip">&middot; <strong>Sync engine</strong> (client library syncing local DB replicas in background)</span>
+        <span class="term-chip">&middot; <strong>Offline-first</strong> (works smoothly with zero internet; offline = long lag)</span>
+        <span class="term-chip">&middot; <strong>Local-first</strong> (offline-first + open sync protocol; survives vendor shutdown, e.g. Git)</span>
+      </div>
+
+      <h4>Multi-Leader Topologies (Circular vs. Star vs. All-to-All)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing circular topology, star topology, and all-to-all multi-leader topology">
+          <!-- Circular -->
+          <rect x="10" y="12" width="198" height="100" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="109" y="29" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">Circular</text>
+          <circle cx="109" cy="48" r="10" fill="#fff" stroke="#b45309"/><text x="109" y="51" text-anchor="middle" font-size="7" font-weight="700" fill="#8f5600">1</text>
+          <circle cx="145" cy="78" r="10" fill="#fff" stroke="#b45309"/><text x="145" y="81" text-anchor="middle" font-size="7" font-weight="700" fill="#8f5600">2</text>
+          <circle cx="73" cy="78" r="10" fill="#fff" stroke="#b45309"/><text x="73" y="81" text-anchor="middle" font-size="7" font-weight="700" fill="#8f5600">3</text>
+          <line x1="117" y1="54" x2="137" y2="71" stroke="#b45309" stroke-width="1.3"/>
+          <line x1="135" y1="78" x2="83" y2="78" stroke="#b45309" stroke-width="1.3"/>
+          <line x1="81" y1="71" x2="101" y2="54" stroke="#b45309" stroke-width="1.3"/>
+          <text x="109" y="102" text-anchor="middle" font-size="6.4" fill="#7f1d1d">1 dead node breaks ring</text>
+
+          <!-- Star -->
+          <rect x="221" y="12" width="198" height="100" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.2"/>
+          <text x="320" y="29" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">Star (Tree)</text>
+          <circle cx="320" cy="64" r="11" fill="#003366"/><text x="320" y="67" text-anchor="middle" font-size="7" font-weight="700" fill="#fcba19">1</text>
+          <circle cx="272" cy="52" r="9" fill="#fff" stroke="#b45309"/><text x="272" y="55" text-anchor="middle" font-size="6.8" fill="#8f5600">2</text>
+          <circle cx="368" cy="52" r="9" fill="#fff" stroke="#b45309"/><text x="368" y="55" text-anchor="middle" font-size="6.8" fill="#8f5600">3</text>
+          <circle cx="320" cy="88" r="9" fill="#fff" stroke="#b45309"/><text x="320" y="91" text-anchor="middle" font-size="6.8" fill="#8f5600">4</text>
+          <line x1="281" y1="54" x2="309" y2="62" stroke="#b45309" stroke-width="1.2"/>
+          <line x1="359" y1="54" x2="331" y2="62" stroke="#b45309" stroke-width="1.2"/>
+          <line x1="320" y1="77" x2="320" y2="75" stroke="#b45309" stroke-width="1.2"/>
+          <text x="320" y="103" text-anchor="middle" font-size="6.4" fill="#7f1d1d">Dead root blocks everyone</text>
+
+          <!-- All-to-all -->
+          <rect x="432" y="12" width="198" height="100" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="531" y="29" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">All-to-All</text>
+          <circle cx="531" cy="48" r="10" fill="#fff" stroke="#1c5b2a"/><text x="531" y="51" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">1</text>
+          <circle cx="567" cy="78" r="10" fill="#fff" stroke="#1c5b2a"/><text x="567" y="81" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">2</text>
+          <circle cx="495" cy="78" r="10" fill="#fff" stroke="#1c5b2a"/><text x="495" y="81" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">3</text>
+          <line x1="539" y1="54" x2="559" y2="71" stroke="#1c5b2a" stroke-width="1.3"/>
+          <line x1="557" y1="78" x2="505" y2="78" stroke="#1c5b2a" stroke-width="1.3"/>
+          <line x1="503" y1="71" x2="523" y2="54" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="531" y="102" text-anchor="middle" font-size="6.4" fill="#1c5b2a">Resilient, but messages overtake!</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Loop prevention:</strong> In circular/star setups, tag every write with the list of node IDs it has traversed so a node ignores any change already carrying its own ID.</li>
+        <li><strong>Causal overtaking in all-to-all:</strong> Leader 1 sends <code>INSERT</code>, Leader 3 sends <code>UPDATE</code>, and faster links deliver the <code>UPDATE</code> to Leader 2 <em>before</em> the <code>INSERT</code>! Wall-clock timestamps cannot fix this safely; use version vectors (Section 6.8).</li>
+        <li><strong>Sync engines (Google Docs, Figma, Linear, PouchDB, Automerge, Yjs):</strong> Keeping state locally enables instant <strong>16 ms</strong> (60 Hz) UI response and offline work, without fragile per-click RPC error handling. Best when a user's working set fits locally (not an entire e-commerce catalog!).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Constraint / Need</th><th>Single-Leader</th><th>Multi-Leader (Async)</th></tr>
+        <tr><td><strong>Unique usernames / non-negative balance</strong></td><td><strong>Yes</strong> (1 ordering point)</td><td>No (two leaders can both approve!)</td></tr>
+        <tr><td><strong>Local writes across 3 continents</strong></td><td>Slow cross-region RTT</td><td><strong>Fast</strong> local-region writes</td></tr>
+        <tr><td><strong>Single-region deployment</strong></td><td><strong>Preferred</strong></td><td>Rarely worth the complexity</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Synchronous Multi-Leader):</strong> Making multi-leader replication synchronous across two nodes stops writes whenever the link drops, losing the main benefit of multi-leader while keeping extra complexity!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Ask one design question before adopting multi-leader:
+# "Can two leaders independently accept writes that violate a business invariant
+#  (unique username, room double-booking, bank overdraft)?" If yes, keep 1 leader!</code></pre>
+    `,
+    tip: "Never enable server-side multi-leader replication inside a single region: reserve it for geo-distributed low-latency writes or offline-first/local-first client sync engines.",
+    selfCheck: [
+      { q: "How do circular and star multi-leader topologies prevent infinite replication loops?", a: "Each write carries the IDs of all nodes it has passed through; a node ignores any incoming write already tagged with its own ID." },
+      { q: "Why can all-to-all multi-leader replication still deliver an UPDATE before its INSERT?", a: "Because different network links run at different speeds, letting a downstream update overtake the original insert along a faster path." },
+      { q: "What distinguishes local-first software from ordinary offline-first software?", a: "Local-first also uses an open sync protocol so your data continues working even if the original software vendor shuts down its cloud service (like Git)." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "hard",
+    title: "6.6 Conflict Resolution: LWW, Siblings, OT &amp; CRDTs",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Two writes are <em>concurrent</em> whenever neither knew about the other (even hours apart offline!). You can avoid conflicts (home region), silently drop losers (LWW), keep <em>siblings</em> for humans, or auto-merge safely using <strong>CRDTs</strong> or <strong>OT</strong>.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>LWW</strong> (Last Write Wins: greatest timestamp wins; concurrent losers silently dropped)</span>
+        <span class="term-chip">&middot; <strong>Siblings</strong> (multiple concurrent versions kept side by side until merged)</span>
+        <span class="term-chip">&middot; <strong>OT</strong> (Operational Transformation: adjusts edit indexes, e.g. Google Docs)</span>
+        <span class="term-chip">&middot; <strong>CRDT</strong> (Conflict-Free Replicated Data Type: unique element IDs, e.g. Automerge, Yjs, Riak)</span>
+        <span class="term-chip">&middot; <strong>SEC</strong> (Strong Eventual Consistency: eventual + guaranteed convergence)</span>
+      </div>
+
+      <h4>Merging Concurrent Text Edits (<code>"ice"</code> &rarr; <code>"nice!"</code>)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 128" width="640" height="128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing OT index transformation shifting exclamation insert from index 3 to 4 versus CRDT immutable character IDs attaching exclamation after ID 3A">
+          <!-- OT -->
+          <rect x="10" y="14" width="300" height="100" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="160" y="34" text-anchor="middle" font-size="8.2" font-weight="700" fill="#003366">OT (Index Transform · e.g. Google Docs)</text>
+          <text x="160" y="53" text-anchor="middle" font-size="7" fill="#151412">Replica A: insert 'n' at index <tspan font-weight="700">0</tspan> &rarr; "nice"</text>
+          <text x="160" y="69" text-anchor="middle" font-size="7" fill="#151412">Replica B: insert '!' at index <tspan font-weight="700">3</tspan> &rarr; "ice!"</text>
+          <text x="160" y="88" text-anchor="middle" font-size="6.9" font-weight="700" fill="#a61b1b">Naive merge = "nic!e" (WRONG!)</text>
+          <text x="160" y="103" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">Transform idx 3 &rarr; 4 &rArr; "nice!"</text>
+
+          <!-- CRDT -->
+          <rect x="330" y="14" width="300" height="100" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="480" y="34" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1c5b2a">CRDT (Immutable IDs · Automerge / Yjs)</text>
+          <text x="480" y="53" text-anchor="middle" font-size="7" fill="#151412">Base: i(1A) c(2A) e(3A)</text>
+          <text x="480" y="69" text-anchor="middle" font-size="7" fill="#151412">A: insert n(4A) after <tspan font-weight="700">nil</tspan></text>
+          <text x="480" y="85" text-anchor="middle" font-size="7" fill="#151412">B: insert !(4B) after <tspan font-weight="700">3A</tspan></text>
+          <text x="480" y="103" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">No transform needed &rArr; "nice!"</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Strategy</th><th>Data Loss?</th><th>Main Catch</th></tr>
+        <tr><td><strong>Conflict avoidance</strong> (1 home leader)</td><td>None</td><td>Breaks if user moves / region fails over</td></tr>
+        <tr><td><strong>LWW</strong> (greatest wall-clock timestamp)</td><td><strong>Yes (silent!)</strong></td><td>Sensitive to clock skew (Exp 3: 5 ms lost update!)</td></tr>
+        <tr><td><strong>Manual siblings</strong> (CouchDB)</td><td>None</td><td>App API changes; naive set-union resurrects deleted cart items!</td></tr>
+        <tr><td><strong>CRDT / OT</strong> (automatic merge)</td><td>None (preserves intent)</td><td>Cannot enforce hard caps (e.g. &le;5 items or no room overlap)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (The Deleted-Item Resurrection Bug):</strong> Merging two shopping carts by taking a naive set union brings deleted items back to life (Replica 1 removed <em>Book</em>, Replica 2 still had <em>Book</em> &rarr; union restores <em>Book</em>!). Track explicit deletions (tombstones) with CRDTs instead.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node /Users/karthik/dev/ddia2/notes/ch06-replication-lab.mjs  # see Exp 3 (LWW 5ms loss)!</code></pre>
+    `,
+    tip: "Choose LWW only when writes are immutable unique-key inserts (or losing concurrent updates is truly harmless); otherwise reach for CRDTs or single-leader coordination.",
+    selfCheck: [
+      { q: "Why is 'last write wins' misleading when two writes are concurrent?", a: "Concurrent writes have no true order, so picking the highest wall-clock timestamp essentially selects a random winner and silently deletes the other write." },
+      { q: "Why does naive set-union conflict resolution resurrect deleted items in a shopping cart?", a: "Without tracking explicit deletions (tombstones), a stale sibling still containing the deleted item puts it right back into the merged union." },
+      { q: "How do CRDTs avoid transforming character indexes like OT does?", a: "CRDTs assign every character a unique immutable ID and express insertions relative to a predecessor ID, converging deterministically regardless of arrival order." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "hard",
+    title: "6.7 Leaderless Replication, Quorums (<code>w + r &gt; n</code>) &amp; Edge Cases",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Leaderless (Dynamo-style) databases drop failover completely by writing to <code>w</code> and reading from <code>r</code> of <code>n</code> replicas in parallel; whenever <code>w + r &gt; n</code>, read and write sets overlap, cutting stale reads to 0% in ideal cases (though subtle edge cases still break strict guarantees!).</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Dynamo vs. DynamoDB</strong> (paper = leaderless; AWS DynamoDB = single-leader Multi-Paxos!)</span>
+        <span class="term-chip">&middot; <strong>Read repair</strong> (client writes newer value back to stale replica seen during read)</span>
+        <span class="term-chip">&middot; <strong>Hinted handoff</strong> (temp node stores missed writes until downed node returns)</span>
+        <span class="term-chip">&middot; <strong>Anti-entropy</strong> (background diff syncing rarely read keys)</span>
+        <span class="term-chip">&middot; <strong>Sloppy quorum</strong> (<code>ANY</code>: write to non-home reachable node during partition)</span>
+      </div>
+
+      <h4>Measured Quorum Overlap (<code>ch06-replication-lab.mjs</code>, <code>n = 5</code>, 20,000 Trials)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Measured stale-read rates for n=5 replicas: w=1,r=1 is 80.17% stale, w=2,r=2 is 29.77% stale, w=3,r=2 is 10.07% stale, and w=3,r=3 or w=5,r=1 are 0.00% stale">
+          <rect x="12" y="10" width="616" height="142" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="320" y="29" text-anchor="middle" font-size="8.4" font-weight="700" fill="#003366">Stale-Read Probability Across 20,000 Random Trials (n = 5 Replicas)</text>
+
+          <text x="26" y="57" font-size="7.5" font-weight="700" fill="#a61b1b">w=1, r=1 (sum=2)</text>
+          <rect x="148" y="45" width="385" height="18" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="340" y="57" text-anchor="middle" font-size="7.2" font-weight="700" fill="#991b1b">80.17% stale (16,034 / 20,000)</text>
+
+          <text x="26" y="81" font-size="7.5" font-weight="700" fill="#8f5600">w=2, r=2 (sum=4)</text>
+          <rect x="148" y="69" width="143" height="18" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="299" y="81" font-size="7.2" font-weight="700" fill="#8f5600">29.77% stale (5,955 / 20,000)</text>
+
+          <text x="26" y="105" font-size="7.5" font-weight="700" fill="#8f5600">w=3, r=2 (sum=5)</text>
+          <rect x="148" y="93" width="48" height="18" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="204" y="105" font-size="7.2" font-weight="700" fill="#8f5600">10.07% stale (2,014 / 20,000)</text>
+
+          <text x="26" y="129" font-size="7.5" font-weight="700" fill="#1c5b2a">w=3, r=3 (sum=6)</text>
+          <rect x="148" y="117" width="6" height="18" rx="2" fill="#1c5b2a"/>
+          <text x="162" y="129" font-size="7.2" font-weight="700" fill="#1c5b2a">0.00% stale (0 / 20,000 · quorum overlap!)</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Resilience to gray failures &amp; request hedging:</strong> Because reads query multiple replicas in parallel and take the fastest valid answers (<em>request hedging</em>), one slow/degraded node rarely triggers tail spikes or messy failover elections.</li>
+        <li><strong>Monitoring staleness is harder:</strong> With no global leader write order, leaderless DBs cannot report one clean "LSN lag bytes" metric (hinted handoff queue size is only a noisy proxy).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Edge Case Breaking Strict Quorum (Even When <code>w + r &gt; n</code>)</th><th>What Happens</th></tr>
+        <tr><td><strong>Sloppy quorum / <code>ANY</code></strong></td><td>Write lands on non-home node; subsequent <code>r</code> reads miss it</td></tr>
+        <tr><td><strong>Node restored from older copy</strong></td><td>Drops new-value count below <code>w</code></td></tr>
+        <tr><td><strong>Partial failed write</strong> (<code>&lt; w</code> succeeded)</td><td>NOT rolled back! Later reads may or may not see it</td></tr>
+        <tr><td><strong>Concurrent read + write / LWW clock skew</strong></td><td>Non-linearizable reads or silently dropped writes</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Dynamo vs. DynamoDB):</strong> Interviews and docs constantly mix them up! Amazon's 2007 <strong>Dynamo</strong> paper inspired leaderless databases (Cassandra, ScyllaDB, Riak). <strong>AWS DynamoDB</strong> uses single-leader replication with Multi-Paxos consensus!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node /Users/karthik/dev/ddia2/notes/ch06-replication-lab.mjs  # reproduce Exp 1!</code></pre>
+    `,
+    tip: "Treat quorum math (w + r > n) as a strong knob reducing stale reads rather than a magical guarantee of linearizability; check rebalancing, partial writes, and sloppy quorums.",
+    selfCheck: [
+      { q: "In a 5-node leaderless cluster, why did w=3, r=2 still return stale reads ~10% of the time?", a: "Because w + r = 5 is NOT strictly greater than n = 5, leaving a 1-in-10 chance (C(2,2)/C(5,2)) that the 2 read nodes miss all 3 written nodes." },
+      { q: "How does anti-entropy complement read repair?", a: "Read repair only fixes keys that clients actively read; anti-entropy periodically scans in the background to sync cold, rarely read keys too." },
+      { q: "What happens to a failed leaderless write that succeeded on 1 of 3 replicas when w=2?", a: "It is not rolled back on that 1 replica, so later reads might still observe the value even though the client received an error." }
+    ]
+  },
+  {
+    chapter: 6,
+    level: "advanced",
+    title: "6.8 Detecting Concurrent Writes: Happens-Before &amp; Version Vectors",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Wall-clock timestamps cannot tell whether Write B replaced Write A or ran unaware of it; <strong>version vectors</strong> track one counter per replica so databases know accurately which values to overwrite and which to preserve as siblings!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>Happens-before</strong> (A &rarr; B means B knew about or built upon A)</span>
+        <span class="term-chip">&middot; <strong>Concurrent</strong> (neither A &rarr; B nor B &rarr; A; exact clock time irrelevant!)</span>
+        <span class="term-chip">&middot; <strong>Version vector</strong> (map of <code>{replica: counter}</code> sent on read &amp; echoed on write)</span>
+        <span class="term-chip">&middot; <strong>Dotted version vector</strong> (Riak 2.0 refinement tracking per-write causal dots)</span>
+      </div>
+
+      <h4>Happens-Before vs. Concurrent (Version Vector Check)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 128" width="640" height="128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparing causal overwrite where west 1, east 0 happens before west 1, east 1 versus concurrent sibling writes west 1, east 0 and west 0, east 1">
+          <!-- Causal -->
+          <rect x="10" y="14" width="300" height="100" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="160" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">CAUSAL (Overwrite Safely!)</text>
+          <rect x="28" y="48" width="110" height="32" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="83" y="68" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">{west:1, east:0}</text>
+          <text x="160" y="68" text-anchor="middle" font-size="9" font-weight="700" fill="#1c5b2a">&rarr;</text>
+          <rect x="182" y="48" width="110" height="32" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="237" y="68" text-anchor="middle" font-size="7" font-weight="700" fill="#1c5b2a">{west:1, east:1}</text>
+          <text x="160" y="100" text-anchor="middle" font-size="6.8" fill="#1c5b2a">Every counter &le; and one &lt; &rArr; overwrite old!</text>
+
+          <!-- Concurrent -->
+          <rect x="330" y="14" width="300" height="100" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="480" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">CONCURRENT (Keep Both Siblings!)</text>
+          <rect x="348" y="48" width="110" height="32" rx="4" fill="#fff" stroke="#b45309"/>
+          <text x="403" y="68" text-anchor="middle" font-size="7" font-weight="700" fill="#8f5600">{west:1, east:0}</text>
+          <text x="480" y="68" text-anchor="middle" font-size="8.5" font-weight="700" fill="#a61b1b">&#8741;</text>
+          <rect x="502" y="48" width="110" height="32" rx="4" fill="#fff" stroke="#b45309"/>
+          <text x="557" y="68" text-anchor="middle" font-size="7" font-weight="700" fill="#8f5600">{west:0, east:1}</text>
+          <text x="480" y="100" text-anchor="middle" font-size="6.8" fill="#8f5600">Neither dominates &rArr; return BOTH for merge!</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Client Rule (Read-Before-Write)</th><th>Why It Matters</th></tr>
+        <tr><td>1. Server returns all siblings + version vector (<code>causal context</code>)</td><td>Client sees full unmerged state</td></tr>
+        <tr><td>2. Client merges siblings and echoes the prior version vector on write</td><td>Proves which past versions were merged</td></tr>
+        <tr><td>3. Server overwrites values &le; echoed vector, keeps higher/concurrent</td><td>Zero lost updates across multiple replicas</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Writing Without Reading the Version Vector):</strong> If a client blindly sends a write with no prior version vector, the server treats it as concurrent with <em>every</em> existing value and keeps piling up unmerged siblings forever!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>node /Users/karthik/dev/ddia2/notes/ch06-replication-lab.mjs
+# Exp 3: west={west:1,east:0} vs east={west:0,east:1} -> concurrent=true (both preserved!)</code></pre>
+    `,
+    tip: "Version vectors (not wall clocks!) tell you whether one write superseded another; pair them with CRDTs or app-level merge logic so concurrent writes converge cleanly with zero silent loss.",
+    selfCheck: [
+      { q: "Two clients edit the same record 2 hours apart while offline. Are their writes concurrent?", a: "Yes! Concurrency means neither operation knew about or depended on the other; physical clock overlap does not matter." },
+      { q: "Why isn't a single scalar version number per key enough in a leaderless multi-replica database?", a: "Multiple replicas accept writes independently, so you need one version counter per replica (a version vector) to track what each replica has seen." },
+      { q: "In our lab, {west:1, east:0} vs {west:0, east:1} returns concurrent=true. Why?", a: "Neither vector is component-wise less-than-or-equal to the other (west is higher in the first, east is higher in the second)." }
+    ]
   }
 ];

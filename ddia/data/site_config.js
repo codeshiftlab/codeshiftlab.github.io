@@ -10,10 +10,10 @@ window.QUIZ_CONFIG = {
   guideTab: {
     desktopLabel: "Study Guide",
     mobileLabel: "Guide",
-    subLabel: "Ch. 1–5 of 14 · Live",
+    subLabel: "Ch. 1–6 of 14 · Live",
     heading: "DDIA 2nd Edition Study Guide",
-    intro: "Chapters 1–5 live. Notes, trade-off tables, visual diagrams, and self-checks.",
-    searchPlaceholder: "Search OLTP, LSM, B-tree, Parquet, JSON, Protobuf, Avro, gRPC, Temporal..."
+    intro: "Chapters 1–6 live. Notes, trade-off tables, visual diagrams, and self-checks.",
+    searchPlaceholder: "Search OLTP, LSM, B-tree, Protobuf, replication, quorum, CRDT, ZDA, version vector..."
   },
 
   stages: [
@@ -28,7 +28,8 @@ window.QUIZ_CONFIG = {
     "Ch. 2: Nonfunctional Requirements",
     "Ch. 3: Data Models & Query Languages",
     "Ch. 4: Storage & Retrieval",
-    "Ch. 5: Encoding & Evolution"
+    "Ch. 5: Encoding & Evolution",
+    "Ch. 6: Replication"
   ],
 
   chapterNames: {
@@ -36,7 +37,8 @@ window.QUIZ_CONFIG = {
     2: "Defining Nonfunctional Requirements",
     3: "Data Models and Query Languages",
     4: "Storage and Retrieval",
-    5: "Encoding and Evolution"
+    5: "Encoding and Evolution",
+    6: "Replication"
   },
 
   mockExam: {
@@ -45,14 +47,14 @@ window.QUIZ_CONFIG = {
     mobileBtnLabel: "Mock 40Q",
     badge: "ARCHITECTURE REVIEW",
     title: "DDIA 2nd Ed Timed Review",
-    description: "Mixed timed review drawn across all published chapters (Ch. 1–5) and difficulty stages.",
+    description: "Mixed timed review drawn across all published chapters (Ch. 1–6) and difficulty stages.",
     totalQuestions: 40,
     durationMinutes: 45,
     passingPercent: 80,
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–5",
+  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–6",
   tipLabel: "Architect's Takeaway",
   explanationTitle: "Deep Reasoning & Trade-Off Analysis",
   defaultStage: 1

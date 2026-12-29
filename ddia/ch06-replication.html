@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 06: Replication &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 06</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=6">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 6;
+    window.CHAPTER_META = {
+      titleHtml: '<span class="accent">Replication</span>',
+      intro: "Single-leader, multi-leader, and leaderless replication; sync vs. async failover, split brain, and zero-disk object-storage databases; replication lag guarantees (read-after-write, monotonic, consistent prefix); sync engines, CRDTs vs. OT, quorums (w + r > n), sloppy quorums, and version vectors.",
+      prevHref: "ch05-encoding-and-evolution.html",
+      prevLabel: "Chapter 05: Encoding and Evolution",
+      appendixTitle: "Chapter 6 Quick Reference: Replication Strategy &amp; Guarantee Picker",
+      appendixLead: "Match your consistency, latency, and offline requirements to the simplest replication model.",
+      appendixHtml: `
+        <h4>1. Replication Family Comparison</h4>
+        <table class="guide-table">
+          <tr><th>Family</th><th>Writes Accepted By</th><th>Biggest Strength</th><th>Main Trade-Off</th></tr>
+          <tr><td><strong>Single-leader</strong></td><td>1 leader per shard</td><td>Simple mental model; strong consistency options</td><td>Failover risk; cross-region write latency</td></tr>
+          <tr><td><strong>Multi-leader</strong></td><td>Several leaders (e.g. per region or device)</td><td>Local write latency; offline/local-first sync</td><td>Write conflicts; weak uniqueness constraints</td></tr>
+          <tr><td><strong>Leaderless (Dynamo)</strong></td><td>Any replica (<code>w</code> of <code>n</code>)</td><td>No failover; resilient to gray failures</td><td>Quorum edge cases; conflict resolution needed</td></tr>
+        </table>
+
+        <h4>2. Run the Local Replication Lab (<code>ddia2/notes/ch06-replication-lab.mjs</code>)</h4>
+        <pre><code>node /Users/karthik/dev/ddia2/notes/ch06-replication-lab.mjs
+
+# Quick live Postgres replication check (on any primary/replica):
+SELECT application_name, state, sync_state, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) AS lag_bytes
+FROM pg_stat_replication;</code></pre>
+
+        <div class="guide-tip"><strong>Measured Lab Summary (<code>n=5</code>, 20,000 trials):</strong> <code>w=1,r=1</code> <code>80.17%</code> stale &middot; <code>w=2,r=2</code> <code>29.77%</code> stale &middot; <code>w=3,r=2</code> <code>10.07%</code> stale &middot; <code>w=3,r=3</code> <strong><code>0.00%</code> stale</strong>. Full lab log in <code>ddia2/notes/ch06.md</code>.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=18"></script>
+  <script src="data/stage1.js?v=11"></script>
+  <script src="data/stage2.js?v=11"></script>
+  <script src="data/stage3.js?v=11"></script>
+  <script src="data/stage4.js?v=11"></script>
+  <script src="chapter.js?v=4"></script>
+</body>
+</html>

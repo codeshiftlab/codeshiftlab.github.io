@@ -744,5 +744,145 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>gRPC defines services and messages in <code>.proto</code> first and generates server/client stubs; FastAPI writes Python code first and derives OpenAPI.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Both work great when CI checks schema diffs for breaking changes.</p>"
+  },
+  {
+    "id": "ddia_c6_m1",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "Why does <em>physical WAL shipping</em> make zero-downtime major-version database upgrades difficult?",
+    "options": [
+      "WAL logs SQL text that newer parsers always reject.",
+      "WAL refuses to stream over encrypted TLS connections.",
+      "WAL ties replication to exact storage-block bytes.",
+      "WAL requires shutting down every follower overnight."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Physical WAL describes byte-level edits inside disk pages, coupling leader and followers to the exact same internal binary storage format.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use logical row-based replication for rolling major-version upgrades.</p>"
+  },
+  {
+    "id": "ddia_c6_m2",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "Why does raw <em>statement-based</em> replication break on <code>UPDATE alerts SET ts = NOW()</code>?",
+    "options": [
+      "Followers refuse to parse any uppercase SQL words.",
+      "Statement logs drop all WHERE clauses on transmit.",
+      "Primary keys cannot be updated by SQL statements.",
+      "Each replica calls NOW() at a slightly different time."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Nondeterministic functions like <code>NOW()</code> and <code>RAND()</code> evaluate to different results on each replica unless replaced with fixed values at log time.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Prefer row-based logical logs when nondeterminism or triggers exist.</p>"
+  },
+  {
+    "id": "ddia_c6_m3",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "How do you normally prevent <em>monotonic-read</em> anomalies (seeing time go backward) across async followers?",
+    "options": [
+      "Pin each user ID to always read the same replica.",
+      "Route every read to a random follower per click.",
+      "Flush all follower caches once every five seconds.",
+      "Disable async replication on read-heavy tables."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>If a user consistently queries one replica (chosen by hashing their user ID), subsequent reads cannot jump backward onto an even more lagging node.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> If that replica fails, reroute cleanly to a healthy node.</p>"
+  },
+  {
+    "id": "ddia_c6_m4",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "What happens in a <em>consistent-prefix</em> violation across independently lagging shards?",
+    "options": [
+      "Every single replica loses its latest WAL segment.",
+      "An observer reads an answer before its question.",
+      "Two clients overwrite the same row silently.",
+      "A follower deletes old snapshots prematurely."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>When causally ordered writes land on different shards with different replication delays, readers can observe the reply before the prompt that caused it.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Co-locate causally related writes on one shard or track causal dependencies.</p>"
+  },
+  {
+    "id": "ddia_c6_m5",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "How do circular and star multi-leader topologies prevent infinite replication loops?",
+    "options": [
+      "They drop every write older than ten milliseconds.",
+      "They permit only INSERT queries and ban UPDATEs.",
+      "Each write carries node IDs it already visited.",
+      "They force clients to send each write twice daily."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Tagging every change with the unique identifiers of traversed nodes lets any node discard messages that already passed through it.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Star and circular rings still risk halting if a single hub node fails.</p>"
+  },
+  {
+    "id": "ddia_c6_m6",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "Why is <em>local-first</em> software a stronger guarantee than ordinary <em>offline-first</em> software?",
+    "options": [
+      "Local-first skips storing any data on user devices.",
+      "Offline-first forbids syncing edits across laptops.",
+      "Local-first uses synchronous all-region quorum locks.",
+      "Local-first uses open sync so vendor loss won't lock data."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Both work offline with local replicas, but local-first relies on open protocols (like Git) so users keep working even if the original vendor shuts down.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Sync engines give 16 ms UI responsiveness with zero per-click RPC errors.</p>"
+  },
+  {
+    "id": "ddia_c6_m7",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "In leaderless systems, why is background <em>anti-entropy</em> needed in addition to <em>read repair</em>?",
+    "options": [
+      "Cold keys rarely get read, so read repair skips them.",
+      "Read repair only fixes DELETE statements, not INSERTs.",
+      "Anti-entropy enforces strict total-order write locking.",
+      "Read repair runs exclusively during node upgrades."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Read repair catches staleness only when clients actively query a key. Background anti-entropy compares replicas to heal untouched, rarely read data.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pair read repair (hot keys) with hinted handoff and anti-entropy (cold keys).</p>"
+  },
+  {
+    "id": "ddia_c6_m8",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "What is the subtle trap of merging two concurrent shopping carts using naive <em>set union</em>?",
+    "options": [
+      "Prices double automatically on every single read.",
+      "Items deleted in one sibling come back to life.",
+      "New items added offline disappear permanently.",
+      "Cart IDs switch from UUIDs back to integers."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Because the older sibling still holds the deleted item, naive set union resurrects it. Proper CRDTs track explicit deletion markers (tombstones).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always represent removals explicitly when merging concurrent collections.</p>"
+  },
+  {
+    "id": "ddia_c6_m9",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "How does a <em>CRDT</em> merge concurrent text edits differently from <em>Operational Transformation</em> (OT)?",
+    "options": [
+      "CRDTs lock the whole document until one user logs off.",
+      "OT discards the slower typist's characters automatically.",
+      "CRDTs use immutable IDs; OT shifts character indexes.",
+      "OT requires manual Git-style conflict resolution popups."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>OT transforms insertion index positions relative to concurrent edits; CRDTs attach unique immutable IDs to characters so replicas converge without transforming indexes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Google Docs popularized OT; Automerge, Yjs, and Riak favor CRDTs.</p>"
+  },
+  {
+    "id": "ddia_c6_m10",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Medium",
+    "question": "What does <em>request hedging</em> do in a leaderless read path experiencing a slow, degraded node?",
+    "options": [
+      "Blocks the client until the slowest node responds.",
+      "Triggers an immediate manual failover election.",
+      "Drops the read request and returns an HTTP 503.",
+      "Reads replicas in parallel and uses fastest replies."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Because reads query multiple replicas concurrently and accept the first valid responses, one gray-failed slow node barely dents tail latency.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Leaderless systems blur normal vs. failure paths to smooth out gray failures.</p>"
   }
 ];

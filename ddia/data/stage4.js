@@ -731,5 +731,145 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>Language-specific serialization traps you inside one runtime, risks CWE-502 bugs, and handles versioning poorly. Cross-language JSON or Protobuf unlocks Go cleanly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Replace native language serialization at the first sign of multi-language or long-term storage needs.</p>"
+  },
+  {
+    "id": "ddia_c6_v1",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "Two clients edit the same wiki document 3 hours apart while both laptops are offline on flights. Under distributed-systems theory, are those two writes <em>concurrent</em>?",
+    "options": [
+      "No, because 3 hours elapsed between wall clocks.",
+      "Yes, because neither knew about the other write.",
+      "No, unless both edits arrive in the same millisecond.",
+      "Only if both laptops share one geographic region."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Concurrency is defined causally (happens-before), not by physical clock overlap: neither operation was aware of or built upon the other.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Two writes hours apart offline are concurrent; physical time is irrelevant.</p>"
+  },
+  {
+    "id": "ddia_c6_v2",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "Comparing version vectors <code>{west:1, east:0}</code> and <code>{west:0, east:1}</code> in our local lab, what must the database conclude?",
+    "options": [
+      "East happened after west; overwrite west silently.",
+      "West happened after east; discard east cleanly.",
+      "Both writes are concurrent; keep both siblings.",
+      "Both vectors are invalid; reject both client writes."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Neither vector dominates the other (west is higher in the first, east is higher in the second), so the store preserves both siblings for conflict-free merging.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Component-wise comparison cleanly distinguishes overwrite vs. concurrency.</p>"
+  },
+  {
+    "id": "ddia_c6_v3",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "What happens in a version-vector database if a client sends a new <code>PUT</code> <em>without</em> echoing the version vector from a prior read?",
+    "options": [
+      "The server immediately deletes every older sibling.",
+      "The server overwrites only entries from replica 1.",
+      "The server switches to strict LWW timestamp mode.",
+      "The write stays concurrent, piling up new siblings."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Without a prior version vector proving which siblings were read and merged, the server must assume concurrency and keep existing values alongside the new write.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always read-merge-write with the returned causal context in Riak-style stores.</p>"
+  },
+  {
+    "id": "ddia_c6_v4",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "Why can't a CRDT or automatic merge algorithm alone enforce a hard rule like <em>'a meeting room cannot be double-booked'</em> across offline multi-leader nodes?",
+    "options": [
+      "Both leaders can book independently before syncing.",
+      "CRDTs only support integer counters, never strings.",
+      "Booking records exceed the 256-byte CRDT limit.",
+      "Offline nodes cannot compute SHA-256 hash keys."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Enforcing global uniqueness or non-overlap requires coordination between nodes before accepting writes; async leaders cannot prevent conflicting inserts blindly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Hard uniqueness invariants push you back toward single-leader or consensus.</p>"
+  },
+  {
+    "id": "ddia_c6_v5",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "Why is monitoring replication staleness structurally harder in <em>leaderless</em> stores than in <em>single-leader</em> stores?",
+    "options": [
+      "Leaderless stores forbid exposing Prometheus metrics.",
+      "There is no single write order or LSN gap to measure.",
+      "Anti-entropy erases disk timestamps every 60 seconds.",
+      "Quorum writes disable all TCP health-check pings."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Single-leader systems subtract each follower's replay LSN from the leader's LSN. Leaderless replicas apply writes in arbitrary orders, leaving only noisy proxies like pending hint counts.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Define measurable SLIs before adopting eventual leaderless systems.</p>"
+  },
+  {
+    "id": "ddia_c6_v6",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "Why can a leader-based cluster <em>still</em> trigger an outage during failover even when a fencing script checks for two leaders?",
+    "options": [
+      "Fencing scripts disable read-only follower queries.",
+      "Followers refuse to accept promoted leader traffic.",
+      "A buggy check can shut down both leaders at once.",
+      "Fencing resets Postgres sequence counters to zero."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Poorly guarded STONITH/auto-shutdown logic can misfire during a symmetric partition and power off <em>both</em> candidate leaders, turning split-brain risk into total downtime.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Chaos-test failover fencing; asymmetric checks can kill the whole cluster.</p>"
+  },
+  {
+    "id": "ddia_c6_v7",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "How do object-storage-backed databases (like SlateDB) implement safe leader election <em>without</em> running ZooKeeper or etcd?",
+    "options": [
+      "Polling local DNS TTL caches every five seconds.",
+      "Using conditional writes (compare-and-set) on S3.",
+      "Broadcasting UDP packets across availability zones.",
+      "Hashing server MAC addresses into odd/even buckets."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Cloud object stores now offer atomic conditional writes (CAS), letting competing nodes safely agree on a single manifest owner or fence stale writers.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Object-store CAS dramatically shrinks distributed ops footprint.</p>"
+  },
+  {
+    "id": "ddia_c6_v8",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "A read-mostly global app sets <code>n = 5, w = 5, r = 1</code> to guarantee zero stale reads with ultra-fast 1-node reads. What availability trap did it just create?",
+    "options": [
+      "Every single node failure halts ALL database writes.",
+      "Every single node failure halts ALL database reads.",
+      "Read latency multiplies 5x because of quorum wait.",
+      "Version vectors grow infinitely on every GET call."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>w = n = 5</code> means writes require every single replica to respond. One crashed or rebooting node blocks 100% of writes across the entire cluster.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Balance <code>w</code> and <code>r</code> (e.g. 3/3 on 5 nodes) so both reads and writes survive outages.</p>"
+  },
+  {
+    "id": "ddia_c6_v9",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "You want multi-region resilience in Cassandra/ScyllaDB with low client latency, so you choose <code>LOCAL_QUORUM</code> instead of global <code>QUORUM</code>. What exact trade-off are you accepting?",
+    "options": [
+      "Writes block until every overseas region confirms.",
+      "Single-zone failures halt all local-region reads.",
+      "Cross-region reads may return stale remote writes.",
+      "Coordinator nodes skip forwarding writes remotely."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p><code>LOCAL_QUORUM</code> satisfies quorum strictly inside the client's local region (avoiding slow ocean RTTs), meaning writes accepted in another region replicate asynchronously and may look stale temporarily.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Local quorums trade cross-region freshness for fast regional latency.</p>"
+  },
+  {
+    "id": "ddia_c6_v10",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Very Hard",
+    "question": "During a follower catch-up outage lasting 4 days on a write-heavy Postgres primary, what severe operational dilemma does the leader face?",
+    "options": [
+      "Postgres switches itself from B-tree to LSM-tree.",
+      "Reads on the leader automatically block forever.",
+      "All active indexes silently drop until recovery.",
+      "Keep WAL (disk-full risk) or drop it (full restore)."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>If the primary retains 4 days of WAL (e.g. via replication slot), it risks running out of disk and crashing! If it discards old WAL, the returning follower must rebuild from a backup/snapshot.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Alert on inactive Postgres replication slots and set <code>max_slot_wal_keep_size</code>.</p>"
   }
 ];

@@ -731,5 +731,145 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>A named queue hands each message to one competing worker; a named topic broadcasts each message to every subscribed consumer group.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Work distribution &rarr; queue; event broadcast &rarr; topic.</p>"
+  },
+  {
+    "id": "ddia_c6_e1",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "Why does database replication <em>not</em> eliminate the need for regular backups?",
+    "options": [
+      "Replicas store only primary keys without column values.",
+      "Deletes copy to every replica; backups keep history.",
+      "Followers refuse to accept reads during maintenance.",
+      "Replication stops automatically after every 30 days."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Replication mirrors accidental deletes and bad updates immediately; backups keep older point-in-time snapshots so you can restore lost data.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Replication protects against hardware loss; backups protect against human and bug errors.</p>"
+  },
+  {
+    "id": "ddia_c6_e2",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "In single-leader replication, which node is allowed to accept client write requests?",
+    "options": [
+      "Only the designated leader (primary) replica.",
+      "Any healthy read-only follower replica at random.",
+      "Only the follower with the highest replication lag.",
+      "Whichever node happens to hold the smallest SSD."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>All writes route to the single leader, which records them and streams the ordered log of changes out to read-only followers.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Single-leader keeps write ordering simple because one node decides the sequence.</p>"
+  },
+  {
+    "id": "ddia_c6_e3",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "What does <em>semisynchronous</em> replication mean in a leader-follower cluster?",
+    "options": [
+      "Every single follower blocks writes until it confirms.",
+      "No follower ever confirms writes before client ACK.",
+      "One follower is sync and all others run async.",
+      "Only DELETE queries replicate synchronously to disk."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Semisynchronous keeps one synchronous follower (so at least 2 nodes always hold committed writes) while letting remaining followers replicate asynchronously.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> All-sync halts on any single node outage; semisync balances durability and availability.</p>"
+  },
+  {
+    "id": "ddia_c6_e4",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "What is PostgreSQL's name for the exact log position tagging a follower snapshot?",
+    "options": [
+      "Global Transaction UUID (GTU) offset marker.",
+      "Binlog Segment Index (BSI) block header.",
+      "Version Vector Clock (VVC) epoch string.",
+      "Log Sequence Number (LSN)."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>PostgreSQL tags WAL positions with the Log Sequence Number (LSN). MySQL uses binlog coordinates or GTIDs for the same catch-up purpose.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Subtracting a follower's replay LSN from the leader's LSN gives exact lag in bytes.</p>"
+  },
+  {
+    "id": "ddia_c6_e5",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "What defines a <em>zero-disk architecture</em> (ZDA) database such as SlateDB or WarpStream?",
+    "options": [
+      "Data persists to object storage; disks cache only.",
+      "All data lives solely in volatile CPU L2 cache RAM.",
+      "Rows write straight to browser localStorage cookies.",
+      "WAL segments flush to magnetic tape backup drives."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>ZDA systems persist durable data directly in object storage (like S3/GCS) and treat local SSD and RAM strictly as disposable caches.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> ZDA trades higher raw latency for stateless, easy-to-operate nodes.</p>"
+  },
+  {
+    "id": "ddia_c6_e6",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "What does <em>split brain</em> mean during a leader failover incident?",
+    "options": [
+      "A single read query scans two B-tree leaf pages.",
+      "Two nodes both act as leader and accept writes.",
+      "A follower splits its WAL across two local disks.",
+      "A client caches two JSON schemas at the same time."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>If two nodes both believe they hold leadership during a network partition, conflicting writes corrupt or lose data unless fencing stops the old leader.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Split brain is one of the most destructive failover bugs in distributed databases.</p>"
+  },
+  {
+    "id": "ddia_c6_e7",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "Which consistency guarantee ensures a user immediately sees their own just-submitted edit on reload?",
+    "options": [
+      "Linearizable total-order consensus reads.",
+      "Sloppy quorum hinted-handoff recovery.",
+      "Read-after-write (read-your-writes).",
+      "Cross-shard eventual anti-entropy sync."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Read-after-write prevents the jarring bug where a user submits a form, refreshes immediately, and hits a lagging follower that omits their own write.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> It promises nothing about other users' writes, only your own.</p>"
+  },
+  {
+    "id": "ddia_c6_e8",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "How is an AWS-style cloud <em>region</em> different from an <em>availability zone</em>?",
+    "options": [
+      "Zones hold only backups while regions hold only caches.",
+      "Regions sit inside one rack while zones span continents.",
+      "Zones forbid synchronous replication between neighbors.",
+      "A region groups multiple separate zone datacenters."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Each availability zone is a separate physical facility with independent power/cooling; a cloud region groups nearby zones over fast low-latency links.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Multi-zone survives one datacenter loss; multi-region survives an entire metro outage.</p>"
+  },
+  {
+    "id": "ddia_c6_e9",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "Which replication model does <strong>AWS DynamoDB</strong> actually use under the hood?",
+    "options": [
+      "Single-leader replication with Multi-Paxos.",
+      "Leaderless Dynamo ring with sloppy quorums.",
+      "Circular multi-leader replication across clients.",
+      "Offline-first CRDT browser sync engine replication."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Despite sharing a name with the 2007 leaderless Dynamo paper, modern AWS DynamoDB runs single-leader replication backed by Multi-Paxos consensus.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never confuse Dynamo (leaderless paper) with DynamoDB (single-leader service).</p>"
+  },
+  {
+    "id": "ddia_c6_e10",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Easy",
+    "question": "In leaderless replication with <code>n = 3</code>, <code>w = 2</code>, and <code>r = 2</code>, how many unavailable nodes can the database tolerate?",
+    "options": [
+      "Zero unavailable nodes (all 3 must stay online).",
+      "One unavailable node (2 remain for reads/writes).",
+      "Two unavailable nodes (1 suffices for quorum).",
+      "Three unavailable nodes (quorum needs zero)."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>With 2 nodes still reachable, both <code>w=2</code> writes and <code>r=2</code> reads succeed while preserving <code>w + r = 4 &gt; 3</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Majority quorums tolerate up to <code>floor((n - 1) / 2)</code> dead replicas.</p>"
   }
 ];

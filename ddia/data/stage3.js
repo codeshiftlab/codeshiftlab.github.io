@@ -746,5 +746,145 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>On replay after failure, completed steps return their durably logged outputs instead of invoking the remote payment gateway a second time.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Durable execution turns crash recovery into deterministic log replay.</p>"
+  },
+  {
+    "id": "ddia_c6_h1",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "In our classic failover lab (mirroring GitHub's MySQL/Redis outage), why did promoting a lagging async follower expose private user data?",
+    "options": [
+      "The promoted follower encrypted Redis keys with zeros.",
+      "Network proxies dropped HTTPS TLS certificates.",
+      "Auto-increment IDs rolled back, colliding in Redis.",
+      "Old leaders sent duplicate DELETEs to the cache."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>The old leader wrote <code>id=101</code> to Redis and crashed before replicating it. The lagging new leader reused <code>id=101</code> for a different user, reading the wrong cached entry.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Avoid discarding async writes when external stores share DB-generated sequence IDs.</p>"
+  },
+  {
+    "id": "ddia_c6_h2",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "Why does <em>cross-device</em> read-after-write break when a web app tracks <code>lastWriteTimestamp</code> only inside browser <code>localStorage</code>?",
+    "options": [
+      "Mobile devices cannot read the laptop's metadata.",
+      "Browsers reject timestamps older than ten seconds.",
+      "HTTP/2 compresses headers to break read routing.",
+      "Leaders only keep WAL logs for single devices."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>The user's phone has no access to desktop <code>localStorage</code> and may even route via cellular to another region. Metadata must be centralized per user.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Cross-device guarantees require server-side tracking or pinning a user's home region.</p>"
+  },
+  {
+    "id": "ddia_c6_h3",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "What happens if you try to make <em>multi-leader</em> replication synchronous across two cloud regions?",
+    "options": [
+      "Write latency drops below 1 ms across continents.",
+      "Link failures halt writes, losing its main benefit.",
+      "Conflicts disappear without any ordering overhead.",
+      "Postgres automatically upgrades to leaderless mode."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Synchronous multi-leader blocks writes whenever the inter-region link hiccups, giving you single-leader availability limits with extra complexity.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> If writes can wait for the other region synchronously, just run one leader.</p>"
+  },
+  {
+    "id": "ddia_c6_h4",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "In an <em>all-to-all</em> multi-leader topology, Leader 1 sends <code>INSERT row</code> and Leader 3 sends <code>UPDATE row</code>. How can Leader 2 fail to apply them cleanly?",
+    "options": [
+      "Leader 2 refuses all writes originating from odd IDs.",
+      "Node ID tags strip the primary key during transit.",
+      "Faster links deliver UPDATE before the INSERT arrives.",
+      "All-to-all forbids updating rows across two leaders."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Varying link speeds let causally later updates overtake earlier inserts. Leader 2 receives an update for a row that does not yet exist locally.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> All-to-all needs causal ordering (like version vectors), not just raw timestamps.</p>"
+  },
+  {
+    "id": "ddia_c6_h5",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "In our <code>n = 5</code> leaderless lab (<code>20,000</code> random trials), roughly how often did <code>w = 3, r = 2</code> return a stale read?",
+    "options": [
+      "0.00% (always guaranteed to hit latest value)",
+      "0.50% (rare clock-skew drift only)",
+      "50.0% (half of all read requests stale)",
+      "~10% (w+r=5 is not strictly > n)"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Because <code>w + r = 5</code> equals <code>n</code> instead of exceeding it, <code>2,014 / 20,000 (10.07%)</code> reads missed all 3 updated nodes (exact math: <code>C(2,2)/C(5,2) = 1/10</code>).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> The inequality is strictly greater-than: <code>w + r &gt; n</code>.</p>"
+  },
+  {
+    "id": "ddia_c6_h6",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "Why does using a <em>sloppy quorum</em> (Cassandra <code>ANY</code>) sacrifice read-your-writes consistency?",
+    "options": [
+      "Writes land on non-home nodes missed by normal reads.",
+      "Non-home nodes delete writes immediately after ACK.",
+      "Sloppy quorums switch databases to read-only mode.",
+      "Hinted handoff drops timestamps below Unix epoch zero."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>During a partition, writes temporarily land on reachable stand-in nodes outside the key's usual <code>n</code> replicas. Once healed, normal <code>r</code> reads won't check those stand-ins until hints arrive.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Sloppy quorums boost write availability, not read freshness.</p>"
+  },
+  {
+    "id": "ddia_c6_h7",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "What happens in a leaderless store when a client writes with <code>w = 2</code>, succeeds on 1 node, hits a disk-full error on 2 nodes, and receives an error?",
+    "options": [
+      "The coordinator rolls back the 1 node synchronously.",
+      "The 1 write stays, so later reads might still see it.",
+      "All 3 replicas shut down automatically for fencing.",
+      "The database drops the key permanently from all nodes."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Leaderless stores do not roll back partial writes that fell short of <code>w</code>. Even though the client saw a failure, later reads may still return that partially written value.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Quorum failure responses do not guarantee atomic rollback.</p>"
+  },
+  {
+    "id": "ddia_c6_h8",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "Why does <em>Last Write Wins</em> (LWW) silently lose data even when two clients edit a record minutes apart under a network glitch?",
+    "options": [
+      "LWW rejects any write sent across availability zones.",
+      "LWW converts JSON strings into immutable UUID blobs.",
+      "A slightly ahead node clock drops a newer write.",
+      "LWW skips storing values shorter than 16 bytes."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>In our lab, a 5 ms clock gap let an older write beat a concurrent write. Worse, with skewed wall clocks, a causally later write from a slow-clock node can be silently dropped.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Wall-clock LWW buys easy convergence at the price of silent data loss.</p>"
+  },
+  {
+    "id": "ddia_c6_h9",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "Why can't a <em>sync engine</em> (like PouchDB or Automerge) easily replace standard server APIs for browsing a 50-million-item retail catalog?",
+    "options": [
+      "Sync engines forbid HTTPS encryption on mobile apps.",
+      "CRDTs cannot represent product titles or prices.",
+      "Browsers reject local databases over 4 kilobytes.",
+      "Sync engines work best when user data fits locally."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Sync engines shine for a user's own workspace (notes, issues, docs) downloaded up front. Pre-downloading a huge global catalog isn't practical on phones.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Match sync engines to bounded working sets, not massive shared catalogs.</p>"
+  },
+  {
+    "id": "ddia_c6_h10",
+    "topic": "Ch. 6: Replication",
+    "grade": "Ch. 6 • Hard",
+    "question": "Which replication log format is best suited to feed <em>Change Data Capture</em> (CDC) into Kafka and a cloud warehouse?",
+    "options": [
+      "Logical (row-based) replication log.",
+      "Physical B-tree disk-block WAL stream.",
+      "Raw TCP packet dumps from load balancers.",
+      "Periodic CSV table scans every midnight."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Logical row-based events carry structured insert/update/delete payloads decoupled from internal disk page formats, making them easy for CDC tools (like Debezium) to parse.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Physical WAL is for exact replicas; logical logs are for upgrades and CDC.</p>"
   }
 ];
