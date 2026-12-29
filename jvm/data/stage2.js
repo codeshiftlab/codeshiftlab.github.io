@@ -110,5 +110,61 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>ZGC dramatically lowers pause <em>durations</em>, not total bytes allocated. Cutting churn still slashes CPU usage and stall risk.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fix excessive allocation rate before blaming the collector.</p>"
+  },
+  {
+    "id": "jvm_m3_m1",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Medium",
+    "question": "Postgres allows <code>max_connections = 150</code> (20 reserved for ops/migrations). You deploy 13 Spring Boot pods. What is the highest safe <code>maximumPoolSize</code> per pod?",
+    "options": [
+      "20 per pod (260 total connections across pods)",
+      "15 per pod (195 total connections across pods)",
+      "10 per pod (130 total connections across pods)",
+      "50 per pod (650 total connections across pods)"
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Usable budget is <code>150 - 20 = 130</code>. Dividing across 13 pods yields <code>10</code> connections per pod so rolling updates never exhaust Postgres.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always divide the database connection budget by peak replica count, not current count.</p>"
+  },
+  {
+    "id": "jvm_m3_m2",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Medium",
+    "question": "By Little's Law, what is the theoretical maximum throughput of a 10-connection pool if every checkout holds its socket for 50 ms?",
+    "options": [
+      "2,000 req/s (ignoring hold time)",
+      "500 req/s (assuming 20 ms hold)",
+      "50 req/s (one request per socket)",
+      "200 req/s (10 / 0.050 s)"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Little's Law gives <code>poolSize / avgHoldSeconds = 10 / 0.050 = 200 req/s</code>. Adding more HTTP worker threads only makes the wait queue longer.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Cut connection hold time first; it multiplies throughput without stressing Postgres.</p>"
+  },
+  {
+    "id": "jvm_m3_m3",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Medium",
+    "question": "Why should HikariCP's <code>maxLifetime</code> be set 30 to 60 seconds <em>shorter</em> than your cloud firewall or NAT idle TCP timeout?",
+    "options": [
+      "So Hikari retires aging sockets before the firewall drops them.",
+      "So Postgres keeps temporary tables alive across restarts.",
+      "So Tomcat thread pools skip TLS handshakes on every query.",
+      "So GC compacts idle JDBC buffers during major pauses."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>If a NAT gateway silently kills a TCP socket first, the next request hits a broken-pipe error. Retiring sockets early inside Hikari avoids stale connections cleanly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Beat infrastructure idle timeouts inside the pool's <code>maxLifetime</code>.</p>"
+  },
+  {
+    "id": "jvm_m3_m4",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Medium",
+    "question": "In Spring Boot, what risk does leaving the default <code>spring.jpa.open-in-view=true</code> introduce under heavy traffic?",
+    "options": [
+      "It disables prepared statement caching inside Postgres.",
+      "It holds a DB connection open through JSON rendering.",
+      "It forces HikariCP to double <code>maximumPoolSize</code> at startup.",
+      "It turns every read query into a serializable table lock."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Open Session in View keeps the Hibernate session and JDBC socket tied to the HTTP thread while serializing responses or firing sneaky lazy-load queries.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Set <code>spring.jpa.open-in-view=false</code> so connections return immediately after service transactions.</p>"
   }
 ];

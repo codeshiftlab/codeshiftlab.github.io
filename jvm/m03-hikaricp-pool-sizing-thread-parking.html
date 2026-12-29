@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Module 03: HikariCP Pool Sizing &amp; Thread Parking &middot; JVM Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Module 03</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=3">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Module</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Module Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 3;
+    window.CHAPTER_META = {
+      titleHtml: 'HikariCP Pool Sizing &amp; <span class="accent">Thread Parking</span>',
+      intro: "Why larger database connection pools often crush Postgres throughput, the 5 HikariCP knobs that prevent outages, eliminating @Transactional external-call leaks, spotting starvation via jdk.ThreadPark in JFR, and a runnable PoolLab.java benchmark.",
+      prevHref: "m02-allocation-escape-analysis-churn.html",
+      prevLabel: "Module 02: Allocation Rate & Escape Analysis",
+      appendixTitle: "Quick Reference: PoolLab.java, HikariCP &amp; ThreadPark CLI",
+      appendixLead: "Run all three pool modes locally on Java 21 and inspect real jdk.ThreadPark waits with zero external dependencies.",
+      appendixHtml: `
+        <h4>1. Run PoolLab.java With JFR (3 Modes)</h4>
+        <pre><code>java -Xms512m -Xmx512m \\
+  -XX:StartFlightRecording=filename=pool-right.jfr,settings=profile,dumponexit=true \\
+  jvm/lab/PoolLab.java right
+
+java -Xms512m -Xmx512m \\
+  -XX:StartFlightRecording=filename=pool-leak.jfr,settings=profile,dumponexit=true \\
+  jvm/lab/PoolLab.java leak
+
+java -Xms512m -Xmx512m \\
+  -XX:StartFlightRecording=filename=pool-oversized.jfr,settings=profile,dumponexit=true \\
+  jvm/lab/PoolLab.java oversized</code></pre>
+
+        <h4>2. Inspect Pool Waits &amp; Live Postgres Activity</h4>
+        <pre><code>/opt/homebrew/opt/openjdk@21/bin/jfr summary pool-leak.jfr | grep ThreadPark
+/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.ThreadPark pool-leak.jfr | head -n 45
+
+-- Inside psql: see active vs. idle-in-transaction connections
+SELECT state, count(*) FROM pg_stat_activity GROUP BY state ORDER BY count(*) DESC;</code></pre>
+
+        <h4>3. Sane Spring Boot HikariCP Baseline (Tune With Load Tests)</h4>
+        <pre><code>spring.datasource.hikari.maximum-pool-size=10
+spring.datasource.hikari.connection-timeout=3000
+spring.datasource.hikari.leak-detection-threshold=2000
+spring.datasource.hikari.max-lifetime=1500000
+spring.jpa.open-in-view=false</code></pre>
+
+        <div class="guide-tip"><strong>OpenJDK 21 Measured Summary:</strong> <code>right</code> (<code>pool=8</code>) <strong><code>249 ms</code></strong> (<code>1,606 req/s</code>, <code>146</code> acquire parks) &middot; <code>leak</code> (<code>pool=8</code> + 36 ms HTTP held) <code>1,174 ms</code> (<code>179 req/s</code>, <strong><code>190</code> timeouts</strong>, <code>344</code> acquire parks) &middot; <code>oversized</code> (<code>pool=80</code>) <code>748 ms</code> (<code>535 req/s</code>, <strong><code>0</code> acquire parks</strong>, p50 <code>150 ms</code>!).</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=9"></script>
+  <script src="data/stage1.js?v=3"></script>
+  <script src="data/stage2.js?v=3"></script>
+  <script src="data/stage3.js?v=3"></script>
+  <script src="data/stage4.js?v=3"></script>
+  <script src="chapter.js?v=4"></script>
+</body>
+</html>

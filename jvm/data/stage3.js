@@ -110,5 +110,61 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 3,
     "explanation": "<p><code>ThreadLocal</code> assumes a small bounded thread pool. Creating one 4 KB buffer for each of 100K virtual threads balloons RAM usage rapidly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Avoid heavy <code>ThreadLocal</code> caches with virtual threads; use bounded pools or fresh small objects.</p>"
+  },
+  {
+    "id": "jvm_m3_h1",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Hard",
+    "question": "Your service executes a 4 ms Postgres query followed by a 36 ms external REST call inside one <code>@Transactional</code> method. What is the clean fix?",
+    "options": [
+      "Double <code>maximumPoolSize</code> so HTTP waits stay unblocked.",
+      "Increase <code>connectionTimeout</code> from 3 seconds to 60 seconds.",
+      "Switch from G1GC to Generational ZGC to speed up JDBC.",
+      "Commit the DB step first, then call HTTP outside the tx."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Moving the 36 ms HTTP call outside <code>@Transactional</code> drops DB socket hold time from 40 ms to 4 ms (10x more effective pool capacity!).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Keep database transactions strictly local to SQL work; never wait on remote HTTP inside them.</p>"
+  },
+  {
+    "id": "jvm_m3_h2",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Hard",
+    "question": "In <code>pg_stat_activity</code>, dozens of sessions show <code>state = 'idle in transaction'</code> for 2 to 5 seconds each. What is the most likely culprit in Java?",
+    "options": [
+      "App code holding <code>@Transactional</code> open during non-DB work.",
+      "Postgres running <code>VACUUM FREEZE</code> across small lookup tables.",
+      "HikariCP closing unused sockets ahead of <code>idleTimeout</code>.",
+      "JFR sampling allocation events at <code>settings=profile</code>."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>idle in transaction</code> means Postgres finished the previous statement and is waiting on the Java client to issue the next query or <code>COMMIT</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pair <code>pg_stat_activity</code> with <code>leakDetectionThreshold</code> to pinpoint the exact Java method.</p>"
+  },
+  {
+    "id": "jvm_m3_h3",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Hard",
+    "question": "Why does leaving <code>connectionTimeout</code> at its 30-second default turn a brief database hiccup into a full app outage?",
+    "options": [
+      "Postgres cancels transactions whenever timeout exceeds 10 s.",
+      "Incoming HTTP threads pile up for 30 s, exhausting Tomcat.",
+      "HikariCP drops all healthy idle connections after 30 seconds.",
+      "JVM forces full stop-the-world GC while sockets sit waiting."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>When every request thread blocks for 30 seconds waiting on a socket, Tomcat quickly hits max threads and cannot even serve cached reads or health checks.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fail fast (e.g. 2 to 5 s <code>connectionTimeout</code>) so upstream timeouts and circuit breakers stay responsive.</p>"
+  },
+  {
+    "id": "jvm_m3_h4",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Hard",
+    "question": "<code>jfr summary</code> reports 634 <code>jdk.ThreadPark</code> events. Why should you <em>not</em> immediately conclude the connection pool is starved 634 times?",
+    "options": [
+      "<code>jdk.ThreadPark</code> counts only G1GC concurrent marking work.",
+      "Each event represents one megabyte of allocated heap RAM.",
+      "Idle daemon and worker threads also emit <code>jdk.ThreadPark</code>.",
+      "HikariCP disables <code>jdk.ThreadPark</code> on Java 21 LTS builds."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Background threads like <code>Common-Cleaner</code> and sleeping executor workers also call <code>LockSupport.park</code>. Filter by stack frame (<code>ConcurrentBag.borrow</code> / <code>tryAcquire</code>) first.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always group <code>jdk.ThreadPark</code> by stack trace before blaming the DB pool.</p>"
   }
 ];

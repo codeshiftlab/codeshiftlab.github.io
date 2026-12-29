@@ -110,5 +110,61 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>OpenJDK's JMH isolates JVM forks, stabilizes JIT warmup, and uses <code>Blackhole</code> to prevent dead-code elimination rigorously.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use quick single-file scripts for learning; use JMH for rigorous microbenchmarks.</p>"
+  },
+  {
+    "id": "jvm_m3_v1",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Very Hard",
+    "question": "In <code>PoolLab.java</code>, <code>oversized (pool=80)</code> logged <strong>0</strong> <code>tryAcquire</code> park events yet ran <strong>3x slower</strong> (p50 jumped 5 ms to 150 ms). Why did Hikari wait metrics look healthy?",
+    "options": [
+      "Threads never waited in Java; they collided inside the DB.",
+      "JFR silently drops <code>ThreadPark</code> events above 50 threads.",
+      "<code>pool=80</code> bypassed TLS verification on local sockets.",
+      "Larger pools disable <code>Semaphore</code> fairness checks in Java."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>With 80 connections for 80 workers, pool acquisition finished instantly (0 ms wait), shifting the entire queue onto database CPU/locks where contention stretched every query.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Zero acquire wait time is a blind spot unless paired with database active-session metrics.</p>"
+  },
+  {
+    "id": "jvm_m3_v2",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Very Hard",
+    "question": "Your Kubernetes service scales from 6 pods to 48 pods during a morning spike, each configured with <code>maximumPoolSize=15</code>. Postgres has <code>max_connections=200</code>. What is the best architectural fix?",
+    "options": [
+      "Raise <code>connectionTimeout</code> to 2 minutes on every pod.",
+      "Set <code>minimumIdle=15</code> so sockets stay permanently warm.",
+      "Deploy PgBouncer (transaction pooling) or lower per-pod cap.",
+      "Switch Postgres storage format from heap tables to GIN."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>48 × 15 = 720 connections, blowing past Postgres's 200 cap. Multiplexing pods through PgBouncer (in transaction pooling mode) keeps Postgres backends small and fast.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Put PgBouncer between autoscaled fleets and Postgres instead of inflating <code>max_connections</code>.</p>"
+  },
+  {
+    "id": "jvm_m3_v3",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Very Hard",
+    "question": "During a p99 incident, CPU is 15%, <code>jdk.JavaMonitorEnter</code> is 0, and <code>jdk.ThreadPark</code> spikes inside <code>ConcurrentBag.borrow</code>. Which follow-up JFR event shows <em>what</em> the active holders are stuck waiting on?",
+    "options": [
+      "<code>jdk.ClassLoad</code> (newly loaded framework classes)",
+      "<code>jdk.Compilation</code> (JIT compiler queue duration)",
+      "<code>jdk.ObjectAllocationSample</code> (heap allocation rate)",
+      "<code>jdk.SocketRead</code> (slow SQL query or remote HTTP)"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>ConcurrentBag.borrow</code> proves threads are starved for connections; inspecting <code>jdk.SocketRead</code> reveals whether the few lucky holders are blocked on Postgres or an external HTTP read.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Chain <code>ThreadPark</code> (who is waiting?) with <code>SocketRead</code> (what are holders waiting on?).</p>"
+  },
+  {
+    "id": "jvm_m3_v4",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Very Hard",
+    "question": "In <code>PoolLab.java</code>, switching from <code>right (pool=8)</code> to <code>leak (pool=8 + 36 ms HTTP)</code> caused 190 of 400 requests to time out at 250 ms. Which metric jumped roughly <strong>4.6x</strong> in JFR?",
+    "options": [
+      "Young GC pause duration inside <code>jdk.GCPhasePause</code>",
+      "Total <code>tryAcquire</code> wait time across <code>jdk.ThreadPark</code>",
+      "Cumulative <code>byte[]</code> churn inside <code>ObjectAllocationSample</code>",
+      "Safepoint cleanup duration inside <code>jdk.SafepointBegin</code>"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Total <code>tryAcquire</code> park wait soared from <strong>15.8 s</strong> (<code>146</code> parks) to <strong>73.3 s</strong> (<code>344</code> parks, ~4.6x higher), starving half the incoming burst past the 250 ms timeout.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Watch cumulative wait duration as well as timeout counts to spot brewing starvation before errors fire.</p>"
   }
 ];

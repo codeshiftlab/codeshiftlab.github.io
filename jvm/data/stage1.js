@@ -110,5 +110,61 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Autoboxing wraps primitive ints above the <code>-128..127</code> cache into fresh heap <code>Integer</code> objects on every single iteration.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use primitive <code>int</code>/<code>long</code> inside tight arithmetic loops.</p>"
+  },
+  {
+    "id": "jvm_m3_e1",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Easy",
+    "question": "Which HikariCP setting caps how many open database connections one JVM pod can hold at the same time?",
+    "options": [
+      "<code>connectionTimeout</code> (wait time in ms)",
+      "<code>maximumPoolSize</code> (open socket cap)",
+      "<code>leakDetectionThreshold</code> (stack logger)",
+      "<code>idleTimeout</code> (unused socket timer)"
+    ],
+    "answerIndex": 1,
+    "explanation": "<p><code>maximumPoolSize</code> strictly bounds the number of live JDBC connections one HikariCP pool keeps open against the database.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Budget <code>maximumPoolSize * podCount</code> below Postgres <code>max_connections</code>.</p>"
+  },
+  {
+    "id": "jvm_m3_e2",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Easy",
+    "question": "Which JFR event fires when threads sleep waiting inside <code>LockSupport.parkNanos()</code> for a free HikariCP connection?",
+    "options": [
+      "<code>jdk.ThreadPark</code>",
+      "<code>jdk.JavaMonitorEnter</code>",
+      "<code>jdk.ObjectAllocationSample</code>",
+      "<code>jdk.GCPhasePause</code>"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>HikariCP borrows sockets using <code>java.util.concurrent</code> primitives backed by <code>LockSupport.parkNanos</code>, which emits <code>jdk.ThreadPark</code> rather than <code>JavaMonitorEnter</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Look at <code>jdk.ThreadPark</code> first whenever request threads stall with low CPU.</p>"
+  },
+  {
+    "id": "jvm_m3_e3",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Easy",
+    "question": "What does HikariCP's default <code>spring.datasource.hikari.leak-detection-threshold</code> (<code>0</code>) do?",
+    "options": [
+      "Logs every SQL query slower than 500 ms automatically.",
+      "Closes idle connections after 30 seconds by default.",
+      "Disables connection leak warning stack traces entirely.",
+      "Rejects external HTTP calls inside <code>@Transactional</code>."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>A threshold of <code>0</code> turns leak detection off. Setting <code>2000</code>–<code>5000</code> ms in staging logs exact stack traces whenever code holds a socket too long.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Enable <code>leakDetectionThreshold</code> in staging to expose forgotten or slow holders early.</p>"
+  },
+  {
+    "id": "jvm_m3_e4",
+    "topic": "Ch. 3: HikariCP Sizing & Thread Parking",
+    "grade": "Mod. 3 • Easy",
+    "question": "Which Spring Boot Actuator metric climbs above zero the moment threads start queuing for a free database connection?",
+    "options": [
+      "<code>hikaricp.connections.min</code> (minimum idle count)",
+      "<code>hikaricp.connections.max</code> (configured pool cap)",
+      "<code>hikaricp.connections.idle</code> (unused open sockets)",
+      "<code>hikaricp.connections.pending</code> (waiting threads)"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>hikaricp.connections.pending</code> counts threads actively waiting for a free connection from the pool right now.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Alert on sustained <code>pending &gt; 0</code> alongside p99 <code>acquire</code> wait time.</p>"
   }
 ];

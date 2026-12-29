@@ -124,7 +124,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; JVM Performance Companion</span>
-    <span>2 of 5 modules live &middot; 32 quiz questions</span>
+    <span>3 of 5 modules live &middot; 48 quiz questions</span>
   </footer>
 
   <script>
@@ -155,16 +155,20 @@
       },
       {
         num: "03",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 16 Qs",
         title: "HikariCP Pool Sizing & Thread Parking",
-        desc: "Right-sizing DB connection pools against Postgres max_connections and spotting pool starvation with jdk.ThreadPark.",
-        pills: ["HikariCP", "ThreadPark", "Pool Sizing"]
+        desc: "Right-sizing DB connection pools against Postgres max_connections, fixing @Transactional HTTP leaks, spotting starvation with jdk.ThreadPark, and a runnable PoolLab.java benchmark.",
+        pills: ["HikariCP", "ThreadPark", "Pool Sizing", "PoolLab.java"],
+        labPill: "Java 21 Lab",
+        href: "m03-hikaricp-pool-sizing-thread-parking.html",
+        quizHref: "m03-hikaricp-pool-sizing-thread-parking.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "04",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Virtual Threads vs. Platform Threads (Java 21)",
         desc: "When virtual threads shine on blocking I/O, pinning traps with synchronized blocks, and measuring under load.",
         pills: ["Virtual Threads", "Pinning", "Tomcat"]

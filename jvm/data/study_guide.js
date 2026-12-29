@@ -689,5 +689,360 @@ open -a "JDK Mission Control" churn-before.jfr churn-after.jfr</code></pre>
       { q: "What is one zero-complexity habit that cuts ArrayList/HashMap churn safely?", a: "Pre-sizing collections with expected capacity when known, avoiding repeated resize-and-copy array allocations." },
       { q: "Why do allocation flame graphs help faster than reading raw code?", a: "They visually show exact stack traces weighted by bytes allocated, guiding you straight to the real top offender." }
     ]
+  },
+  {
+    chapter: 3,
+    level: "beginner",
+    title: "3.1 Why Bigger Connection Pools Often Make Apps Slower",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> A database can execute only a handful of queries truly in parallel on its CPU cores and disk; cranking HikariCP to 100 connections just moves the waiting line from Java into Postgres, where context switching makes every query slower.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong>HikariCP</strong> (Spring Boot's default fast JDBC connection pool)</span>
+        <span class="term-chip">&middot; <strong><code>maximumPoolSize</code></strong> (cap on open DB connections per JVM instance)</span>
+        <span class="term-chip">&middot; <strong><code>max_connections</code></strong> (Postgres server-wide cap across all pods and jobs)</span>
+        <span class="term-chip">&middot; <strong>Context switching</strong> (OS CPU cost swapping between competing threads/backends)</span>
+      </div>
+
+      <h4>Small Right-Sized Pool vs. Oversized Pool Thrash</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 156" width="640" height="156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Right-sized pool of 8 keeps a 4-core Postgres database smooth and fast, while an oversized pool of 80 causes CPU context switching and lock thrashing">
+          <defs>
+            <marker id="jvmM3a" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#1c5b2a"/>
+            </marker>
+            <marker id="jvmM3b" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#a61b1b"/>
+            </marker>
+          </defs>
+
+          <!-- Healthy row -->
+          <rect x="10" y="10" width="620" height="62" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="24" y="29" font-size="8.2" font-weight="700" fill="#1c5b2a">RIGHT-SIZED (pool = 8)</text>
+          <rect x="24" y="36" width="118" height="26" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="83" y="53" text-anchor="middle" font-size="7.3" fill="#151412">80 HTTP threads</text>
+          <line class="anim-flow" x1="142" y1="49" x2="178" y2="49" stroke="#1c5b2a" stroke-width="1.5" marker-end="url(#jvmM3a)"/>
+          <rect x="182" y="36" width="136" height="26" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="250" y="53" text-anchor="middle" font-size="7.3" fill="#1c5b2a"><tspan font-weight="700">8 active</tspan> DB slots</text>
+          <line class="anim-flow" x1="318" y1="49" x2="354" y2="49" stroke="#1c5b2a" stroke-width="1.5" marker-end="url(#jvmM3a)"/>
+          <rect x="358" y="36" width="142" height="26" rx="4" fill="#fff" stroke="#1c5b2a"/>
+          <text x="429" y="53" text-anchor="middle" font-size="7.3" fill="#151412">4-core DB: hot cache</text>
+          <text x="562" y="47" text-anchor="middle" font-size="8" font-weight="700" fill="#1c5b2a">1,606 req/s</text>
+          <text x="562" y="59" text-anchor="middle" font-size="6.8" fill="#1c5b2a">p50: 5 ms</text>
+
+          <!-- Oversized row -->
+          <rect x="10" y="84" width="620" height="62" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="24" y="103" font-size="8.2" font-weight="700" fill="#a61b1b">OVERSIZED (pool = 80)</text>
+          <rect x="24" y="110" width="118" height="26" rx="4" fill="#fff" stroke="#dc2626"/>
+          <text x="83" y="127" text-anchor="middle" font-size="7.3" fill="#151412">80 HTTP threads</text>
+          <line class="anim-flow-fast" x1="142" y1="123" x2="178" y2="123" stroke="#a61b1b" stroke-width="1.5" marker-end="url(#jvmM3b)"/>
+          <rect x="182" y="110" width="136" height="26" rx="4" fill="#fff" stroke="#dc2626"/>
+          <text x="250" y="127" text-anchor="middle" font-size="7.3" fill="#a61b1b"><tspan font-weight="700">80 active</tspan> backends</text>
+          <line class="anim-flow-fast" x1="318" y1="123" x2="354" y2="123" stroke="#a61b1b" stroke-width="1.5" marker-end="url(#jvmM3b)"/>
+          <rect x="358" y="110" width="142" height="26" rx="4" fill="#fff" stroke="#dc2626"/>
+          <text x="429" y="127" text-anchor="middle" font-size="7.3" fill="#991b1b">Locks + CPU thrash</text>
+          <text x="562" y="121" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">535 req/s</text>
+          <text x="562" y="133" text-anchor="middle" font-size="6.8" fill="#a61b1b">p50: 150 ms (30x)</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Starting formula:</strong> HikariCP's classic baseline is roughly <code>(core_count * 2) + effective_spindle_count</code> for the database host (so <strong>~9 to 20 total active connections</strong> on a 4-core SSD Postgres box), not per Java thread!</li>
+        <li><strong>Multi-pod division:</strong> In Kubernetes with 10 app pods sharing one database, setting <code>maximumPoolSize=20</code> per pod opens <strong>200 connections</strong> total. Always budget <code>(pods * poolSize) + admin/batch &lt; max_connections</code>.</li>
+        <li><strong>Memory overhead per Postgres backend:</strong> Every idle Postgres connection runs its own OS process (~5 to 10 MB RAM plus snapshot/lock tracking overhead).</li>
+      </ul>
+
+      <table class="guide-table">
+        <tr><th>Setting</th><th>What Happens on Postgres</th><th>When Appropriate</th></tr>
+        <tr><td><strong>Small (<code>pool = 8–16</code> total)</strong></td><td>High cache locality, low lock wait, fast query times</td><td>Fast OLTP queries (1 to 10 ms DB reads/writes)</td></tr>
+        <tr><td><strong>Huge (<code>pool = 100+</code> active)</strong></td><td>CPU thrashing, lock queues, slower p50 &amp; p99</td><td>Rarely; add a pooler (PgBouncer) instead if many pods</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Autoscaling Pods Without Capping Connections):</strong> When traffic spikes and Kubernetes scales from 5 pods to 40 pods, each with <code>pool=15</code>, Postgres suddenly faces <strong>600 connections</strong> and refuses new checkouts with <code>too many clients already</code> right during the peak!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>SHOW max_connections;
+SELECT state, count(*) FROM pg_stat_activity GROUP BY state ORDER BY count(*) DESC;</code></pre>
+    `,
+    tip: "Size your total DB pool for the database's CPU cores, not your web server's thread count; divide that budget across all replicas (or put PgBouncer in front).",
+    selfCheck: [
+      { q: "Why can raising HikariCP maximumPoolSize from 10 to 80 actually hurt database throughput?", a: "The database has limited CPU cores and locks; dozens of simultaneous queries thrash CPU caches, spin on locks, and context-switch instead of finishing quickly one after another." },
+      { q: "If Postgres has max_connections=150 (with 20 reserved for ops) and you run 13 Spring Boot pods, what is the safe max pool size per pod?", a: "(150 - 20) / 13 = 10 connections per pod maximum, leaving room for rolling deploys and zero-downtime bursts." },
+      { q: "What external tool helps when 100+ microservices or pods must connect to one Postgres instance?", a: "A transaction-level connection pooler such as PgBouncer, multiplexing hundreds of app sockets onto a small fixed pool of Postgres backends." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.2 Anatomy of a HikariCP Checkout &amp; Pool Starvation",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Every SQL call borrows a connection from a small rack of reusable sockets, waits up to <code>connectionTimeout</code> if the rack is empty, executes the database read/write, and must return it cleanly in a <code>finally</code> / try-with-resources block.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>connectionTimeout</code></strong> (max ms a thread waits for a free connection before failing)</span>
+        <span class="term-chip">&middot; <strong><code>leakDetectionThreshold</code></strong> (ms before Hikari logs a warning stack trace for an unreturned connection)</span>
+        <span class="term-chip">&middot; <strong><code>maxLifetime</code></strong> (max age before Hikari retires a socket cleanly)</span>
+        <span class="term-chip">&middot; <strong>Pool starvation</strong> (all connections busy; incoming threads pile up waiting)</span>
+      </div>
+
+      <h4>Lifecycle of One Borrowed Connection</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 120" width="640" height="120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HikariCP checkout timeline showing acquire wait, active SQL execution, and close return to pool">
+          <defs>
+            <marker id="jvmM3c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#003366"/>
+            </marker>
+          </defs>
+          <rect x="10" y="22" width="112" height="58" rx="5" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="66" y="45" text-anchor="middle" font-size="7.8" font-weight="700" fill="#003366">1. HTTP Thread</text>
+          <text x="66" y="61" text-anchor="middle" font-size="6.9" fill="#334155">getConnection()</text>
+
+          <line class="anim-flow" x1="122" y1="51" x2="146" y2="51" stroke="#003366" stroke-width="1.4" marker-end="url(#jvmM3c)"/>
+
+          <rect x="150" y="22" width="144" height="58" rx="5" fill="#fef6df" stroke="#b45309" stroke-width="1.3"/>
+          <text x="222" y="42" text-anchor="middle" font-size="7.8" font-weight="700" fill="#8f5600">2. Acquire Wait</text>
+          <text x="222" y="57" text-anchor="middle" font-size="6.8" fill="#8f5600">Thread PARKED if empty</text>
+          <text x="222" y="70" text-anchor="middle" font-size="6.5" fill="#8f5600">cap: connectionTimeout</text>
+
+          <line class="anim-flow" x1="294" y1="51" x2="318" y2="51" stroke="#003366" stroke-width="1.4" marker-end="url(#jvmM3c)"/>
+
+          <rect x="322" y="22" width="144" height="58" rx="5" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.3"/>
+          <text x="394" y="42" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1c5b2a">3. SQL Hold Time</text>
+          <text x="394" y="57" text-anchor="middle" font-size="6.8" fill="#1c5b2a">DB read / write only</text>
+          <text x="394" y="70" text-anchor="middle" font-size="6.5" fill="#1c5b2a">watch: leakDetection</text>
+
+          <line class="anim-flow" x1="466" y1="51" x2="490" y2="51" stroke="#003366" stroke-width="1.4" marker-end="url(#jvmM3c)"/>
+
+          <rect x="494" y="22" width="136" height="58" rx="5" fill="#eef3f8" stroke="#003366" stroke-width="1.2"/>
+          <text x="562" y="45" text-anchor="middle" font-size="7.8" font-weight="700" fill="#003366">4. close()</text>
+          <text x="562" y="61" text-anchor="middle" font-size="6.9" fill="#334155">returns to pool instantly</text>
+
+          <text x="320" y="102" text-anchor="middle" font-size="7.2" fill="#475569">Failure signal: <tspan font-weight="700" fill="#a61b1b">SQLTransientConnectionException: Connection is not available, request timed out</tspan></text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>HikariCP Property</th><th>Default</th><th>Healthy Prod Tip &amp; Failure If Wrong</th></tr>
+        <tr><td><code>maximumPoolSize</code></td><td><code>10</code></td><td>Match DB core budget divided across pods</td></tr>
+        <tr><td><code>connectionTimeout</code></td><td><code>30,000 ms</code></td><td>Fail fast (e.g. <code>2,000–5,000 ms</code>) so HTTP threads do not pile up for 30 s</td></tr>
+        <tr><td><code>leakDetectionThreshold</code></td><td><code>0</code> (off)</td><td>Set <code>2,000–5,000 ms</code> to print exact stack trace of slow holders</td></tr>
+        <tr><td><code>maxLifetime</code></td><td><code>1,800,000 ms</code> (30m)</td><td>Set 30–60 s <em>shorter</em> than DB/NAT/proxy idle kill timer</td></tr>
+        <tr><td><code>idleTimeout</code></td><td><code>600,000 ms</code> (10m)</td><td>Only applies when <code>minimumIdle &lt; maximumPoolSize</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (30-Second Cascading Outage):</strong> Leaving <code>connectionTimeout=30000</code> means during a brief DB hiccup, every incoming Tomcat request thread blocks for 30 full seconds waiting for a socket. Your entire service hits max threads and stops serving even cached health checks!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Micrometer / Spring Boot Actuator gauges to alert on:
+# hikaricp.connections.pending   (must stay near 0; rising = starvation!)
+# hikaricp.connections.active    (pinned at max = bottleneck or slow query)
+# hikaricp.connections.acquire   (p99 wait time to borrow a connection)
+curl -s http://localhost:8080/actuator/metrics/hikaricp.connections.pending | jq .</code></pre>
+    `,
+    tip: "Lower connectionTimeout to 2 to 5 seconds and turn on leakDetectionThreshold=2000 in staging: fast failures protect Tomcat threads and point directly at the culprit stack trace.",
+    selfCheck: [
+      { q: "What exception does HikariCP throw when a thread waits past connectionTimeout?", a: "SQLTransientConnectionException reporting that a connection is not available and the request timed out after N ms." },
+      { q: "Why should maxLifetime be slightly shorter than your cloud load balancer or firewall TCP timeout?", a: "So HikariCP proactively retires and replaces aging sockets before the firewall silently drops them, preventing stale-connection errors." },
+      { q: "Which Actuator metric immediately tells you threads are queuing for a database connection?", a: "hikaricp.connections.pending (non-zero sustained values mean request threads are parked waiting for free sockets)." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "intermediate",
+    title: "3.3 The Silent Killer: Holding Connections Across External Calls",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> If a 4 ms database query runs inside a method that also makes a 36 ms HTTP call before committing, the database socket sits <strong>90% idle while still locked</strong>, slashing throughput nearly 10x with zero slow SQL queries to blame.</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>@Transactional</code></strong> (Spring annotation holding one DB connection until the method returns)</span>
+        <span class="term-chip">&middot; <strong>OSIV</strong> (Open Session in View: keeps a JPA connection open during JSON rendering)</span>
+        <span class="term-chip">&middot; <strong>Hold time</strong> (total ms from <code>getConnection()</code> to <code>close()</code>)</span>
+        <span class="term-chip">&middot; <strong>Little's Law</strong> (<code>throughput = poolSize / avgHoldTimeSeconds</code>)</span>
+      </div>
+
+      <h4>BEFORE vs. AFTER: External HTTP Call Inside <code>@Transactional</code></h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 156" width="640" height="156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Before diagram shows 4ms DB work plus 36ms HTTP call locking the connection for 40ms, while After commits the DB in 4ms and makes the HTTP call with zero DB connection held">
+          <!-- BEFORE -->
+          <rect x="10" y="10" width="620" height="62" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="24" y="29" font-size="8" font-weight="700" fill="#a61b1b">BEFORE: @Transactional wraps DB + HTTP (40 ms hold = 200 req/s max on pool=8)</text>
+          <rect x="24" y="38" width="52" height="24" rx="3" fill="#1c5b2a"/>
+          <text x="50" y="53" text-anchor="middle" font-size="6.8" font-weight="700" fill="#fff">DB 4 ms</text>
+          <rect x="78" y="38" width="440" height="24" rx="3" fill="#dc2626"/>
+          <text x="298" y="53" text-anchor="middle" font-size="7.3" font-weight="700" fill="#fff">HTTP network read: 36 ms (DB socket sits IDLE &amp; BLOCKED!)</text>
+          <text x="572" y="53" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61b1b">90% wasted</text>
+
+          <!-- AFTER -->
+          <rect x="10" y="84" width="620" height="62" rx="6" fill="#eaf4ec" stroke="#1c5b2a" stroke-width="1.2"/>
+          <text x="24" y="103" font-size="8" font-weight="700" fill="#1c5b2a">AFTER: Commit first, release socket, then call HTTP (4 ms hold = 2,000 req/s max on pool=8)</text>
+          <rect x="24" y="112" width="52" height="24" rx="3" fill="#1c5b2a"/>
+          <text x="50" y="127" text-anchor="middle" font-size="6.8" font-weight="700" fill="#fff">DB 4 ms</text>
+          <rect x="78" y="112" width="38" height="24" rx="3" fill="#003366"/>
+          <text x="97" y="127" text-anchor="middle" font-size="6.3" font-weight="700" fill="#fcba19">free!</text>
+          <rect x="122" y="112" width="396" height="24" rx="3" fill="#eef3f8" stroke="#003366" stroke-dasharray="4 2"/>
+          <text x="320" y="127" text-anchor="middle" font-size="7.3" fill="#003366">HTTP network read: 36 ms (<tspan font-weight="700">0 DB connections held</tspan>)</text>
+          <text x="572" y="127" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1c5b2a">10x capacity</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Hold Pattern (<code>pool = 8</code>)</th><th>DB Work</th><th>External HTTP</th><th>Theoretical Max (<code>pool / hold</code>)</th></tr>
+        <tr><td><strong>Inside <code>@Transactional</code></strong></td><td><code>4 ms</code></td><td><code>36 ms</code> held</td><td><code>8 / 0.040 s = 200 req/s</code></td></tr>
+        <tr><td><strong>Outside <code>@Transactional</code></strong></td><td><code>4 ms</code></td><td><code>36 ms</code> free</td><td><code>8 / 0.004 s = 2,000 req/s</code></td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Spring Boot Open Session in View):</strong> Spring Boot defaults to <code>spring.jpa.open-in-view=true</code>, keeping the Hibernate session and JDBC connection tied to the HTTP thread all the way through controller serialization and lazy-loaded JSON fields. Disable it (<code>false</code>) so database connections return as soon as the service transaction commits!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># 1. Disable OSIV in application.properties:
+spring.jpa.open-in-view=false
+
+# 2. Catch long holders in dev/staging logs automatically:
+spring.datasource.hikari.leak-detection-threshold=2000
+
+# 3. Search Postgres for transactions sitting idle waiting on app HTTP calls:
+SELECT pid, now() - xact_start AS age, query FROM pg_stat_activity WHERE state = 'idle in transaction';</code></pre>
+    `,
+    tip: "Never perform HTTP calls, Kafka waits, S3 uploads, or sleeps inside @Transactional; do pure DB work, commit, and release the socket immediately.",
+    selfCheck: [
+      { q: "Using Little's Law, what is the maximum theoretical throughput of a 10-connection pool if every checkout holds for 50 ms?", a: "10 / 0.050 s = 200 requests per second maximum, regardless of how many web server threads you add." },
+      { q: "What Postgres pg_stat_activity state signals an app holding a transaction open during an external call or bug?", a: "'idle in transaction': the database finished the last query and is sitting around waiting for the Java app to commit or rollback." },
+      { q: "Why do most high-traffic Spring Boot services set spring.jpa.open-in-view=false?", a: "To prevent Hibernate from keeping a JDBC connection tied to the HTTP thread during JSON rendering or slow response streaming." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "hard",
+    title: "3.4 Reading <code>jdk.ThreadPark</code> in JFR &amp; JDK Mission Control",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> When HikariCP runs out of free connections, waiting threads do <em>not</em> show up under Java <code>synchronized</code> lock contention; they quietly sleep via <code>LockSupport.parkNanos()</code> and appear in JFR as <strong><code>jdk.ThreadPark</code></strong> events!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>jdk.ThreadPark</code></strong> (JFR event emitted by <code>LockSupport.park / parkNanos</code>)</span>
+        <span class="term-chip">&middot; <strong><code>parkedClass</code></strong> (synchronizer object class the thread is waiting on, e.g. <code>SynchronousQueue</code>)</span>
+        <span class="term-chip">&middot; <strong><code>jdk.JavaMonitorEnter</code></strong> (contention on <code>synchronized</code> blocks, distinct from parking)</span>
+        <span class="term-chip">&middot; <strong><code>jdk.SocketRead</code></strong> (thread waiting for bytes from Postgres or an HTTP server)</span>
+      </div>
+
+      <h4>Three Different "Waiting" Signals in JFR (Do Not Mix Them Up)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 124" width="640" height="124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparison of three JFR wait events: JavaMonitorEnter for synchronized blocks, ThreadPark for HikariCP and queues, and SocketRead for slow DB queries or HTTP calls">
+          <rect x="10" y="14" width="196" height="96" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+          <text x="108" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#a61b1b">jdk.JavaMonitorEnter</text>
+          <text x="108" y="54" text-anchor="middle" font-size="7.1" fill="#7f1d1d">Cause: synchronized</text>
+          <text x="108" y="69" text-anchor="middle" font-size="6.9" fill="#334155">Thread state: BLOCKED</text>
+          <text x="108" y="85" text-anchor="middle" font-size="6.8" fill="#7f1d1d">HikariCP wait? Usually NO</text>
+          <text x="108" y="99" text-anchor="middle" font-size="6.5" fill="#991b1b">Look in: Lock Instances</text>
+
+          <rect x="222" y="14" width="196" height="96" rx="6" fill="#fef6df" stroke="#b45309" stroke-width="1.4"/>
+          <text x="320" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#8f5600">jdk.ThreadPark</text>
+          <text x="320" y="54" text-anchor="middle" font-size="7.1" fill="#8f5600">Cause: LockSupport.park</text>
+          <text x="320" y="69" text-anchor="middle" font-size="6.9" fill="#334155">Thread state: WAITING</text>
+          <text x="320" y="85" text-anchor="middle" font-size="6.8" font-weight="700" fill="#8f5600">HikariCP wait? YES!</text>
+          <text x="320" y="99" text-anchor="middle" font-size="6.5" fill="#8f5600">Stack: ConcurrentBag.borrow</text>
+
+          <rect x="434" y="14" width="196" height="96" rx="6" fill="#eef3f8" stroke="#003366" stroke-width="1.3"/>
+          <text x="532" y="34" text-anchor="middle" font-size="8" font-weight="700" fill="#003366">jdk.SocketRead</text>
+          <text x="532" y="54" text-anchor="middle" font-size="7.1" fill="#003366">Cause: TCP network read</text>
+          <text x="532" y="69" text-anchor="middle" font-size="6.9" fill="#334155">Thread state: RUNNABLE/IO</text>
+          <text x="532" y="85" text-anchor="middle" font-size="6.8" fill="#003366">Slow SQL or HTTP? YES!</text>
+          <text x="532" y="99" text-anchor="middle" font-size="6.5" fill="#003366">Look in: Socket I/O tab</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Stack Frame Clue in <code>jdk.ThreadPark</code></th><th>What Actually Parked the Thread?</th></tr>
+        <tr><td><code>ConcurrentBag.borrow</code> / <code>SynchronousQueue.poll</code></td><td><strong>HikariCP pool exhaustion</strong> (waiting for free DB socket)</td></tr>
+        <tr><td><code>Semaphore.tryAcquire</code> / <code>ReentrantLock.lock</code></td><td>Rate limiter, bulkhead, or explicit Java lock contention</td></tr>
+        <tr><td><code>ReferenceQueue.await</code> / <code>Common-Cleaner</code></td><td><strong>Benign background idle thread</strong> (ignore!)</td></tr>
+      </table>
+
+      <div class="callout-watchout"><strong>Common Trap (Noise From Idle Threads):</strong> A raw count of <code>jdk.ThreadPark</code> always includes idle daemon threads (like <code>Common-Cleaner</code> or sleeping executor workers). Always filter by <strong>stack trace</strong> (e.g. <code>ConcurrentBag.borrow</code> or <code>tryAcquire</code>) before blaming your connection pool!</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code># Quick terminal check for real pool-borrow parks inside any .jfr recording:
+/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.ThreadPark pool-leak.jfr | grep -B2 -A12 "tryAcquire\|ConcurrentBag"</code></pre>
+    `,
+    tip: "When diagnosing p99 stalls with zero CPU usage and zero JavaMonitorEnter events, open JMC's Threads / Stack Trace view filtered to jdk.ThreadPark immediately.",
+    selfCheck: [
+      { q: "Why won't HikariCP connection-pool starvation appear in jdk.JavaMonitorEnter?", a: "HikariCP's ConcurrentBag uses java.util.concurrent primitives backed by LockSupport.parkNanos rather than synchronized blocks, so JFR records it as jdk.ThreadPark." },
+      { q: "Which JFR event helps confirm whether a connection holder is slow because of a Postgres query vs. an upstream REST API?", a: "jdk.SocketRead (shows the stack trace and exact network wait duration on the JDBC driver or HTTP client socket)." },
+      { q: "Why should you inspect stack traces instead of just reading the raw jdk.ThreadPark count in jfr summary?", a: "Idle JVM background threads (such as Common-Cleaner or idle thread-pool workers) also emit jdk.ThreadPark events and inflate the raw total." }
+    ]
+  },
+  {
+    chapter: 3,
+    level: "hard",
+    title: "3.5 Hands-On Lab: <code>PoolLab.java</code> (Measured OpenJDK 21 Results)",
+    body: `
+      <div class="plain-anchor"><strong>In plain English:</strong> Running <code>PoolLab.java</code> locally with 80 worker threads and 400 requests proves all three lessons on real JFR recordings: leaking HTTP inside checkout collapses throughput <strong>9.0x</strong>, and oversizing the pool to 80 slows throughput <strong>3.0x</strong> while showing <strong>zero</strong> pool wait time!</div>
+
+      <div class="terms-strip">
+        <span class="terms-strip-label">Terms in this section:</span>
+        <span class="term-chip"><strong><code>Semaphore</code></strong> (zero-dependency AQS pool stand-in emitting real <code>jdk.ThreadPark</code> events)</span>
+        <span class="term-chip">&middot; <strong><code>p50 / p95 / p99</code></strong> (median, 95th, and 99th percentile request latency)</span>
+        <span class="term-chip">&middot; <strong><code>poolAcquireParks</code></strong> (<code>jdk.ThreadPark</code> events specifically inside <code>tryAcquire</code>)</span>
+      </div>
+
+      <h4>Measured OpenJDK 21 Results (80 Workers, 400 Requests, 250 ms Timeout)</h4>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 640 162" width="640" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Measured PoolLab.java wall time and throughput: right-sized pool 8 finishes in 249 ms at 1606 req/s, oversized pool 80 takes 748 ms at 535 req/s with 0 acquire parks, and leaked HTTP hold takes 1174 ms at 179 req/s with 190 timeouts">
+          <rect x="12" y="10" width="616" height="142" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="320" y="30" text-anchor="middle" font-size="8.6" font-weight="700" fill="#003366">Wall-Clock Time to Complete 400 Requests (lower is better)</text>
+
+          <!-- right -->
+          <text x="26" y="61" font-size="7.8" font-weight="700" fill="#1c5b2a">right (pool=8)</text>
+          <rect x="128" y="48" width="90" height="22" rx="3" fill="#eaf4ec" stroke="#1c5b2a"/>
+          <text x="226" y="63" font-size="7.4" font-weight="700" fill="#1c5b2a">249 ms · 1,606 req/s · 0 timeouts · p50 5 ms</text>
+
+          <!-- oversized -->
+          <text x="26" y="96" font-size="7.8" font-weight="700" fill="#8f5600">oversized (80)</text>
+          <rect x="128" y="83" width="270" height="22" rx="3" fill="#fef6df" stroke="#b45309"/>
+          <text x="406" y="98" font-size="7.4" font-weight="700" fill="#8f5600">748 ms · 535 req/s · p50 150 ms!</text>
+
+          <!-- leak -->
+          <text x="26" y="131" font-size="7.8" font-weight="700" fill="#a61b1b">leak (pool=8)</text>
+          <rect x="128" y="118" width="424" height="22" rx="3" fill="#fef2f2" stroke="#dc2626"/>
+          <text x="340" y="133" text-anchor="middle" font-size="7.4" font-weight="700" fill="#991b1b">1,174 ms · 179 req/s · 190 TIMEOUTS (47.5% failed!)</text>
+        </svg>
+      </div>
+
+      <table class="guide-table">
+        <tr><th>Mode</th><th>Pool</th><th>OK / Timeout</th><th>Throughput</th><th>p50 / p99</th><th>Acquire Wait (JFR)</th></tr>
+        <tr><td><strong><code>right</code></strong></td><td><code>8</code></td><td><code>400 / 0</code></td><td><strong><code>1,606 req/s</code></strong></td><td><code>5 / 189 ms</code></td><td><code>146</code> parks (<code>15.8 s</code> sum)</td></tr>
+        <tr><td><strong><code>oversized</code></strong></td><td><code>80</code></td><td><code>400 / 0</code></td><td><code>535 req/s</code></td><td><strong><code>150 / 153 ms</code></strong></td><td><strong><code>0</code> parks (<code>0 s</code>!)</strong></td></tr>
+        <tr><td><strong><code>leak</code></strong></td><td><code>8</code></td><td><code>210 / 190</code></td><td><code>179 req/s</code></td><td><code>250 / 291 ms</code></td><td><strong><code>344</code> parks (<code>73.3 s</code> sum)</strong></td></tr>
+      </table>
+
+      <h4>Real Side-by-Side JMC Capture: <code>pool-leak.jfr</code> vs. <code>pool-right.jfr</code> (Threads Tab)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/jmc-pool-threads.jpg" alt="JDK Mission Control side-by-side Threads view comparing pool-leak.jfr solid gray parked worker threads across ~1.2 seconds against pool-right.jfr completing in ~250 milliseconds with steady green active slices" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+      <p class="fig-caption">Click to expand and compare the bottom timestamps! Left (<code>pool-leak.jfr</code>, <code>17.377</code> to <code>18.824</code>): the <code>pool-1-thread-*</code> burst stretches ~<strong>1.2 s</strong> as a solid wall of gray (parked/waiting) with tiny green slivers as threads briefly grab a socket or time out at 250 ms. Right (<code>pool-right.jfr</code>, <code>16.573</code> to <code>17.120</code>): the exact same 400-request burst finishes in ~<strong>250 ms</strong> (<code>16.850</code> to <code>17.100</code>) with steady green active slices marching cleanly across the worker pool.</p>
+
+      <h4>Second JMC Capture: <code>pool-oversized.jfr</code> (pool=80) vs. <code>pool-right.jfr</code> (pool=8)</h4>
+      <div class="svg-wrap" style="padding:8px;">
+        <img src="img/jmc-pool-oversized.jpg" alt="JDK Mission Control side-by-side Threads view comparing pool-oversized.jfr showing 5 slow ~150 ms synchronized waves across ~750 ms against pool-right.jfr finishing cleanly in ~250 ms" style="display:block;width:100%;height:auto;border-radius:6px;" />
+      </div>
+      <p class="fig-caption">Spot the 5 evenly spaced notches on the left (<code>pool-oversized.jfr</code>, <code>19.41</code> to <code>20.16</code> = <strong>~750 ms</strong>): every one of the 80 workers grabbed a connection instantly (<strong>0</strong> <code>tryAcquire</code> waits!), then stalled in 5 identical <strong>~150 ms</strong> waves inside the contended database. Compare with <code>pool-right.jfr</code> (right): <strong>~250 ms</strong> total, <strong>3x faster</strong>.</p>
+
+      <div class="callout-watchout"><strong>Common Trap (The <code>avgWait = 0 ms</code> Blind Spot):</strong> Look at <code>oversized (pool=80)</code>: HikariCP acquire wait looks <em>perfect</em> (<code>0</code> <code>tryAcquire</code> parks!), yet median latency exploded <strong>30x</strong> (<code>5 ms &rarr; 150 ms</code>) because the database is choking! Never monitor pool wait time without also monitoring database CPU, locks, and query latency.</div>
+
+      <h4>How to Verify It</h4>
+      <pre><code>java -Xms512m -Xmx512m -XX:StartFlightRecording=filename=pool-right.jfr,settings=profile,dumponexit=true jvm/lab/PoolLab.java right
+java -Xms512m -Xmx512m -XX:StartFlightRecording=filename=pool-leak.jfr,settings=profile,dumponexit=true jvm/lab/PoolLab.java leak
+java -Xms512m -Xmx512m -XX:StartFlightRecording=filename=pool-oversized.jfr,settings=profile,dumponexit=true jvm/lab/PoolLab.java oversized
+open -a "JDK Mission Control" pool-right.jfr pool-leak.jfr</code></pre>
+    `,
+    tip: "Zero pool wait time does not mean your system is healthy: it may just mean you pushed the queue from HikariCP straight into Postgres CPU and locks.",
+    selfCheck: [
+      { q: "Why did oversized (pool=80) show 0 tryAcquire parks in JFR yet finish 3x slower than right (pool=8)?", a: "Every thread immediately grabbed a connection without queuing in Java, then piled onto the simulated database where contention stretched each query and pushed p50 from 5 ms to 150 ms." },
+      { q: "Why did leak mode drop from 1,606 req/s to 179 req/s and time out 190 of 400 requests?", a: "Holding each connection across a 36 ms external HTTP call multiplied hold time 10x (4 ms to 40 ms), keeping all 8 slots saturated and driving max park wait past the 250 ms timeout." },
+      { q: "Which two dashboards must you place side by side when tuning HikariCP in production?", a: "Application pool wait/active metrics (Micrometer + jdk.ThreadPark) paired with database active sessions, CPU, and query latency (pg_stat_activity / DB metrics)." }
+    ]
   }
 ];
