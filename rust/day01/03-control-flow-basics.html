@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 1.3: Control Flow Basics &amp; Functions &middot; Day 01</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 01</a>
+        <span>&middot;</span>
+        <span>Topic 1.3</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 01 &middot; Topic 1.3 of 1.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Control Flow Basics &amp; <span class="accent">Functions</span></h1>
+      <p class="hero-intro">Rust is <strong>expression-oriented</strong>: unlike Java or C where <code>if</code> and blocks are statements that return nothing, almost every construct in Rust produces a value. Master lexical scopes, shadowing, trailing semicolons, <code>if</code>/<code>match</code>/<code>loop</code> expressions, loop labels, functions returning <code>()</code>, core macros, and the <code>day1_collatz</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day1_collatz Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 1.3</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Blocks, Shadowing &amp; Expressions</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Conditionals: if Expressions</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Pattern Matching: match Expressions</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Loops: loop, while, for &amp; Labels</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Functions &amp; Unit Type ()</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Standard Library Macros</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Exercise: Collatz (day1_collatz)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Blocks, Scopes, Shadowing &amp; Expressions</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Curly braces <code>{ ... }</code> create a scope <em>and</em> evaluate to their final line. Leave off the trailing semicolon to return the value; add a semicolon and the block evaluates to the <strong>0-byte unit type <code>()</code></strong>.</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 182" width="100%" role="img" aria-label="Comparison showing block ending with a + b returning 35 i32 versus block ending with a + b; returning 0-byte unit type ()">
+          <rect x="8" y="8" width="664" height="166" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">EXPRESSIONS VS. STATEMENTS (THE TRAILING SEMICOLON RULE)</text>
+
+          <rect x="24" y="46" width="308" height="72" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="40" y="69" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">let result = { let a = 10; let b = 25; a + b };</text>
+          <rect x="40" y="81" width="276" height="24" rx="4" fill="#ffffff" stroke="#8ec49e"/>
+          <text x="178" y="97" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">No semicolon -&gt; expression -&gt; 35 (i32)</text>
+
+          <rect x="348" y="46" width="308" height="72" rx="7" fill="#fbeaea" stroke="#d4806e" stroke-width="1.5"/>
+          <text x="364" y="69" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8f2f1e">let result = { let a = 10; let b = 25; a + b; };</text>
+          <rect x="364" y="81" width="276" height="24" rx="4" fill="#ffffff" stroke="#d99a8e"/>
+          <text x="502" y="97" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8f2f1e">With semicolon -&gt; statement -&gt; () (0 bytes!)</text>
+
+          <rect x="24" y="128" width="632" height="32" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="340" y="148" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#1e3563">Almost every construct in Rust is an expression: blocks { }, if/else, match, and even loop { break val; }!</text>
+        </svg>
+      </div>
+
+      <h3>1.1 Lexical Scopes &amp; Shadowing</h3>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Lexical scope lifetime</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let x = 10;
+    {
+        let y = 20;
+        println!("Inner scope: x = {x}, y = {y}");
+    }
+    // println!("y = {y}"); // COMPILE ERROR: out of scope!
+}</code></pre>
+          <div class="code-output">Inner scope: x = 10, y = 20</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Variable shadowing (new type OK!)</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let spaces = "   ";       // &amp;str
+    let spaces = spaces.len(); // shadowed as usize!
+    println!("Number of spaces: {spaces}");
+}</code></pre>
+          <div class="code-output">Number of spaces: 3</div>
+        </div>
+      </div>
+
+      <p><strong>Shadowing vs. <code>mut</code>:</strong> With <code>let mut</code>, the binding's type can never change (<code>spaces = spaces.len()</code> fails to compile). With shadowing, you create a fresh binding that can change both <strong>type</strong> and <strong>mutability</strong> without awkward names like <code>spaces_str</code> and <code>spaces_len</code>.</p>
+
+      <h3>1.2 Block Expression Return</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Returning a value from a block</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let result = {
+        let a = 10;
+        let b = 25;
+        a + b // NO semicolon: evaluates to 35!
+    };
+    let unit = {
+        let a = 10;
+        let b = 25;
+        let _ = a + b; // Statement ends with `;` -&gt; block evaluates to ()
+    };
+    println!("result: {result}, unit: {unit:?}");
+}</code></pre>
+        <div class="code-output">result: 35, unit: ()</div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Conditionals: <code>if</code> Expressions</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Rust skips parentheses around the condition (<code>if score &gt;= 90</code>) and skips Java/C's ternary operator (<code>cond ? a : b</code>) because <code>if / else</code> already evaluates to a value!</p>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> if / else if / else returning a char</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let score = 85;
+
+    let grade = if score &gt;= 90 {
+        'A'
+    } else if score &gt;= 80 {
+        'B'
+    } else {
+        'C'
+    }; // Semicolon closes the `let` statement
+
+    println!("Grade: {grade}");
+}</code></pre>
+        <div class="code-output">Grade: B</div>
+      </div>
+
+      <div class="callout-warn"><strong>Branch Type Consistency:</strong> Every branch must evaluate to the <strong>exact same concrete type</strong>. Writing <code>let val = if true { 10 } else { "hello" };</code> fails at compile time (<code>i32</code> vs. <code>&amp;str</code>). Also, conditions must be strictly <code>bool</code> (integers are never truthy or falsy).</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Pattern Matching: <code>match</code> Expressions</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p><code>match</code> replaces C/Java <code>switch</code> statements with compile-time exhaustiveness checking and zero accidental fall-through:</p>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Exhaustive match expression</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let number = 3;
+
+    let description = match number {
+        1 =&gt; "one",
+        2 =&gt; "two",
+        3 =&gt; "three",
+        _ =&gt; "something else", // `_` is the wildcard / catch-all arm
+    };
+
+    println!("{number} is {description}");
+}</code></pre>
+        <div class="code-output">3 is three</div>
+      </div>
+
+      <ul>
+        <li><strong>Exhaustive:</strong> The compiler rejects any <code>match</code> that misses a possible value or enum variant.</li>
+        <li><strong>No fall-through:</strong> Each arm runs independently (no forgotten <code>break;</code> bugs like C/Java <code>switch</code>).</li>
+        <li><strong>Evaluates to a value:</strong> Every arm must produce the same type.</li>
+      </ul>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Loops: <code>loop</code>, <code>while</code>, <code>for</code> &amp; Labels</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 144" width="100%" role="img" aria-label="Rust three loop constructs: loop (infinite, returns value via break), while (conditional), and for (iterator or range 0..5 vs 1..=5)">
+          <rect x="8" y="8" width="664" height="128" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">RUST'S THREE LOOP CONSTRUCTS</text>
+
+          <rect x="24" y="46" width="204" height="74" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="126" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1e3563">loop { ... }</text>
+          <text x="126" y="88" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#1e3563">Runs until explicit break</text>
+          <text x="126" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#2c4980">break val; returns value!</text>
+
+          <rect x="238" y="46" width="204" height="74" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="340" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#85450b">while cond { ... }</text>
+          <text x="340" y="88" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#85450b">Runs while cond is true</text>
+          <text x="340" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#85450b">Always evaluates to ()</text>
+
+          <rect x="452" y="46" width="204" height="74" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="554" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#185227">for x in iter { ... }</text>
+          <text x="554" y="88" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">0..5 (excl) | 1..=5 (incl)</text>
+          <text x="554" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">Uses IntoIterator trait</text>
+        </svg>
+      </div>
+
+      <h3>4.1 Returning Values from <code>loop</code> &amp; Conditional <code>while</code></h3>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> break returns a value from loop</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let mut counter = 0;
+
+    let result = loop {
+        counter += 1;
+        if counter == 10 {
+            break counter * 2; // returns 20!
+        }
+    };
+
+    println!("Result from loop: {result}");
+}</code></pre>
+          <div class="code-output">Result from loop: 20</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> while countdown</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let mut n = 5;
+    while n &gt; 0 {
+        println!("{n}...");
+        n -= 1;
+    }
+    println!("Liftoff!");
+}</code></pre>
+          <div class="code-output">5...
+4...
+3...
+2...
+1...
+Liftoff!</div>
+        </div>
+      </div>
+
+      <h3>4.2 Ranges with <code>for</code> &amp; Nested Loop Labels</h3>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Exclusive vs. inclusive ranges</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    // Exclusive: 0, 1, 2, 3, 4
+    for i in 0..5 {
+        print!("{i} ");
+    }
+    println!();
+
+    // Inclusive: 1, 2, 3, 4, 5
+    for i in 1..=5 {
+        print!("{i} ");
+    }
+    println!();
+}</code></pre>
+          <div class="code-output">0 1 2 3 4 
+1 2 3 4 5 </div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Breaking an outer loop via label</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    'outer: for x in 0..5 {
+        for y in 0..5 {
+            if x * y &gt; 6 {
+                println!("Break at x={x}, y={y}");
+                break 'outer;
+            }
+        }
+    }
+}</code></pre>
+          <div class="code-output">Break at x=2, y=4</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Loop Labels vs. Lifetimes:</strong> Both loop labels (<code>'outer: for ...</code>, <code>break 'outer</code>) and generic lifetime parameters (<code>'a</code>, covered on Day 3) start with a single quote <code>'</code>, yet they live in totally separate namespaces and mean completely different things.</div>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Functions &amp; The Unit Type <code>()</code></h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <ul>
+        <li>Every parameter type must be explicitly annotated.</li>
+        <li>Return types follow <code>-&gt; Type</code>; omit the final semicolon to return implicitly.</li>
+        <li>Functions without <code>-&gt; Type</code> implicitly return the 0-byte unit type <code>()</code> (avoid writing <code>-&gt; ()</code> explicitly; Clippy flags it with <code>unused_unit</code>).</li>
+      </ul>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Recursive gcd with implicit return</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn gcd(a: u32, b: u32) -&gt; u32 {
+    if b == 0 {
+        a
+    } else {
+        gcd(b, a % b)
+    }
+}
+
+fn main() {
+    println!("gcd(143, 52) = {}", gcd(143, 52));
+}</code></pre>
+          <div class="code-output">gcd(143, 52) = 13</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Implicit unit return ()</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn print_greeting(name: &amp;str) {
+    println!("Hello, {name}!");
+}
+
+fn main() {
+    let unit: () = print_greeting("Rustacean");
+    println!("Returned unit: {unit:?}");
+}</code></pre>
+          <div class="code-output">Hello, Rustacean!
+Returned unit: ()</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Forward-Referenced Types:</strong> <code>&amp;str</code> (borrowed string slice) and <code>String</code> (owned heap string) appear in a few examples here and are unpacked completely in Topic 1.5.</div>
+    </article>
+
+    <!-- Section 6 -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. Standard Library Macros</h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+      <p>Macros end with <code>!</code> and generate code at compile time. These 8 show up constantly in everyday Rust:</p>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Macro</th><th>What It Does</th></tr>
+          <tr><td><code>println!(...)</code></td><td>Prints formatted text + newline to <code>stdout</code>.</td></tr>
+          <tr><td><code>eprintln!(...)</code></td><td>Prints formatted text + newline to <code>stderr</code>.</td></tr>
+          <tr><td><code>format!(...)</code></td><td>Builds an owned heap-allocated <code>String</code> with formatted text.</td></tr>
+          <tr><td><code>dbg!(expr)</code></td><td>Prints file, line, expression, and value to <code>stderr</code>, then returns the value!</td></tr>
+          <tr><td><code>todo!(...)</code></td><td>Marks unfinished code; compiles cleanly, panics if reached at runtime.</td></tr>
+          <tr><td><code>unreachable!(...)</code></td><td>Marks a branch that should never execute; panics if reached.</td></tr>
+          <tr><td><code>assert!(cond)</code></td><td>Panics when the boolean expression is <code>false</code>.</td></tr>
+          <tr><td><code>assert_eq!(a, b)</code></td><td>Panics when <code>a != b</code>, printing both values.</td></tr>
+        </table>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What does <code>let r = { let a = 10; let b = 25; a + b; };</code> assign to <code>r</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">The 0-byte unit type <code>()</code>, because the trailing semicolon turns <code>a + b</code> into a statement.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> How does shadowing differ from <code>let mut</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>let mut</code> mutates the value while locking the type; shadowing binds a brand-new variable that can change both type and mutability.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What values does <code>for i in 1..=5</code> visit vs. <code>for i in 0..5</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>1..=5</code> is inclusive (<code>1, 2, 3, 4, 5</code>); <code>0..5</code> is exclusive on the upper bound (<code>0, 1, 2, 3, 4</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>dbg!(expr)</code> return after printing?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">It returns the value of <code>expr</code> itself, so you can wrap sub-expressions inline while debugging!</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Collatz Sequence (<code>day1_collatz</code>)</h2>
+        <span class="sec-num lab">Lab 1.3</span>
+      </div>
+      <p>The <strong>Collatz sequence</strong> (3n + 1 problem) starts from any positive integer <code>n</code>:</p>
+      <ul>
+        <li>If <code>n == 1</code>, stop.</li>
+        <li>If <code>n</code> is even, next term is <code>n / 2</code>.</li>
+        <li>If <code>n</code> is odd, next term is <code>3 * n + 1</code>.</li>
+      </ul>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 96" width="100%" role="img" aria-label="Collatz sequence starting at 3: 3 to 10 to 5 to 16 to 8 to 4 to 2 to 1 with total length 8">
+          <rect x="8" y="8" width="664" height="80" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="24" y="30" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#2c4980">TRACE FOR n = 3  (TOTAL LENGTH = 8 TERMS)</text>
+          <rect x="24" y="42" width="54" height="32" rx="6" fill="#eef2fb" stroke="#7d97cc"/><text x="51" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1e3563">3</text>
+          <text x="90" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#5d584f">-&gt;</text>
+          <rect x="102" y="42" width="54" height="32" rx="6" fill="#ffffff" stroke="#c8c1b2"/><text x="129" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#272522">10</text>
+          <text x="168" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#5d584f">-&gt;</text>
+          <rect x="180" y="42" width="54" height="32" rx="6" fill="#ffffff" stroke="#c8c1b2"/><text x="207" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#272522">5</text>
+          <text x="246" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#5d584f">-&gt;</text>
+          <rect x="258" y="42" width="54" height="32" rx="6" fill="#ffffff" stroke="#c8c1b2"/><text x="285" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#272522">16</text>
+          <text x="324" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#5d584f">-&gt;</text>
+          <rect x="336" y="42" width="54" height="32" rx="6" fill="#ffffff" stroke="#c8c1b2"/><text x="363" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#272522">8</text>
+          <text x="402" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#5d584f">-&gt;</text>
+          <rect x="414" y="42" width="54" height="32" rx="6" fill="#ffffff" stroke="#c8c1b2"/><text x="441" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#272522">4</text>
+          <text x="480" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#5d584f">-&gt;</text>
+          <rect x="492" y="42" width="54" height="32" rx="6" fill="#ffffff" stroke="#c8c1b2"/><text x="519" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#272522">2</text>
+          <text x="558" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#5d584f">-&gt;</text>
+          <rect x="570" y="42" width="54" height="32" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/><text x="597" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#185227">1</text>
+        </svg>
+      </div>
+
+      <p>Write <code>collatz_length(mut n: i32) -&gt; u32</code> returning the total number of terms from <code>n</code> through <code>1</code> inclusive (so <code>collatz_length(1) == 1</code> and <code>collatz_length(3) == 8</code>).</p>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day1_collatz</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">/// Determine the length of the Collatz sequence beginning at `n`.
+pub fn collatz_length(mut n: i32) -&gt; u32 {
+    todo!("Implement this function")
+}
+
+fn main() {
+    println!("Length of 11: {}", collatz_length(11)); // Expected: 15
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">
+        Initialize <code>let mut len = 1;</code> and loop with <code>while n &gt; 1</code> (NOT <code>while n != 1</code>, which loops forever on <code>n = 0</code>!). Inside the loop, assign <code>n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 };</code> and increment <code>len += 1;</code>.
+      </div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day1_collatz/src/lib.rs</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">pub fn collatz_length(mut n: i32) -&gt; u32 {
+    let mut len = 1;
+    while n &gt; 1 {
+        n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 };
+        len += 1;
+    }
+    len
+}
+
+fn main() {
+    assert_eq!(collatz_length(1), 1);
+    assert_eq!(collatz_length(2), 2);
+    assert_eq!(collatz_length(3), 8);
+    assert_eq!(collatz_length(11), 15);
+    assert_eq!(collatz_length(27), 112);
+    // Non-positive inputs exit safely and return 1:
+    assert_eq!(collatz_length(0), 1);
+    assert_eq!(collatz_length(-42), 1);
+    println!("All Collatz tests passed!");
+}</code></pre>
+          <div class="code-output">All Collatz tests passed!</div>
+        </div>
+        <p style="font-size:0.89rem;"><strong>Why <code>mut n: i32</code> doesn't mutate the caller:</strong> <code>i32</code> implements <code>Copy</code> (Topic 1.4), so passing it duplicates its 4 bytes locally. And <code>while n &gt; 1</code> safely returns <code>1</code> for <code>n &lt;= 0</code> instead of hanging on <code>0</code> or entering negative cycles!</p>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Trailing Semicolon</div>
+        <div class="ex-q">What is the type and value of <code>r</code> in <code>let r = { let a = 10; let b = 25; a + b; };</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>35</code> (<code>i32</code>)</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>Some(35)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Compile error</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>()</code> (unit type)</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (D)</strong></p><p>The semicolon after <code>a + b;</code> converts the expression into a statement, so the block returns the 0-byte unit type <code>()</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Shadowing</div>
+        <div class="ex-q">What happens when compiling <code>let spaces = "   "; let spaces = spaces.len();</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Fails (missing <code>mut</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Succeeds (<code>usize</code> value <code>3</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Fails (cannot change type).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Keeps <code>spaces</code> as <code>&amp;str</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (B)</strong></p><p>Shadowing declares a new binding with the same name, letting both type (<code>&amp;str</code> to <code>usize</code>) and mutability change cleanly.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; if Expression</div>
+        <div class="ex-q">Why does <code>let val = if true { 10 } else { "hello" };</code> fail to compile?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Branches return different types.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Missing parentheses around <code>true</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>if</code> cannot assign to <code>let</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>String literals need <code>mut</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Every branch of an <code>if</code> expression must evaluate to the exact same concrete type (here <code>i32</code> vs. <code>&amp;str</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; loop Return</div>
+        <div class="ex-q">What does <code>x</code> equal after <code>let mut c = 0; let x = loop { c += 1; if c == 4 { break c * 3; } };</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>4</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>12</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>9</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Passing a value to <code>break c * 3;</code> exits the <code>loop</code> expression and evaluates to <code>12</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; match Exhaustiveness</div>
+        <div class="ex-q">What happens if a <code>match</code> on an <code>i32</code> omits the wildcard <code>_</code> arm (and doesn't cover every possible <code>i32</code>)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Silently evaluates to <code>()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Compile error (non-exhaustive).</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Falls through to the first arm.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Returns <code>None</code> automatically.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (B)</strong></p><p><code>match</code> is strictly exhaustive at compile time; missing cases are rejected before the program can run.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Loop Labels</div>
+        <div class="ex-q">Given nested loops <code>'outer: for x in 0..5 { for y in 0..5 { if x * y &gt; 6 { break 'outer; } } }</code>, at what <code>(x, y)</code> does it break?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>(3, 3)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>(1, 7)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>(2, 4)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>(2, 3)</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>For <code>x = 0, 1</code>, <code>x * y</code> never exceeds <code>4</code>. At <code>x = 2, y = 3</code> it is <code>6</code> (not <code>&gt; 6</code>). At <code>x = 2, y = 4</code> it is <code>8 &gt; 6</code>, breaking <code>'outer</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Macros</div>
+        <div class="ex-q">Which standard library macro prints a value, file, and line number to <code>stderr</code> <em>and</em> returns that value?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>dbg!(expr)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>eprintln!(expr)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>format!(expr)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>assert!(expr)</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>dbg!(expr)</code> logs the expression, its value, and source location to <code>stderr</code>, then passes the value right back through.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Collatz Edge Case</div>
+        <div class="ex-q">In <code>day1_collatz</code>, why is <code>while n &gt; 1</code> safer than <code>while n != 1</code> for an <code>i32</code> input?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>!=</code> cannot compare <code>i32</code> values.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>n &gt; 1</code> skips odd numbers.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>n != 1</code> fails to compile in Rust.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>n &lt;= 0</code> exits instead of looping.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>With <code>while n != 1</code>, <code>n = 0</code> spins forever (<code>0 -&gt; 0</code>) and negative numbers enter negative cycles. <code>while n &gt; 1</code> terminates immediately and returns <code>1</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="02-types-and-values.html">&larr; Topic 1.2: Types &amp; Variables</a>
+      <a href="../mod01-basics-java-to-rust.html#sec-3">Quick Review Sheet (&sect;1.3)</a>
+      <a href="04-tuples-and-arrays.html">Next: Topic 1.4: Tuples &amp; Arrays &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="topic.js?v=2"></script>
+</body>
+</html>

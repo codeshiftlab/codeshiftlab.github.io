@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 1.4: Tuples, Arrays &amp; Destructuring &middot; Day 01</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 01</a>
+        <span>&middot;</span>
+        <span>Topic 1.4</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 01 &middot; Topic 1.4 of 1.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Tuples, Arrays &amp; <span class="accent">Destructuring</span></h1>
+      <p class="hero-intro">Rust's two primitive compound types live directly inline on the stack with zero heap header: fixed-size homogeneous <strong>arrays</strong> (<code>[T; N]</code>) and heterogeneous <strong>tuples</strong> (<code>(T1, T2, ...)</code>). Learn memory layout vs. Java, bounds safety, turbofish syntax (<code>::&lt;T&gt;</code>), iteration, pattern destructuring, <code>Copy</code> auto-rules, and the <code>day1_nested_arrays</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day1_nested_arrays Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 1.4</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Arrays ([T; N]) &amp; Stack Layout</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Tuples, Unit Type () &amp; Turbofish</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Iterating Over Arrays</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Pattern Destructuring (.. &amp; @ ..)</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Matrix Transpose (day1_nested_arrays)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Arrays (<code>[T; N]</code>) &amp; Stack Memory Layout</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike Java where <code>byte[]</code> is a reference pointing to a heap object with a header and length field, a Rust array <code>[i8; 5]</code> sits <strong>flat right inside the stack frame (5 bytes total, zero indirection!)</strong>. Its length <code>N</code> is part of its compile-time type.</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 186" width="100%" role="img" aria-label="Memory layout comparison: Java byte array with stack reference pointing to heap object header plus length plus elements versus Rust [i8; 5] stored inline on the stack in 5 bytes">
+          <rect x="8" y="8" width="664" height="170" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">JAVA HEAP ARRAY VS. RUST STACK-INLINE [i8; 5]</text>
+
+          <rect x="24" y="46" width="308" height="118" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="40" y="68" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">Java: byte[] a = {99, 4, 3, 2, 1};</text>
+          <rect x="40" y="84" width="68" height="34" rx="4" fill="#ffffff" stroke="#e0b583"/>
+          <text x="74" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#85450b">ref ptr</text>
+          <line x1="108" y1="101" x2="136" y2="101" stroke="#9a5514" stroke-width="2"/>
+          <polygon points="132,97 140,101 132,105" fill="#9a5514"/>
+          <rect x="140" y="79" width="176" height="44" rx="5" fill="#ffffff" stroke="#e0b583"/>
+          <text x="228" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">[header 12B | len 4B]</text>
+          <text x="228" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#151412">[ 99 | 4 | 3 | 2 | 1 ]</text>
+          <text x="40" y="148" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#85450b">Heap allocation + pointer hop</text>
+
+          <rect x="348" y="46" width="308" height="118" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="364" y="68" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">Rust: let a: [i8; 5] = [99, 4, 3, 2, 1];</text>
+          <text x="364" y="88" font-family="Noto Sans, sans-serif" font-size="9" fill="#185227">Directly inside stack frame (no pointer!):</text>
+          <rect x="364" y="96" width="54" height="32" rx="3" fill="#ffffff" stroke="#5fa675"/><text x="391" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">99</text>
+          <rect x="418" y="96" width="54" height="32" rx="3" fill="#ffffff" stroke="#5fa675"/><text x="445" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">4</text>
+          <rect x="472" y="96" width="54" height="32" rx="3" fill="#ffffff" stroke="#5fa675"/><text x="499" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">3</text>
+          <rect x="526" y="96" width="54" height="32" rx="3" fill="#ffffff" stroke="#5fa675"/><text x="553" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">2</text>
+          <rect x="580" y="96" width="54" height="32" rx="3" fill="#ffffff" stroke="#5fa675"/><text x="607" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">1</text>
+          <text x="364" y="148" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">Exactly 5 bytes total. Zero heap cost!</text>
+        </svg>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Declaring &amp; mutating an array</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let mut a: [i8; 5] = [5, 4, 3, 2, 1];
+    println!("Array: {a:?}");
+
+    a[0] = 99;
+    println!("Updated: {a:?}");
+    println!("Size: {} B", std::mem::size_of_val(&amp;a));
+}</code></pre>
+          <div class="code-output">Array: [5, 4, 3, 2, 1]
+Updated: [99, 4, 3, 2, 1]
+Size: 5 B</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Repeat initialization syntax</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    // 1024 zeroes directly on the stack
+    let buffer = [0u8; 1024];
+    println!("buffer len = {}", buffer.len());
+    println!("first = {}, last = {}", buffer[0], buffer[1023]);
+}</code></pre>
+          <div class="code-output">buffer len = 1024
+first = 0, last = 0</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Why <code>{a:?}</code> instead of <code>{a}</code>?</strong> Standard <code>{}</code> requires the human-facing <code>Display</code> trait, which arrays and tuples skip (no single universal user-facing format exists). Use <code>{:?}</code> (or <code>{:#?}</code> for pretty multi-line output), which uses the <code>Debug</code> trait implemented automatically whenever elements implement <code>Debug</code>.</div>
+
+      <h3>Key Array Rules &amp; Bounds Safety</h3>
+      <ul>
+        <li><strong>Length is part of the type:</strong> <code>[u8; 3]</code> and <code>[u8; 4]</code> are completely distinct types and cannot be swapped.</li>
+        <li><strong>Fixed size (no push/pop):</strong> Use <code>Vec&lt;T&gt;</code> whenever the collection needs to grow or shrink dynamically.</li>
+        <li><strong>Indexing requires <code>usize</code>:</strong> Constant out-of-bounds indices like <code>a[10]</code> fail at <strong>compile time</strong>; dynamic out-of-bounds indices safely <strong>panic</strong> at runtime (no C buffer-overflow UB). In release builds, LLVM eliminates bounds checks inside loops whenever safety is provable.</li>
+      </ul>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Tuples, Unit Type <code>()</code> &amp; Turbofish <code>::&lt;T&gt;</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>A <strong>tuple</strong> groups fixed-size values of <strong>different types</strong>. Access fields by dot-index (<code>t.0</code>, <code>t.1</code>, <code>t.2</code>):</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Heterogeneous tuple</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let t: (i32, f64, &amp;str) = (500, 6.4, "rust");
+
+    println!("Integer: {}", t.0);
+    println!("Float:   {}", t.1);
+    println!("String:  {}", t.2);
+}</code></pre>
+          <div class="code-output">Integer: 500
+Float:   6.4
+String:  rust</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> 0-byte unit type () &amp; turbofish</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let unit: () = ();
+    // `::&lt;()&gt;` is "turbofish" syntax!
+    let bytes = std::mem::size_of::&lt;()&gt;();
+    println!("Size of (): {bytes} bytes");
+    println!("Unit value: {unit:?}");
+}</code></pre>
+          <div class="code-output">Size of (): 0 bytes
+Unit value: ()</div>
+        </div>
+      </div>
+
+      <p>The 0-element tuple <code>()</code> is a <strong>Zero-Sized Type (ZST)</strong> taking exactly <strong>0 bytes</strong> in memory and having only one possible value (<code>()</code>). Notice <code>::&lt;()&gt;</code>: the <strong>turbofish</strong> syntax specifies a generic type argument explicitly when Rust cannot infer it from function parameters.</p>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Iterating Over Arrays</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Direct loop vs. .iter().enumerate()</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let primes = [2, 3, 5, 7, 11];
+
+    for prime in primes {
+        print!("{prime} ");
+    }
+    println!();
+
+    // `.iter()` borrows `&amp;i32` without copying; `.enumerate()` adds `usize` index
+    for (index, prime) in primes.iter().enumerate() {
+        println!("primes[{index}] = {prime}");
+    }
+}</code></pre>
+        <div class="code-output">2 3 5 7 11 
+primes[0] = 2
+primes[1] = 3
+primes[2] = 5
+primes[3] = 7
+primes[4] = 11</div>
+      </div>
+
+      <div class="callout-note"><strong>Why can't you use <code>for x in tuple</code>?</strong> Tuple elements can have different types, whereas a <code>for</code> loop body needs a single uniform type for <code>x</code>.</div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Pattern Destructuring (<code>_</code>, <code>..</code>, <code>tail @ ..</code>)</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>Unpack tuples and arrays directly into named variables in a single <code>let</code> statement:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 124" width="100%" role="img" aria-label="Array destructuring let [head, second, tail @ ..] = [1, 2, 3, 4, 5] binding head to 1, second to 2, and tail to [3, 4, 5]">
+          <rect x="8" y="8" width="664" height="108" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="30" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">let [head, second, tail @ ..] = [1, 2, 3, 4, 5];</text>
+
+          <rect x="26" y="46" width="108" height="48" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="80" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">head = 1</text>
+          <text x="80" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">i32</text>
+
+          <rect x="148" y="46" width="118" height="48" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="207" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">second = 2</text>
+          <text x="207" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">i32</text>
+
+          <rect x="280" y="46" width="374" height="48" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="467" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">tail = [3, 4, 5]   (bound with `tail @ ..`)</text>
+          <text x="467" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">[i32; 3]  |  use bare `..` to discard remaining items</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Tuple &amp; array destructuring</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    // 1. Tuples
+    let triple = (10, 20, 30);
+    let (x, y, z) = triple;
+    let (first, _, last) = triple;     // `_` ignores one item
+    let (only_first, ..) = triple;     // `..` ignores remaining items
+    println!("x={x}, y={y}, z={z} | first={first}, last={last}, only_first={only_first}");
+
+    // 2. Arrays with rest patterns (`..` and `tail @ ..`)
+    let numbers = [1, 2, 3, 4, 5];
+    let [head, second, tail @ ..] = numbers;
+    let [start, .., end] = numbers;
+    println!("head={head}, second={second}, tail={tail:?}");
+    println!("start={start}, end={end}");
+}</code></pre>
+        <div class="code-output">x=10, y=20, z=30 | first=10, last=30, only_first=10
+head=1, second=2, tail=[3, 4, 5]
+start=1, end=5</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Are <code>[u8; 3]</code> and <code>[u8; 4]</code> compatible types?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">No! Fixed length <code>N</code> is part of the compile-time array type.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> How many bytes does the unit type <code>()</code> occupy?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>0</code> bytes (a Zero-Sized Type, ZST).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What is turbofish syntax used for?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>::&lt;T&gt;</code> specifies a generic type argument explicitly when Rust cannot infer it from function parameters (e.g., <code>std::mem::size_of::&lt;()&gt;()</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>..</code> do vs. <code>tail @ ..</code> in destructuring?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Bare <code>..</code> ignores the remaining items; <code>tail @ ..</code> binds the remaining elements to <code>tail</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Matrix Transposition (<code>day1_nested_arrays</code>)</h2>
+        <span class="sec-num lab">Lab 1.4</span>
+      </div>
+      <p>Nesting arrays gives you multi-dimensional matrices on the stack (<code>[[i32; 3]; 3]</code> = 36 bytes total, zero heap allocation). Implement <code>transpose</code> to flip rows and columns:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 124" width="100%" role="img" aria-label="3x3 matrix transpose flipping rows [1,2,3], [4,5,6], [7,8,9] into columns [1,4,7], [2,5,8], [3,6,9]">
+          <rect x="8" y="8" width="664" height="108" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <rect x="112" y="22" width="166" height="80" rx="7" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="195" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1e3563">1   2   3</text>
+          <text x="195" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#1e3563">4   5   6</text>
+          <text x="195" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#1e3563">7   8   9</text>
+
+          <text x="340" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#9a5514">transpose -&gt;</text>
+
+          <rect x="402" y="22" width="166" height="80" rx="7" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="485" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#185227">1   4   7</text>
+          <text x="485" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#185227">2   5   8</text>
+          <text x="485" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#185227">3   6   9</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day1_nested_arrays</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">pub fn transpose(matrix: [[i32; 3]; 3]) -&gt; [[i32; 3]; 3] {
+    todo!("Implement matrix transpose")
+}
+
+fn main() {
+    let matrix = [
+        [101, 102, 103],
+        [201, 202, 203],
+        [301, 302, 303],
+    ];
+    println!("Transposed: {:?}", transpose(matrix));
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">
+        Initialize <code>let mut result = [[0; 3]; 3];</code> and loop <code>for i in 0..3 { for j in 0..3 { result[j][i] = matrix[i][j]; } }</code>.
+      </div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day1_nested_arrays/src/lib.rs</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">pub fn transpose(matrix: [[i32; 3]; 3]) -&gt; [[i32; 3]; 3] {
+    let mut result = [[0; 3]; 3];
+    for i in 0..3 {
+        for j in 0..3 {
+            result[j][i] = matrix[i][j];
+        }
+    }
+    result
+}
+
+fn main() {
+    let matrix = [
+        [101, 102, 103],
+        [201, 202, 203],
+        [301, 302, 303],
+    ];
+    let transposed = transpose(matrix);
+    assert_eq!(transposed[0], [101, 201, 301]);
+    assert_eq!(transposed[1], [102, 202, 302]);
+    assert_eq!(transposed[2], [103, 203, 303]);
+    // Because [[i32; 3]; 3] is Copy, `matrix` is STILL usable here!
+    println!("Original[0] = {:?}, Transposed[0] = {:?}", matrix[0], transposed[0]);
+}</code></pre>
+          <div class="code-output">Original[0] = [101, 102, 103], Transposed[0] = [101, 201, 301]</div>
+        </div>
+        <p style="font-size:0.89rem;"><strong>Deep Dive (<code>Copy</code> auto-rule):</strong> Tuples and fixed-size arrays auto-implement <code>Copy</code> whenever all elements are <code>Copy</code>, so passing <code>matrix</code> duplicates its 36 bytes and leaves the original usable. Custom <code>struct</code>s and <code>enum</code>s (Topic 1.6) do <em>not</em> auto-implement <code>Copy</code> unless you opt in with <code>#[derive(Copy, Clone)]</code>.</p>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Memory Layout</div>
+        <div class="ex-q">How much memory does <code>let a: [i8; 5] = [5, 4, 3, 2, 1];</code> occupy, and where is it stored?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>21 bytes (heap header + 5 B)</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>5 bytes inline on stack</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>16 bytes (fat pointer)</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>24 bytes (ptr, len, cap)</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Fixed arrays sit flat in the stack frame with no pointer indirection or heap header: <code>5 * 1 byte = 5 bytes</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Array Type</div>
+        <div class="ex-q">Can you pass a <code>[u8; 4]</code> to a function expecting <code>[u8; 3]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Yes; Rust truncates the 4th byte.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Yes; arrays coerce to any size.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>No; length is part of the type.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Compiles, then panics at runtime.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p><code>[u8; 3]</code> and <code>[u8; 4]</code> are distinct compile-time types. Pass a slice <code>&amp;[u8]</code> (Topic 1.5) when a function should accept any length.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Bounds Checking</div>
+        <div class="ex-q">Given <code>let a = [1, 2, 3];</code>, what happens for constant <code>a[10]</code> vs. dynamic <code>a[idx]</code> (when <code>idx == 10</code>)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Constant fails compile; dynamic panics.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Both read adjacent stack memory (UB).</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Both return <code>0</code> safely.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Constant panics; dynamic fails compile.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Rust catches constant out-of-bounds indices at compile time and inserts runtime bounds checks for dynamic indices so out-of-bounds access panics safely.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Debug Formatting</div>
+        <div class="ex-q">Why does <code>println!("{a}");</code> fail on an array <code>a</code> while <code>println!("{a:?}");</code> succeeds?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>{}</code> only works on heap strings.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Arrays cannot be printed in debug mode.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>{:?}</code> converts the array to a <code>Vec</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Arrays implement <code>Debug</code>, not <code>Display</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>{}</code> uses the human-facing <code>Display</code> trait, which arrays and tuples skip. <code>{:?}</code> uses <code>Debug</code> (and <code>{:#?}</code> pretty-prints across lines).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Turbofish &amp; Unit</div>
+        <div class="ex-q">What does <code>std::mem::size_of::&lt;()&gt;()</code> evaluate to?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>0</code> bytes (ZST)</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>1</code> byte</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>4</code> bytes</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>8</code> bytes</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>The unit type <code>()</code> is a Zero-Sized Type occupying 0 bytes at runtime.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Iteration</div>
+        <div class="ex-q">What does <code>primes.iter().enumerate()</code> yield on each iteration?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>(item, index)</code> with owned copy</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>(index: i32, &amp;mut item)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>(index: usize, &amp;item)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Only the index as <code>usize</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>.iter()</code> borrows each element as <code>&amp;item</code> without copying, and <code>.enumerate()</code> wraps it with its zero-based <code>usize</code> index.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Destructuring</div>
+        <div class="ex-q">After <code>let [start, .., end] = [10, 20, 30, 40, 50];</code>, what are <code>start</code> and <code>end</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>10</code> and <code>[20, 30, 40, 50]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>10</code> and <code>50</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>[10]</code> and <code>[50]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Compile error (middle missing)</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Bare <code>..</code> skips any number of middle elements cleanly, binding <code>start = 10</code> and <code>end = 50</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Copy Auto-Rule</div>
+        <div class="ex-q">Why does <code>let matrix = [[1; 3]; 3]; transpose(matrix);</code> leave <code>matrix</code> usable afterward, while a custom <code>struct Pair { x: i32, y: i32 }</code> moves?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Arrays live on the heap with GC.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Structs cannot be stored on stack.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Arrays skip Rust ownership rules.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Structs must opt in to <code>Copy</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Arrays and tuples auto-implement <code>Copy</code> if all elements are <code>Copy</code>. Custom structs/enums must explicitly write <code>#[derive(Copy, Clone)]</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="03-control-flow-basics.html">&larr; Topic 1.3: Control Flow</a>
+      <a href="../mod01-basics-java-to-rust.html#sec-4">Quick Review Sheet (&sect;1.4)</a>
+      <a href="index.html">Next: Topic 1.5 (Coming Next) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="topic.js?v=2"></script>
+</body>
+</html>
