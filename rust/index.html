@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#faf8f4" />
-  <title>Rust &middot; PyO3 Bridge &amp; The Rust Book Track</title>
+  <title>Comprehensive Rust (Java &rarr; Rust) &middot; 7-Module Track</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -102,30 +102,30 @@
       <div class="eyebrow-bar">
         <a href="../">CodeShift Lab</a>
         <span>&middot;</span>
-        <span>Rust Track</span>
+        <span>Comprehensive Rust</span>
         <span>&middot;</span>
-        <span>Launchpad</span>
+        <span>7 Modules + Bridge</span>
       </div>
       <div class="nav-actions">
         <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
-        <a class="nav-btn primary" href="../python/day14-accelerating-python-with-rust-pyo3.html">Read Bridge &rarr;</a>
+        <a class="nav-btn primary" href="quiz.html">Sprint Quiz &rarr;</a>
       </div>
     </div>
   </header>
 
   <main>
     <div class="hero">
-      <div class="hero-eyebrow">Systems Performance &middot; PyO3 Bridge &rarr; The Rust Book</div>
-      <h1>Rust (PyO3 Bridge &amp; Core Track)</h1>
-      <p>Start with real Python-to-Rust acceleration benchmarks on HL7 v2 and FHIR R4 (16.4x to 24.7x on 200k records), then build deep mastery of ownership, borrowing, traits, lifetimes, and fearless concurrency.</p>
+      <div class="hero-eyebrow">Systems-Oriented Rust &middot; For Java &amp; Python Engineers</div>
+      <h1>Comprehensive Rust (Java &rarr; Rust)</h1>
+      <p>Ownership, borrowing, lifetimes, traits, concurrency, typestate, and unsafe Rust paired with Aquascope-style diagrams, rustc-verified puzzles, and the real PyO3 acceleration bridge.</p>
     </div>
 
     <div class="list" id="modList"></div>
   </main>
 
   <footer>
-    <span>CodeShift Lab &middot; Rust Track</span>
-    <span>Module 00 Bridge live &middot; 16 quiz questions</span>
+    <span>CodeShift Lab &middot; Comprehensive Rust</span>
+    <span>Mod. 00 Bridge + 1 of 7 modules live &middot; 32 quiz questions</span>
   </footer>
 
   <script>
@@ -136,7 +136,7 @@
         status: "live",
         statusLabel: "Live · 16 Qs",
         title: "Bridge: Accelerating Python With Rust (PyO3, HL7 v2 & FHIR R4)",
-        desc: "Shared capstone with Python Day 14: 90/10 hybrid architecture, PyO3 0.30 + maturin, py.detach() + rayon, zero-copy &str borrowing vs. Vec<String> copying, abi3 vs. free-threaded wheels (3.13t/3.14t), and measured Apple Silicon benchmarks.",
+        desc: "Shared capstone with Python Day 14: 90/10 hybrid architecture, PyO3 0.30 + maturin, py.detach() + rayon, Vec<String> copy trap vs. zero-copy &str slicing, abi3 vs. free-threaded wheels, and real Apple Silicon benchmarks (16.4x HL7 v2, 24.7x FHIR R4).",
         pills: ["PyO3 0.30", "maturin", "HL7 v2", "FHIR R4", "rayon", "7 SVGs"],
         labPill: "Real Benchmarks",
         href: "../python/day14-accelerating-python-with-rust-pyo3.html",
@@ -145,35 +145,63 @@
       },
       {
         num: "01",
-        status: "next",
-        statusLabel: "Next Up",
-        title: "Ownership, Moves, Borrowing & the Borrow Checker",
-        desc: "Stack vs. heap, move semantics, shared (&T) vs. exclusive (&mut T) references, NLL, and classic borrow-checker puzzles.",
-        pills: ["Ownership", "Borrowing", "Moves"]
+        status: "live",
+        statusLabel: "Live · 16 Qs",
+        title: "Basics: Types, Expressions, Slices & Algebraic Data (Java -> Rust)",
+        desc: "let vs. mut vs. shadowing, 4-byte char, debug-panic vs. release-wrap overflow, expression-oriented if/match/loop, stack-inline arrays, aliasing XOR mutability, 16-byte slice fat pointers, &str vs. String UTF-8 traps, Option<&T> niche, newtypes, and const vs. static.",
+        pills: ["Types", "Slices", "UTF-8", "Niche Opt", "6 SVGs"],
+        labPill: "5 Cargo Crates",
+        href: "mod01-basics-java-to-rust.html",
+        quizHref: "mod01-basics-java-to-rust.html#exercises",
+        quizLabel: "Exercises (16) →"
       },
       {
         num: "02",
-        status: "planned",
-        statusLabel: "Planned",
-        title: "Structs, Enums, Pattern Matching & Error Handling",
-        desc: "Algebraic data types, Option<T>, Result<T, E>, the ? operator, thiserror/anyhow, and zero-cost serde parsing.",
-        pills: ["Enums", "Result", "serde"]
+        status: "next",
+        statusLabel: "Next Up",
+        title: "Pattern Matching, Traits, Generics & Closures",
+        desc: "Destructuring match, methods & traits, generics with trait bounds, Fn/FnMut/FnOnce closures, and stdlib types/traits.",
+        pills: ["Traits", "Generics", "Closures", "Stdlib"]
       },
       {
         num: "03",
         status: "planned",
         statusLabel: "Planned",
-        title: "Traits, Generics, Lifetimes & Zero-Copy Parsing",
-        desc: "Static vs. dynamic dispatch, trait bounds, lifetime elision, &'a str zero-copy structs (like our FHIR R4 parser!), and iterators.",
-        pills: ["Traits", "Lifetimes", "Zero-Copy"]
+        title: "Memory Management, Ownership, Smart Pointers & Lifetimes",
+        desc: "Stack vs. heap, ownership moves, Box/Rc/Arc/RefCell, borrow checker rules, explicit lifetimes ('a), and slice lifetimes.",
+        pills: ["Ownership", "Smart Pointers", "Lifetimes"]
       },
       {
         num: "04",
         status: "planned",
         statusLabel: "Planned",
-        title: "Smart Pointers, Send/Sync, Rayon & Async Rust",
-        desc: "Box, Rc/Arc, RefCell/Mutex, why Rust eliminates data races at compile time, rayon work-stealing, and tokio async I/O.",
-        pills: ["Arc/Mutex", "Send/Sync", "rayon", "tokio"]
+        title: "Modules, Testing, Error Handling & Iterators",
+        desc: "Packages & visibility, unit/integration/doc tests, Result<T, E> & ?, thiserror/anyhow, iterators deep dive, and unsafe basics.",
+        pills: ["Modules", "Result", "Iterators", "Testing"]
+      },
+      {
+        num: "05",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Concurrency, Send/Sync & Async Rust",
+        desc: "Scoped threads, mpsc channels, Send/Sync compile-time safety, Arc<Mutex<T>>, async/await, select!, and cancellation pitfalls.",
+        pills: ["Send/Sync", "Channels", "Async", "tokio"]
+      },
+      {
+        num: "06",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Idiomatic Rust: Typestate, Capabilities & Macros",
+        desc: "API design, leveraging the type system, typestate state machines, borrow-checker invariants, token capabilities, and macros.",
+        pills: ["Typestate", "Invariants", "Macros"]
+      },
+      {
+        num: "07",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "Unsafe Deep Dive: Preconditions, MaybeUninit, Pin & FFI",
+        desc: "Safety invariants, uninitialized memory (MaybeUninit), pinning semantics (Pin), and sound C/Python FFI wrappers.",
+        pills: ["unsafe", "MaybeUninit", "Pin", "FFI"]
       }
     ];
 

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Module 01: Rust Basics (Java &rarr; Rust) &middot; Rust</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Module 01</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=1">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Module 01</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Module Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 1;
+    window.CHAPTER_META = {
+      titleHtml: 'Basics: Types, Slices &amp; <span class="accent">Algebraic Data</span>',
+      intro: "Immutability by default (let vs. mut vs. shadowing), 4-byte Unicode chars, debug-panic vs. release-wrap overflow, expression-oriented if/match/loop, stack-inline arrays vs. Java heap arrays, aliasing XOR mutability, 16-byte fat-pointer slices (&[T]), &str vs. String UTF-8 traps, enums with null-pointer niche optimization, zero-cost newtypes, and const vs. static.",
+      prevHref: "../python/day14-accelerating-python-with-rust-pyo3.html",
+      prevLabel: "Module 00: Python -> Rust Bridge",
+      appendixTitle: "Module 01 Quick Reference: Java &rarr; Rust &amp; Companion Exercises",
+      appendixLead: "All 5 Day-1 runnable Cargo exercise crates live in your local comprehensive-rust repository.",
+      appendixHtml: `
+        <table class="guide-table">
+          <tr><th>Java Concept</th><th>Rust Equivalent</th><th>Key Shift</th></tr>
+          <tr><td><code>final int x = 10;</code></td><td><code>let x = 10;</code></td><td>Immutable by default (add <code>mut</code> to change)</td></tr>
+          <tr><td><code>char c</code> (UTF-16, 2 B)</td><td><code>char c</code> (Unicode scalar, 4 B)</td><td>Raw byte is <code>u8</code>, never <code>char</code></td></tr>
+          <tr><td><code>int[] arr = new int[5];</code></td><td><code>let arr: [i32; 5] = ...;</code></td><td>Stack-inline, length is part of the type</td></tr>
+          <tr><td><code>cond ? a : b</code></td><td><code>if cond { a } else { b }</code></td><td>Almost everything is an expression</td></tr>
+          <tr><td><code>class UserId { long id; }</code></td><td><code>struct UserId(u64);</code></td><td>Zero-cost newtype (8 B, no heap header)</td></tr>
+          <tr><td><code>Optional&lt;Ref&gt;</code></td><td><code>Option&lt;&amp;T&gt;</code></td><td>Null-pointer niche: still 8 bytes!</td></tr>
+        </table>
+        <pre><code>cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci
+cargo test --manifest-path exercises/Cargo.toml -p day1_collatz
+cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays
+cargo test --manifest-path exercises/Cargo.toml -p day1_geometry
+cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=1"></script>
+  <script src="data/stage1.js?v=1"></script>
+  <script src="data/stage2.js?v=1"></script>
+  <script src="data/stage3.js?v=1"></script>
+  <script src="data/stage4.js?v=1"></script>
+  <script src="chapter.js?v=1"></script>
+</body>
+</html>
