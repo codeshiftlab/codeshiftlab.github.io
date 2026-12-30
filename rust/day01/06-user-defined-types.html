@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 1.6: User-Defined Types: Structs, Enums, const &amp; static &middot; Day 01</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 01</a>
+        <span>&middot;</span>
+        <span>Topic 1.6</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 01 &middot; Topic 1.6 of 1.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>User-Defined Types: <span class="accent">Structs, Enums, const &amp; static</span></h1>
+      <p class="hero-intro">Rust's data-modeling superpower: build expressive, type-safe domains with <strong>named structs</strong>, zero-cost <strong>tuple structs (newtypes)</strong>, and <strong>algebraic enums</strong> whose variants hold any payload, packed with compiler optimizations like the 8-byte <code>Option&lt;&amp;T&gt;</code> null-pointer niche. Ends with the full <code>day1_elevator</code> modeling lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day1_elevator Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 1.6</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Named Structs, Shorthand &amp; ..base</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Tuple Structs &amp; Newtypes</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Enums, Niche Opt &amp; match</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Type Aliases vs. Newtypes</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>const, const fn &amp; static</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Elevator Events (day1_elevator)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Named Structs, Shorthand &amp; Update Syntax (<code>..base</code>)</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Named structs group related fields under explicit names, like a Java class's data fields without methods or inheritance baked inside. Behavior attaches separately via <code>impl</code> (Day 2).</div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Named struct + mutating a field</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">struct Person {
+    name: String,
+    age: u8,
+}
+
+fn describe(person: &amp;Person) {
+    println!("{} is {} years old", person.name, person.age);
+}
+
+fn main() {
+    let mut peter = Person {
+        name: String::from("Peter"),
+        age: 27,
+    };
+    describe(&amp;peter);
+
+    peter.age = 28; // requires `mut peter`
+    describe(&amp;peter);
+}</code></pre>
+          <div class="code-output">Peter is 27 years old
+Peter is 28 years old</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Field init shorthand &amp; ..base</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">struct Person {
+    name: String,
+    age: u8,
+}
+
+fn create_person(name: String, age: u8) -&gt; Person {
+    Person { name, age } // shorthand!
+}
+
+fn main() {
+    let peter = create_person(String::from("Peter"), 27);
+    let alice = Person {
+        name: String::from("Alice"),
+        ..peter // copies `age` (u8 is Copy)
+    };
+    println!("{} ({}), {} ({})", alice.name, alice.age, peter.name, peter.age);
+}</code></pre>
+          <div class="code-output">Alice (27), Peter (27)</div>
+        </div>
+      </div>
+
+      <div class="callout-warn"><strong>Partial-Move Trap with <code>..base</code>:</strong> Struct update syntax <strong>moves</strong> any non-<code>Copy</code> field (like <code>String</code>) that you do <em>not</em> overwrite! Above, <code>peter.name</code> was replaced by <code>"Alice"</code> and <code>peter.age</code> is <code>Copy</code>, so <code>peter</code> stays usable. If <code>Person</code> also had an <code>email: String</code> field you didn't replace, <code>..peter</code> would move <code>peter.email</code> into <code>alice</code>, making <code>peter.email</code> (and <code>peter</code> as a whole) unusable afterward.</div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Tuple Structs &amp; The Newtype Pattern</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Tuple structs name the type while keeping fields positional (<code>p.0</code>, <code>p.1</code>). A single-field tuple struct is called a <strong>newtype</strong>: a distinct compile-time type with <strong>zero runtime overhead</strong>!</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 120" width="100%" role="img" aria-label="Comparison between Java wrapper class UserId on heap (16+ bytes with header) versus Rust tuple struct newtype struct UserId(u64) occupying only 8 bytes on stack">
+          <rect x="8" y="8" width="664" height="104" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="31" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">NEWTYPE ZERO-COST WRAPPER: JAVA VS. RUST</text>
+
+          <rect x="24" y="42" width="308" height="56" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="40" y="64" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">Java: class UserId { final long id; }</text>
+          <text x="40" y="84" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#85450b">Heap object: 12B header + 8B long = 24B (padded)</text>
+
+          <rect x="348" y="42" width="308" height="56" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="364" y="64" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Rust: struct UserId(u64);</text>
+          <text x="364" y="84" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">Inline stack: 8 bytes total (zero wrapper cost!)</text>
+        </svg>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Tuple struct</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">struct Point(i32, i32);
+
+fn main() {
+    let p = Point(10, 20);
+    println!("x = {}, y = {}", p.0, p.1);
+}</code></pre>
+          <div class="code-output">x = 10, y = 20</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Newtype prevents unit bugs!</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">struct Meters(f64);
+struct Miles(f64);
+
+fn calculate_speed(distance: Meters) {
+    println!("Speed over {} meters", distance.0);
+}
+
+fn main() {
+    calculate_speed(Meters(1000.0));
+    let _dist = Miles(5.0);
+    // calculate_speed(_dist); // COMPILE ERROR!
+}</code></pre>
+          <div class="code-output">Speed over 1000 meters</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Enums (Algebraic Data Types), Niche Opt &amp; <code>match</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Unlike C or classic Java enums that are mostly named constants, Rust enums are <strong>sum types (tagged unions)</strong>. Each variant can be a <strong>unit</strong> variant, a <strong>tuple</strong> variant, or a <strong>struct</strong> variant carrying rich heterogeneous data!</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 182" width="100%" role="img" aria-label="Enum memory layout with discriminant tag plus payload sized to largest variant, and Option&lt;&amp;i32&gt; occupying only 8 bytes via null pointer niche optimization">
+          <rect x="8" y="8" width="664" height="166" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">ENUM LAYOUT: TAGGED UNION &amp; NULL-POINTER NICHE OPTIMIZATION</text>
+
+          <rect x="24" y="46" width="632" height="54" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <rect x="38" y="57" width="150" height="32" rx="5" fill="#2c4980"/>
+          <text x="113" y="77" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#ffffff">Discriminant Tag</text>
+          <rect x="198" y="57" width="444" height="32" rx="5" fill="#ffffff" stroke="#a6b9df"/>
+          <text x="420" y="77" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#1e3563">Payload sized to largest variant (e.g. String = 24 B or Click { x, y } = 16 B)</text>
+
+          <rect x="24" y="110" width="308" height="50" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="40" y="131" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Option&lt;&amp;i32&gt; == 8 B  (Zero Overhead!)</text>
+          <text x="40" y="149" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#185227">0x0000... -&gt; None  |  non-zero -&gt; Some(&amp;i32)</text>
+
+          <rect x="348" y="110" width="308" height="50" rx="7" fill="#f3f1ec" stroke="#b9b09f" stroke-width="1.3"/>
+          <text x="364" y="131" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#272522">#[repr(Rust)] (default layout)</text>
+          <text x="364" y="149" font-family="Noto Sans, sans-serif" font-size="9" fill="#524d44">Compiler may reorder fields &amp; pack tags into niches</text>
+        </svg>
+      </div>
+
+      <h3>3.1 Null-Pointer Optimization (Niche Filling)</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Option&lt;&amp;i32&gt; takes ZERO extra bytes!</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">use std::mem::size_of;
+
+fn main() {
+    println!("size of &amp;i32:       {} bytes", size_of::&lt;&amp;i32&gt;());
+    println!("size of Option&lt;&amp;i32&gt;: {} bytes", size_of::&lt;Option&lt;&amp;i32&gt;&gt;());
+}</code></pre>
+        <div class="code-output">size of &amp;i32:       8 bytes
+size of Option&lt;&amp;i32&gt;: 8 bytes</div>
+      </div>
+
+      <h3>3.2 All 3 Enum Variant Kinds + Exhaustive <code>match</code></h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Unit, tuple &amp; struct variants destructured with match</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">enum WebEvent {
+    // 1. Unit variants (no payload)
+    PageLoad,
+    PageUnload,
+    // 2. Tuple variants (unnamed fields)
+    KeyPress(char),
+    Paste(String),
+    // 3. Struct variant (named fields)
+    Click { x: i64, y: i64 },
+}
+
+fn inspect(event: WebEvent) {
+    match event {
+        WebEvent::PageLoad         =&gt; println!("page loaded"),
+        WebEvent::PageUnload       =&gt; println!("page unloaded"),
+        WebEvent::KeyPress(c)      =&gt; println!("pressed '{c}'"),
+        WebEvent::Paste(text)      =&gt; println!("pasted \"{text}\""),
+        WebEvent::Click { x, y }   =&gt; println!("clicked at x={x}, y={y}"),
+    }
+}
+
+fn main() {
+    inspect(WebEvent::PageLoad);
+    inspect(WebEvent::KeyPress('r'));
+    inspect(WebEvent::Paste(String::from("hello")));
+    inspect(WebEvent::Click { x: 20, y: 80 });
+    inspect(WebEvent::PageUnload);
+}</code></pre>
+        <div class="code-output">page loaded
+pressed 'r'
+pasted "hello"
+clicked at x=20, y=80
+page unloaded</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Type Aliases vs. Newtypes</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>A <code>type</code> alias introduces a readable synonym for an existing type. They are <strong>100% interchangeable</strong> (zero type safety):</p>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> type synonyms for readability</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">type Kilometers = f64;
+type Point2D = (f64, f64);
+
+// Preview (Day 2/3): heap-allocated, thread-safe callback trait object
+type Callback = Box&lt;dyn Fn() -&gt; i32 + Send + 'static&gt;;
+
+fn main() {
+    let dist: Kilometers = 42.195;
+    let origin: Point2D = (0.0, 0.0);
+    let cb: Callback = Box::new(|| 7);
+    println!("dist={dist}, origin={origin:?}, callback={}", cb());
+}</code></pre>
+        <div class="code-output">dist=42.195, origin=(0.0, 0.0), callback=7</div>
+      </div>
+      <div class="callout-note"><strong>When to choose which:</strong> Use <code>type Floor = i32;</code> for readability or shortening long generic signatures. Use a tuple-struct newtype <code>struct Meters(f64);</code> whenever mixing values up would be a bug!</div>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. <code>const</code>, <code>const fn</code> &amp; <code>static</code></h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 128" width="100%" role="img" aria-label="Comparison between const (inlined at use sites, evaluated at compile time, no fixed address) versus static (fixed global memory address for entire program run)">
+          <rect x="8" y="8" width="664" height="112" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="31" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">const (INLINED)   VS.   static (FIXED GLOBAL ADDRESS)</text>
+
+          <rect x="24" y="42" width="308" height="64" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="40" y="63" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">const MAX: usize = 10_000;</text>
+          <text x="40" y="81" font-family="Noto Sans, sans-serif" font-size="9" fill="#1e3563">- Inlined at every call site (no unique address)</text>
+          <text x="40" y="96" font-family="Noto Sans, sans-serif" font-size="9" fill="#1e3563">- Default choice for sizes, masks &amp; constants</text>
+
+          <rect x="348" y="42" width="308" height="64" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="364" y="63" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">static NAME: &amp;str = "Auth-v1";</text>
+          <text x="364" y="81" font-family="Noto Sans, sans-serif" font-size="9" fill="#85450b">- One fixed memory address for entire run</text>
+          <text x="364" y="96" font-family="Noto Sans, sans-serif" font-size="9" fill="#85450b">- Used for global state or FFI interop</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Compile-time const fn + static</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">const MAX_USERS: usize = 10_000;
+
+// Runs at compile time in `const` contexts (and also callable at runtime!)
+const fn compute_buffer_size() -&gt; usize {
+    MAX_USERS * 64
+}
+
+const BUFFER_SIZE: usize = compute_buffer_size();
+static SERVER_NAME: &amp;str = "AuthenticationServer-v1";
+
+fn main() {
+    println!("{SERVER_NAME}: buffer = {BUFFER_SIZE} bytes");
+}</code></pre>
+        <div class="code-output">AuthenticationServer-v1: buffer = 640000 bytes</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What are the three kinds of variants in a Rust <code>enum</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><strong>Unit</strong> (no payload, <code>PageLoad</code>), <strong>tuple</strong> (unnamed fields, <code>KeyPress(char)</code>), and <strong>struct</strong> (named fields, <code>Click { x, y }</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>Option&lt;&amp;i32&gt;</code> only 8 bytes on 64-bit?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Safe references can never be null (<code>0</code>), so <code>rustc</code> packs <code>None</code> into the <code>0x0</code> niche bit pattern with zero extra bytes.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> How does <code>struct Meters(f64);</code> differ from <code>type Meters = f64;</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">The newtype prevents mixing incompatible units at compile time with 0 B overhead; <code>type</code> creates only an interchangeable synonym.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> When should you choose <code>static</code> instead of <code>const</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Only when you need a single fixed global memory address (e.g., global state or FFI). Default to <code>const</code> for sizes, masks, and constants.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Elevator Events Modeling (<code>day1_elevator</code>)</h2>
+        <span class="sec-num lab">Lab 1.6</span>
+      </div>
+      <p>Model a clean, type-safe elevator controller using nested algebraic enums and a <code>Floor</code> type alias:</p>
+      <ol>
+        <li><code>pub type Floor = i32;</code></li>
+        <li><code>Direction</code> enum: <code>Up</code>, <code>Down</code>.</li>
+        <li><code>Button</code> enum: <code>LobbyCall(Direction, Floor)</code>, <code>CarFloor(Floor)</code>.</li>
+        <li><code>Event</code> enum: <code>ButtonPressed(Button)</code>, <code>CarArrived(Floor)</code>, <code>CarDoorOpened</code>, <code>CarDoorClosed</code>.</li>
+        <li>Constructor helpers: <code>car_arrived</code>, <code>car_door_opened</code>, <code>car_door_closed</code>, <code>lobby_call_button_pressed</code>, <code>car_floor_button_pressed</code>.</li>
+      </ol>
+
+      <div class="callout-note"><strong>Attributes Preview:</strong> <code>#![allow(dead_code)]</code> silences unused-item warnings while scaffolding types; <code>#[derive(Debug, PartialEq, Eq)]</code> auto-generates <code>{:?}</code> formatting and <code>==</code>/<code>!=</code> equality for unit tests!</div>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day1_elevator</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">#![allow(dead_code)]
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Event {
+    // TODO: Define variants
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Direction {
+    Up,
+    Down,
+}
+
+// TODO: Define `Floor`, `Button`, and the 5 event constructor helpers</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">
+        Separating <code>Button</code> from <code>Event</code> avoids flat duplicated variants like <code>LobbyCallUpButtonPressed(Floor)</code>. Remember to add <code>#[derive(Debug, PartialEq, Eq)]</code> on <code>Direction</code>, <code>Button</code>, and <code>Event</code>!
+      </div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day1_elevator/src/lib.rs</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">pub type Floor = i32;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Direction {
+    Up,
+    Down,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Button {
+    LobbyCall(Direction, Floor),
+    CarFloor(Floor),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Event {
+    ButtonPressed(Button),
+    CarArrived(Floor),
+    CarDoorOpened,
+    CarDoorClosed,
+}
+
+pub fn car_arrived(floor: Floor) -&gt; Event {
+    Event::CarArrived(floor)
+}
+pub fn car_door_opened() -&gt; Event {
+    Event::CarDoorOpened
+}
+pub fn car_door_closed() -&gt; Event {
+    Event::CarDoorClosed
+}
+pub fn lobby_call_button_pressed(floor: Floor, dir: Direction) -&gt; Event {
+    Event::ButtonPressed(Button::LobbyCall(dir, floor))
+}
+pub fn car_floor_button_pressed(floor: Floor) -&gt; Event {
+    Event::ButtonPressed(Button::CarFloor(floor))
+}</code></pre>
+          <div class="code-output">ButtonPressed(LobbyCall(Up, 0))
+CarArrived(0)
+CarDoorOpened
+ButtonPressed(CarFloor(3))
+CarDoorClosed
+CarArrived(3)</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Field Init Shorthand</div>
+        <div class="ex-q">When can you write <code>Person { name, age }</code> instead of <code>Person { name: name, age: age }</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Only when fields implement <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>When variable names match field names.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Only inside <code>main()</code> functions.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Only for tuple structs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Field init shorthand removes repetition whenever local variable names match the struct's field names exactly.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Partial Move</div>
+        <div class="ex-q">Given <code>struct User { name: String, email: String, age: u8 }</code>, after <code>let u2 = User { name: String::from("Bob"), ..u1 };</code>, what happens to <code>u1.email</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Moved into <code>u2.email</code>; <code>u1.email</code> unusable.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Auto-cloned into <code>u2.email</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Borrowed immutably by <code>u2</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Compile error (<code>..</code> forbids <code>String</code>).</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Struct update syntax copies <code>Copy</code> fields (<code>age</code>) and <strong>moves</strong> non-<code>Copy</code> fields not overwritten (<code>email</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Newtype vs. Alias</div>
+        <div class="ex-q">Which accurately compares <code>struct Meters(f64);</code> against <code>type Meters = f64;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Alias uses 16 B heap; newtype 8 B.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Both block mixing with <code>f64</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Newtype blocks mixing; 0 B cost.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Newtype boxes <code>f64</code> on the heap.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (C)</strong></p><p>A newtype creates a distinct type at compile time with zero runtime overhead; a type alias is purely a synonym.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Enum Variants</div>
+        <div class="ex-q">What are the three variant kinds supported inside a Rust <code>enum</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Static, dynamic, and boxed</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Void, scalar, and array</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Public, private, and crate</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Unit, tuple, and struct</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Example: <code>PageLoad</code> (unit), <code>KeyPress(char)</code> (tuple), and <code>Click { x, y }</code> (struct).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Niche Optimization</div>
+        <div class="ex-q">What is <code>std::mem::size_of::&lt;Option&lt;&amp;i32&gt;&gt;()</code> on a 64-bit machine?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>24</code> bytes</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>16</code> bytes</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>8</code> bytes</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>4</code> bytes</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (C)</strong></p><p>Safe references are never null (<code>0</code>), so <code>None</code> reuses the <code>0x0</code> bit pattern for zero extra memory cost.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; const fn</div>
+        <div class="ex-q">What does <code>const fn compute_buffer_size() -&gt; usize { MAX_USERS * 64 }</code> allow?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Heap allocation at compile time.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Compile-time or runtime evaluation.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Mutating global <code>static</code> vars safely.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Skipping type checks on return.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>A <code>const fn</code> runs at compile time inside <code>const</code> contexts and can still be called like a regular function at runtime.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; const vs. static</div>
+        <div class="ex-q">What distinguishes <code>const N: usize = 100;</code> from <code>static N: usize = 100;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>const</code> inlines; <code>static</code> has address.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>const</code> lives on heap; <code>static</code> stack.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>static</code> forbids <code>usize</code> values.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>const</code> mutates across threads.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>const</code> values are inlined everywhere they are used with no guaranteed identity; <code>static</code> items occupy one fixed global memory address.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Derive Attributes</div>
+        <div class="ex-q">Which derive attribute lets unit tests both print an enum with <code>{:?}</code> and compare values with <code>assert_eq!</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>#[derive(Display, Copy)]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>#[derive(Clone, Default)]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>#[allow(dead_code)]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>#[derive(Debug, PartialEq, Eq)]</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>Debug</code> enables <code>{:?}</code> formatting (also needed when <code>assert_eq!</code> prints a mismatch), and <code>PartialEq, Eq</code> enable <code>==</code>/<code>!=</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="05-references-and-slices.html">&larr; Topic 1.5: References &amp; Slices</a>
+      <a href="../mod01-basics-java-to-rust.html#sec-6">Quick Review Sheet (&sect;1.6)</a>
+      <a href="07-java-to-rust-comparison.html">Next: Topic 1.7: Java &rarr; Rust &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="topic.js?v=2"></script>
+</body>
+</html>

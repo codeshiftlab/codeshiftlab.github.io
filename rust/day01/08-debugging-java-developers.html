@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 1.8: Debugging Rust for Java Developers &middot; Day 01</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 01</a>
+        <span>&middot;</span>
+        <span>Topic 1.8</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 01 &middot; Topic 1.8 of 1.8 &middot; Final Day-1 Playbook</div>
+      <h1>Debugging Rust for <span class="accent">Java Developers</span></h1>
+      <p class="hero-intro">Every Java engineer hits the exact same compiler errors during Week 1 in Rust. This playbook gives you the <strong>broken code</strong>, <strong>why Java intuition tripped you</strong>, and the <strong>clean idiomatic fix</strong> for every single one, plus a 5-step debugging loop and a full Java-to-Rust <code>User</code> conversion lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Aquascope SVGs</span>
+        <span class="meta-pill">Before / After Fixes</span>
+        <span class="meta-pill">Java User Lab</span>
+        <span class="meta-pill accent">4 Self-Checks + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 1.8</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Error 1: Cannot Assign Twice</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Error 2: Borrow of Moved Value</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Error 3: Multiple &amp;mut Borrows</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Error 4: Missing Lifetime Specifier</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Error 5 &amp; 6: Double Free &amp; Type Errors</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>5-Step Workflow &amp; Tooling</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Convert Java User to Idiomatic Rust</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. &ldquo;Cannot Assign Twice to Immutable Variable&rdquo;</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <p><strong>Java intuition:</strong> variables are mutable unless marked <code>final</code>. <strong>Rust rule:</strong> bindings are immutable by default.</p>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Broken (default immutable)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let x = 10;
+x = 20; // ERROR: cannot assign twice
+        // to immutable variable `x`</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Fix: mut OR shadowing</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">// Option 1: explicit mut
+let mut x = 10;
+x = 20;
+
+// Option 2: shadowing (new binding)
+let y = 10;
+let y = y + 10; // 20</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. &ldquo;Borrow of Moved Value&rdquo;</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p><strong>Java intuition:</strong> <code>s2 = s1</code> copies a reference so both stay usable. <strong>Rust rule:</strong> non-<code>Copy</code> values like <code>String</code> <strong>move ownership</strong> on assignment or pass-by-value.</p>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Broken (s1 moved into s2)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let s1 = String::from("hello");
+let s2 = s1;
+println!("{s1}"); // ERROR: borrow of moved value</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Fix: borrow (&amp;s1) OR .clone()</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">// Option 1: borrow if read-only
+fn print_str(s: &amp;str) { println!("{s}"); }
+let s1 = String::from("hello");
+print_str(&amp;s1);
+println!("{s1}"); // s1 still valid!
+
+// Option 2: explicit deep copy
+let s2 = s1.clone();
+println!("{s1} | {s2}");</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. &ldquo;Cannot Borrow as Mutable More Than Once&rdquo;</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Remember <strong>Aliasing XOR Mutability</strong>: at most one active <code>&amp;mut</code> borrow at a time. Shrink borrow lifetimes with <code>{ ... }</code> scopes or iterate with <code>&amp;mut vec</code>:</p>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Fix 1: inner scopes end borrows</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let mut s = String::from("hello");
+{
+    let r1 = &amp;mut s;
+    r1.push_str(" world");
+} // r1's borrow ends here!
+{
+    let r2 = &amp;mut s;
+    r2.push_str("!");
+}
+println!("{s}");</code></pre>
+          <div class="code-output">hello world!</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Fix 2: iterate with &amp;mut vec</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let mut vec = vec![1, 2, 3];
+
+// Instead of holding &amp;mut vec[0] and &amp;mut vec[1]:
+for item in &amp;mut vec {
+    *item *= 2;
+}
+println!("{vec:?}");</code></pre>
+          <div class="code-output">[2, 4, 6]</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. &ldquo;Missing Lifetime Specifier&rdquo;</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>When a function returns a reference derived from multiple input references, Rust cannot guess which input it borrows from. Add a lifetime parameter <code>'a</code> linking them (covered deeply on Day 3):</p>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Broken (ambiguous return lifetime)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn longest(x: &amp;str, y: &amp;str) -&gt; &amp;str {
+    // ERROR: missing lifetime specifier
+    if x.len() &gt; y.len() { x } else { y }
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Fix: tie inputs &amp; output with 'a</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str {
+    if x.len() &gt; y.len() { x } else { y }
+}
+
+fn main() {
+    println!("{}", longest("rust", "systems"));
+}</code></pre>
+          <div class="code-output">systems</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Double-Free Guarantees &amp; Common Type Errors</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <h3>5.1 Proof Against Double Free</h3>
+      <p>Single-owner semantics guarantee <code>Drop</code> runs <strong>exactly once</strong>. Calling <code>drop(s1)</code> explicitly moves <code>s1</code>, so any later use is a compile error:</p>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Compiler rejects use-after-drop</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">let s1 = String::from("hello");
+drop(s1);             // Moves &amp; frees s1 immediately
+// println!("{s1}");  // ERROR: borrow of moved value: `s1`</code></pre>
+      </div>
+
+      <h3>5.2 Missing <code>mut</code> Trap vs. True &ldquo;Type Annotations Needed&rdquo;</h3>
+      <div class="callout-warn"><strong>Classic Week-1 Gotcha:</strong> <code>let v = Vec::new(); v.push(1);</code> does <em>not</em> fail due to type inference; it fails because <strong><code>v</code> is missing <code>mut</code>!</strong> Once you add <code>mut</code>, Rust infers <code>Vec&lt;i32&gt;</code> automatically from <code>push(1)</code>.</div>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Inference, explicit casts &amp; turbofish ::&lt;T&gt;</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    // 1. Mismatched integer types require explicit cast
+    let x: i32 = 10;
+    let y: i64 = x as i64;
+
+    // 2. Adding `mut` lets Rust infer Vec&lt;i32&gt; automatically!
+    let mut v = Vec::new();
+    v.push(1);
+
+    // 3. True annotation / turbofish cases (nothing constrains T):
+    let empty: Vec&lt;i32&gt; = Vec::new();
+    let empty2 = Vec::&lt;i32&gt;::new();
+    let n = "42".parse::&lt;i32&gt;().unwrap();
+    let doubled = [1, 2].iter().map(|i| i * 2).collect::&lt;Vec&lt;_&gt;&gt;();
+
+    println!("y={y}, v={v:?}, empty={empty:?}/{empty2:?}, n={n}, doubled={doubled:?}");
+}</code></pre>
+        <div class="code-output">y=10, v=[1], empty=[]/[], n=42, doubled=[2, 4]</div>
+      </div>
+    </article>
+
+    <!-- Section 6 -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. 5-Step Debugging Loop &amp; Essential Tooling</h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 128" width="100%" role="img" aria-label="5-step borrow checker debugging loop: 1 read error, 2 who owns it, 3 check &amp; or &amp;mut borrow, 4 shrink scope, 5 clone if truly needed">
+          <rect x="8" y="8" width="664" height="112" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="31" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">DEBUGGING WORKFLOW (DON'T FIGHT RUSTC: READ IT!)</text>
+
+          <rect x="20" y="44" width="118" height="60" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="79" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">1. Read Error</text>
+          <text x="79" y="86" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.5" fill="#1e3563">rustc --explain</text>
+
+          <rect x="150" y="44" width="118" height="60" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="209" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">2. Who Owns?</text>
+          <text x="209" y="86" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.5" fill="#85450b">Was it moved?</text>
+
+          <rect x="280" y="44" width="118" height="60" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="339" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">3. Borrow?</text>
+          <text x="339" y="86" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.5" fill="#85450b">&amp; vs. &amp;mut?</text>
+
+          <rect x="410" y="44" width="118" height="60" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="469" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">4. Shrink Scope</text>
+          <text x="469" y="86" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.5" fill="#185227">Use { ... } block</text>
+
+          <rect x="540" y="44" width="120" height="60" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="600" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">5. Or .clone()</text>
+          <text x="600" y="86" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.5" fill="#185227">Intentional copy</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Essential debugging commands</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash">cargo check                   # Fast feedback without emitting a binary
+cargo clippy                  # Idiomatic lints &amp; better suggestions
+rustc --explain E0502         # Built-in textbook explanation for any error code
+RUST_BACKTRACE=1 cargo run    # Full stack trace when a panic occurs
+cargo expand                  # Macro expansion only (via `cargo install cargo-expand`)</code></pre>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 116" width="100%" role="img" aria-label="3-phase Java to Rust learning curve: Week 1 learn rules, Weeks 2-3 use borrow checker as tool, Week 4+ think in ownership and types">
+          <rect x="8" y="8" width="664" height="100" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="30" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">YOUR FIRST 4 WEEKS: JAVA -&gt; RUST TRANSITION</text>
+          <rect x="26" y="42" width="198" height="52" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="125" y="63" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">Week 1</text>
+          <text x="125" y="81" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.8" fill="#524d44">Run cargo check constantly</text>
+          <rect x="241" y="42" width="198" height="52" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="340" y="63" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">Weeks 2-3</text>
+          <text x="340" y="81" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.8" fill="#1e3563">Use borrow checker as a guide</text>
+          <rect x="456" y="42" width="198" height="52" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="555" y="63" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">Week 4+</text>
+          <text x="555" y="81" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.8" fill="#185227">Think in ownership &amp; types</text>
+        </svg>
+      </div>
+    </article>
+
+    <!-- Conversion Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Convert Java <code>User</code> to Idiomatic Rust</h2>
+        <span class="sec-num lab">Lab 1.8</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Original Java class</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">public class User {
+    private String name;
+    private List&lt;String&gt; hobbies = new ArrayList&lt;&gt;();
+    public User(String name) { this.name = name; }
+    public void addHobby(String h) { hobbies.add(h); }
+    public List&lt;String&gt; getHobbies() { return hobbies; }
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Buggy first draft (2 real errors!)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">// Mistake 1: takes `self` (moves &amp; immutable!)
+fn add_hobby(self, hobby: String) {
+    self.hobbies.push(hobby); // ERROR!
+}
+
+// Mistake 2: dangling ref to local `msg`!
+fn greeting(&amp;self) -&gt; &amp;str {
+    let msg = format!("Hi, {}!", self.name);
+    &amp;msg // ERROR: dropped on return!
+}</code></pre>
+        </div>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Idiomatic Solution" data-label-hide="Hide Idiomatic Solution">Show Idiomatic Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">
+        Change <code>add_hobby</code> to take <code>&amp;mut self</code>. Return an owned <code>String</code> from <code>greeting(&amp;self)</code> because <code>format!</code> allocates new text. For <code>get_hobbies(&amp;self)</code>, return <code>&amp;[String]</code> (lifetime elided automatically from <code>&amp;self</code>, decoupling callers from <code>Vec</code>).
+      </div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Idiomatic Rust User</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct User {
+    name: String,
+    hobbies: Vec&lt;String&gt;,
+}
+
+impl User {
+    fn new(name: String) -&gt; Self {
+        User { name, hobbies: Vec::new() }
+    }
+    fn add_hobby(&amp;mut self, hobby: String) {
+        self.hobbies.push(hobby);
+    }
+    fn get_hobbies(&amp;self) -&gt; &amp;[String] {
+        &amp;self.hobbies // lifetime elided from &amp;self!
+    }
+    fn greeting(&amp;self) -&gt; String {
+        format!("Hi, {}!", self.name)
+    }
+}
+
+fn main() {
+    let mut user = User::new("Alice".to_string());
+    user.add_hobby("Rust".to_string());
+    user.add_hobby("Java".to_string());
+    println!("{}", user.greeting());
+    println!("Hobbies: {:?}", user.get_hobbies());
+}</code></pre>
+          <div class="code-output">Hi, Alice!
+Hobbies: ["Rust", "Java"]</div>
+        </div>
+        <p style="font-size:0.89rem;margin-top:10px;"><strong>Note:</strong> Returning <code>&amp;Vec&lt;String&gt;</code> <em>does</em> compile (lifetime elision Rule 3 ties it to <code>&amp;self</code>), yet <code>&amp;[String]</code> is cleaner because callers aren't coupled to <code>Vec</code>!</p>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why does <code>let v = Vec::new(); v.push(1);</code> fail to compile?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Missing <code>mut</code>! Once you write <code>let mut v = Vec::new(); v.push(1);</code>, Rust infers <code>Vec&lt;i32&gt;</code> automatically.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What does <code>cargo expand</code> show (and what does it NOT show)?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It shows macro-expanded Rust code (<code>#[derive(...)]</code>, <code>println!</code>) before compilation, NOT monomorphized generic instantiations.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> How do you print a full panic stack trace at runtime?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Set <code>RUST_BACKTRACE=1</code> (e.g., <code>RUST_BACKTRACE=1 cargo run</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> How do you read Rust's built-in explanation for <code>E0502</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Run <code>rustc --explain E0502</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Moved Value</div>
+        <div class="ex-q">Which fix keeps <code>s1</code> usable after calling <code>takes_string(s1)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Add <code>mut</code> to <code>s1</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Borrow <code>&amp;s1</code> or call <code>.clone()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Call <code>drop(s1)</code> first.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Use <code>static s1</code> inside main.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Borrowing (<code>&amp;str</code> / <code>&amp;String</code>) avoids any allocation; <code>.clone()</code> makes an intentional deep copy when ownership is required.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Overlapping &amp;mut</div>
+        <div class="ex-q">How do you cleanly double every element of <code>let mut vec = vec![1, 2, 3];</code> without hitting multiple-borrow errors?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Hold <code>&amp;mut vec[0]</code> &amp; <code>&amp;mut vec[1]</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Use <code>for item in &amp;vec</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Use <code>for item in &amp;mut vec</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Cast <code>vec</code> using <code>as &amp;mut</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>Mutable iteration yields disjoint <code>&amp;mut i32</code> references safely one element at a time: <code>*item *= 2;</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Lifetimes</div>
+        <div class="ex-q">Why does <code>fn longest(x: &amp;str, y: &amp;str) -&gt; &amp;str</code> require a lifetime parameter <code>'a</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Return ref depends on both inputs.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>&amp;str</code> cannot be compared with <code>len</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Functions cannot return <code>&amp;str</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>if/else</code> drops strings early.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>With two input references, lifetime elision cannot infer which one the returned reference borrows from, so you annotate <code>&lt;'a&gt;</code> explicitly.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Missing mut Trap</div>
+        <div class="ex-q">What is the <strong>primary</strong> reason <code>let v = Vec::new(); v.push(1);</code> fails to compile?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>Vec::new()</code> returns an <code>Option</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>Vec</code> cannot store <code>i32</code> values.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>push</code> needs a lifetime annotation.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>v</code> is immutable (missing <code>mut</code>).</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Adding <code>mut</code> fixes both the mutability error and gives Rust <code>push(1)</code> to infer <code>Vec&lt;i32&gt;</code> automatically.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Double Free</div>
+        <div class="ex-q">What happens when you write <code>let s = String::from("hi"); drop(s); println!("{s}");</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Compile error (moved into <code>drop</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Prints <code>"hi"</code> then double-frees.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Prints empty string <code>""</code> safely.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Panics at runtime inside <code>println!</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>drop(s)</code> consumes ownership of <code>s</code>, so the compiler rejects any subsequent use (making double free impossible in safe Rust).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Debugging Tools</div>
+        <div class="ex-q">Which command prints Rust's built-in explanation and example for error code <code>E0502</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>cargo expand E0502</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>rustc --explain E0502</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>RUST_BACKTRACE=E0502</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>cargo clippy --help</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>Every Rust error code (like <code>E0502</code> or <code>E0597</code>) ships offline documentation accessible via <code>rustc --explain</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Local Reference</div>
+        <div class="ex-q">Why does <code>fn greeting(&amp;self) -&gt; &amp;str { let msg = format!("Hi!"); &amp;msg }</code> fail to compile?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>format!</code> cannot use <code>self</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>&amp;str</code> cannot hold punctuation.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>msg</code> drops when function returns.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Missing <code>mut</code> before <code>let msg</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Returning <code>&amp;msg</code> would dangle immediately. Return an owned <code>String</code> when constructing brand-new text inside a function.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Idiomatic Getter</div>
+        <div class="ex-q">Converting Java's <code>List&lt;String&gt; getHobbies()</code> to Rust, which signature is idiomatic and avoids coupling callers to <code>Vec</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>fn get_hobbies(&amp;self) -&gt; &amp;mut [u8]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>fn get_hobbies(self) -&gt; &amp;str</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>fn get_hobbies(&amp;self) -&gt; &amp;str</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>fn get_hobbies(&amp;self) -&gt; &amp;[String]</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>&amp;[String]</code> borrows directly from <code>&amp;self</code> via lifetime elision Rule 3 and keeps the public API decoupled from <code>Vec&lt;String&gt;</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="07-java-to-rust-comparison.html">&larr; Topic 1.7: Java &rarr; Rust</a>
+      <a href="../mod01-basics-java-to-rust.html#sec-8">Quick Review Sheet (&sect;1.8)</a>
+      <a href="index.html">Day 01 Hub (8/8 Complete!) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="topic.js?v=2"></script>
+</body>
+</html>

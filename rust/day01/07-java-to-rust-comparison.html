@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 1.7: Java &rarr; Rust Mental Model Comparison &middot; Day 01</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 01</a>
+        <span>&middot;</span>
+        <span>Topic 1.7</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 01 &middot; Topic 1.7 of 1.8 &middot; Side-by-Side Bridge for Java Engineers</div>
+      <h1>Java &rarr; Rust <span class="accent">Mental Model Comparison</span></h1>
+      <p class="hero-intro">Rust syntax feels familiar to Java developers, yet its core mental model is inverted in almost every place. Walk side by side through mutability, ownership vs. GC, traits vs. classes, zero-cost newtypes, <code>Result</code> vs. exceptions, compile-time <code>Send</code>/<code>Sync</code> concurrency, and a preview of phantom-type state machines.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Java vs. Rust Code</span>
+        <span class="meta-pill">13-Row Cheat Table</span>
+        <span class="meta-pill accent">4 Self-Checks + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="callout-note"><strong>How to read this guide:</strong> It previews several ideas unpacked deeply on Days 2 to 5 (<code>impl</code>/<code>trait</code>, <code>Result&lt;T, E&gt;</code>, <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>, and <code>PhantomData</code>). Skim for the mental model now, and revisit as you build!</div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 1.7</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Variables &amp; Mutability</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Memory: GC vs. Ownership</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Behavior: Classes vs. Traits</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Newtypes vs. Primitive Obsession</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Errors: Exceptions vs. Result</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Concurrency: Send / Sync &amp; Arc</span></a>
+        <a class="toc-item" href="#sec-7"><span class="toc-sec">&sect;7</span><span>Preview: Phantom Typestate</span></a>
+        <a class="toc-item" href="#sec-8"><span class="toc-sec">&sect;8</span><span>Mental Model &amp; Appendix Table</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Variable Declarations &amp; Mutability</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Mutable by default</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">final int x = 10; // Explicit `final` to lock
+int y = 20;       // Mutable by default
+y = 30;           // OK</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Immutable by default</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let x = 10;       // Immutable by default
+let mut y = 20;   // Explicit `mut` to unlock
+y = 30;           // OK</code></pre>
+        </div>
+      </div>
+      <p style="margin-top:12px;"><strong>Pain point &amp; fix:</strong> Forgetting <code>mut</code> triggers <code>cannot assign twice to immutable variable</code>. Assume every binding is locked unless you intentionally need mutation.</p>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Memory Management: GC vs. Ownership</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 156" width="100%" role="img" aria-label="Comparison between Java garbage-collected shared heap references versus Rust stack-first single-owner move semantics">
+          <rect x="8" y="8" width="664" height="140" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">JAVA (GC + ALIASING)   VS.   RUST (OWNERSHIP + MOVE)</text>
+
+          <rect x="24" y="44" width="308" height="90" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="40" y="65" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">Java: Person p2 = p1;</text>
+          <text x="40" y="86" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#524d44">- Both p1 &amp; p2 point to same heap object</text>
+          <text x="40" y="104" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#524d44">- Heap allocations everywhere + GC pauses</text>
+          <text x="40" y="122" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#524d44">- No compile-time aliasing checks</text>
+
+          <rect x="348" y="44" width="308" height="90" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="364" y="65" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">Rust: let p2 = p1;  (MOVE!)</text>
+          <text x="364" y="86" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">- Ownership moves to p2; p1 invalidated</text>
+          <text x="364" y="104" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">- Stack-first, deterministic Drop (no GC)</text>
+          <text x="364" y="122" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">- Compile-time aliasing enforcement</text>
+        </svg>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Shared alias + GC</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">Person p1 = new Person("Alice");
+Person p2 = p1; // Both point to same object
+p1 = null;      // p2 still works; GC sweeps later</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Ownership move (zero GC)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct Person { name: String }
+impl Person {
+    fn new(name: String) -&gt; Self { Person { name } }
+    fn greet(&amp;self) { println!("Hello, {}", self.name); }
+}
+
+fn main() {
+    let p1 = Person::new(String::from("Alice"));
+    let p2 = p1;   // MOVE! p1 is now invalidated
+    // p1.greet(); // COMPILE ERROR: borrow of moved value
+    p2.greet();
+}</code></pre>
+          <div class="code-output">Hello, Alice</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Methods &amp; Behavior: Classes vs. Traits</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Rust separates <strong>data</strong> (<code>struct</code>/<code>enum</code>) from <strong>behavior</strong> (<code>impl</code> blocks) and replaces class inheritance with <strong>traits + composition</strong>:</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Class bundles data + methods</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">public class Rectangle {
+    private double width, height;
+    public Rectangle(double w, double h) {
+        this.width = w; this.height = h;
+    }
+    public double area() { return width * height; }
+    public void scale(double f) {
+        width *= f; height *= f;
+    }
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> struct + impl (&amp;self vs &amp;mut self)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct Rectangle { width: f64, height: f64 }
+impl Rectangle {
+    fn new(width: f64, height: f64) -&gt; Self {
+        Rectangle { width, height }
+    }
+    fn area(&amp;self) -&gt; f64 { self.width * self.height }
+    fn scale(&amp;mut self, f: f64) {
+        self.width *= f; self.height *= f;
+    }
+}</code></pre>
+        </div>
+      </div>
+
+      <h3>Traits: Java Interfaces with Static Dispatch by Default</h3>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Trait with default method</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">trait Describable {
+    fn describe(&amp;self) -&gt; String;
+    fn print_description(&amp;self) {
+        println!("{}", self.describe());
+    }
+}
+
+struct Point { x: i32, y: i32 }
+impl Describable for Point {
+    fn describe(&amp;self) -&gt; String {
+        format!("Point at ({}, {})", self.x, self.y)
+    }
+}
+
+fn main() {
+    let pt = Point { x: 3, y: 7 };
+    pt.print_description();
+}</code></pre>
+        <div class="code-output">Point at (3, 7)</div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Java</th><th>Rust</th></tr>
+          <tr><td>Behavior bundled inside <code>class</code></td><td>External <code>impl</code> blocks (can have multiple)</td></tr>
+          <tr><td>Inheritance tree (<code>extends</code> / <code>implements</code>)</td><td>Composition + <code>trait</code>s (no inheritance hell!)</td></tr>
+          <tr><td>Virtual dispatch at runtime (vtable)</td><td>Static dispatch by default (monomorphization, zero vtable cost)</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Newtypes vs. Primitive Obsession</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Swapped IDs compile silently!</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">void processOrder(long userId, long orderId) {}
+
+long userId = 123L;
+long orderId = 456L;
+processOrder(orderId, userId); // BUG compiles!</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Zero-cost compile-time safety</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, Clone)]
+struct UserId(u64);
+struct OrderId(u64);
+
+fn process_order(u: UserId, o: OrderId) {
+    println!("user={} order={}", u.0, o.0);
+}
+
+fn main() {
+    process_order(UserId(123), OrderId(456));
+    // process_order(OrderId(456), UserId(123)); // ERROR!
+}</code></pre>
+          <div class="code-output">user=123 order=456</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Error Handling: Exceptions vs. <code>Result&lt;T, E&gt;</code></h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 144" width="100%" role="img" aria-label="Comparison between Java exceptions using stack unwinding versus Rust Result&lt;T, E&gt; enum forcing explicit handling with match or ? operator">
+          <rect x="8" y="8" width="664" height="128" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">JAVA EXCEPTIONS   VS.   RUST Result&lt;T, E&gt; AS VALUES</text>
+
+          <rect x="24" y="44" width="308" height="76" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="40" y="65" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">Java Exceptions</text>
+          <text x="40" y="86" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#524d44">- Checked &amp; unchecked, hidden control flow</text>
+          <text x="40" y="105" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#524d44">- Stack unwinding cost at runtime</text>
+
+          <rect x="348" y="44" width="308" height="76" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="364" y="65" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">Rust Result&lt;T, E&gt;</text>
+          <text x="364" y="86" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">- Normal return value; zero unwinding</text>
+          <text x="364" y="105" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">- Exhaustive match or `?` propagation</text>
+        </svg>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> throw / try-catch</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">int divide(int a, int b) throws Exception {
+    if (b == 0) throw new Exception("Div by 0");
+    return a / b;
+}
+try {
+    divide(10, 0);
+} catch (Exception e) {
+    System.err.println(e.getMessage());
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Result&lt;i32, String&gt; + `?`</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn divide(a: i32, b: i32) -&gt; Result&lt;i32, String&gt; {
+    if b == 0 { return Err("Div by 0".to_string()); }
+    Ok(a / b)
+}
+fn process() -&gt; Result&lt;i32, String&gt; {
+    let x = divide(10, 2)?; // 5
+    divide(x, 0)            // short-circuits Err!
+}
+fn main() {
+    match process() {
+        Ok(v)  =&gt; println!("Result: {v}"),
+        Err(e) =&gt; println!("Error: {e}"),
+    }
+}</code></pre>
+          <div class="code-output">Error: Div by 0</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Ecosystem Note (Day 4):</strong> For libraries, teams typically derive typed error enums with the external <code>thiserror</code> crate; for applications, <code>anyhow::Result</code> makes error context effortless. Avoid calling <code>.unwrap()</code> blindly in production code!</div>
+    </article>
+
+    <!-- Section 6 -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. Concurrency: <code>Send</code>, <code>Sync</code> &amp; <code>Arc&lt;Mutex&lt;T&gt;&gt;</code></h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+      <p>Java enforces thread safety at runtime with <code>synchronized</code> and locks (forgetting a lock silently introduces a data race!). Rust enforces thread safety at <strong>compile time</strong> via two marker traits:</p>
+      <ul>
+        <li><strong><code>Send</code>:</strong> Safe to <strong>move ownership</strong> across a thread boundary.</li>
+        <li><strong><code>Sync</code>:</strong> Safe to <strong>share <code>&amp;T</code> references</strong> across threads.</li>
+      </ul>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Stdlib Type</th><th><code>Send</code></th><th><code>Sync</code></th><th>Java Note</th></tr>
+          <tr><td><code>String</code></td><td>Yes</td><td>Yes</td><td>Safe to move or share <code>&amp;str</code></td></tr>
+          <tr><td><code>Vec&lt;T&gt;</code></td><td>If <code>T: Send</code></td><td>If <code>T: Sync</code></td><td>Inherits element thread safety</td></tr>
+          <tr><td><code>Arc&lt;T&gt;</code></td><td>If <code>T: Send + Sync</code></td><td>If <code>T: Send + Sync</code></td><td>Atomic refcount (thread-safe!)</td></tr>
+          <tr><td><code>Mutex&lt;T&gt;</code></td><td>If <code>T: Send</code></td><td>If <code>T: Send</code></td><td>RAII guard auto-unlocks</td></tr>
+          <tr><td><code>RefCell&lt;T&gt;</code></td><td>If <code>T: Send</code></td><td><strong>No (<code>!Sync</code>)</strong></td><td>Single-thread runtime borrow check</td></tr>
+          <tr><td><code>Rc&lt;T&gt;</code></td><td><strong>No (<code>!Send</code>)</strong></td><td><strong>No (<code>!Sync</code>)</strong></td><td>Rejected across threads at compile time!</td></tr>
+        </table>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Runtime synchronized lock</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">private final Object lock = new Object();
+private int counter = 0;
+
+public void increment() {
+    synchronized (lock) {
+        counter++;
+    }
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Arc&lt;Mutex&lt;T&gt;&gt; (data-race free!)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::sync::{Arc, Mutex};
+
+fn main() {
+    let counter = Arc::new(Mutex::new(0));
+    let clone = Arc::clone(&amp;counter);
+
+    let handle = std::thread::spawn(move || {
+        let mut num = clone.lock().unwrap();
+        *num += 1;
+    }); // guard auto-unlocks on drop!
+
+    handle.join().unwrap();
+    println!("counter = {}", *counter.lock().unwrap());
+}</code></pre>
+          <div class="code-output">counter = 1</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 7 -->
+    <article class="section-card" id="sec-7">
+      <div class="section-head">
+        <h2>7. Preview: Phantom Types (Compile-Time State Machine)</h2>
+        <span class="sec-num">&sect;7</span>
+      </div>
+      <p>With zero-sized marker structs + <code>PhantomData&lt;T&gt;</code>, invalid state transitions become <strong>compile errors</strong> with 0 bytes of runtime overhead:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 96" width="100%" role="img" aria-label="Typestate transition diagram: Document&lt;Pending&gt; transitions via approve() to Document&lt;Approved&gt; and via reject() to Document&lt;Rejected&gt;">
+          <rect x="8" y="8" width="664" height="80" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <rect x="28" y="26" width="174" height="44" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.5"/>
+          <text x="115" y="52" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">Document&lt;Pending&gt;</text>
+          <text x="228" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">.approve()</text>
+          <line x1="202" y1="48" x2="252" y2="48" stroke="#185227" stroke-width="1.8"/><polygon points="248,44 256,48 248,52" fill="#185227"/>
+          <rect x="256" y="26" width="176" height="44" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="344" y="52" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">Document&lt;Approved&gt;</text>
+          <text x="458" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#8f2f1e">.reject()</text>
+          <line x1="432" y1="48" x2="480" y2="48" stroke="#8f2f1e" stroke-width="1.8"/><polygon points="476,44 484,48 476,52" fill="#8f2f1e"/>
+          <rect x="484" y="26" width="170" height="44" rx="7" fill="#fbeaea" stroke="#d4806e" stroke-width="1.5"/>
+          <text x="569" y="52" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8f2f1e">Document&lt;Rejected&gt;</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Zero-cost typestate with PhantomData&lt;T&gt;</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomData;
+
+struct Pending;
+struct Approved;
+struct Rejected;
+
+struct Document&lt;T&gt; {
+    content: String,
+    _state: PhantomData&lt;T&gt;,
+}
+
+impl Document&lt;Pending&gt; {
+    fn new(content: &amp;str) -&gt; Self {
+        Document { content: content.to_string(), _state: PhantomData }
+    }
+    fn approve(self) -&gt; Document&lt;Approved&gt; {
+        Document { content: self.content, _state: PhantomData }
+    }
+}
+
+impl Document&lt;Approved&gt; {
+    fn reject(self) -&gt; Document&lt;Rejected&gt; {
+        Document { content: self.content, _state: PhantomData }
+    }
+}
+
+fn main() {
+    let doc = Document::new("Draft");
+    let approved = doc.approve();
+    // approved.approve(); // COMPILE ERROR: no method `approve` on Document&lt;Approved&gt;!
+    let rejected = approved.reject();
+    // rejected.approve(); // COMPILE ERROR!
+    println!("Final content: {}", rejected.content);
+}</code></pre>
+        <div class="code-output">Final content: Draft</div>
+      </div>
+    </article>
+
+    <!-- Section 8 -->
+    <article class="section-card" id="sec-8">
+      <div class="section-head">
+        <h2>8. Complete Java &rarr; Rust Quick Reference</h2>
+        <span class="sec-num">&sect;8</span>
+      </div>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Java Concept</th><th>Rust Equivalent</th><th>Key Shift / Note</th></tr>
+          <tr><td><code>final</code> variable</td><td><code>let</code> (immutable)</td><td>Opposite default: <code>mut</code> unlocks</td></tr>
+          <tr><td><code>interface</code></td><td><code>trait</code></td><td>Can include default methods</td></tr>
+          <tr><td><code>class</code></td><td><code>struct</code> + <code>impl</code></td><td>Separate data from behavior</td></tr>
+          <tr><td><code>extends</code></td><td><code>trait: OtherTrait</code></td><td>Supertraits (composition over inheritance)</td></tr>
+          <tr><td><code>implements</code></td><td><code>impl Trait for Type</code></td><td>Orphan rule applies</td></tr>
+          <tr><td><code>throw new Exception()</code></td><td><code>Err(error)</code></td><td><code>Result&lt;T, E&gt;</code> value, zero unwind</td></tr>
+          <tr><td><code>try { } catch { }</code></td><td><code>match res { Ok =&gt; , Err =&gt; }</code></td><td>Exhaustive handling + <code>?</code></td></tr>
+          <tr><td><code>synchronized(lock)</code></td><td><code>MutexGuard</code> (RAII)</td><td>Auto-releases when dropped</td></tr>
+          <tr><td><code>ExecutorService</code></td><td><code>std::thread::spawn</code></td><td>Or <code>rayon</code> / <code>tokio</code></td></tr>
+          <tr><td><code>HashMap&lt;K, V&gt;</code></td><td><code>HashMap&lt;K, V&gt;</code></td><td>Very similar API!</td></tr>
+          <tr><td><code>Optional&lt;T&gt;</code></td><td><code>Option&lt;T&gt;</code></td><td>Replaces <code>null</code> completely</td></tr>
+          <tr><td><code>Stream&lt;T&gt;</code></td><td><code>Iterator&lt;T&gt;</code></td><td>Lazy zero-cost fusion (<code>map</code>, <code>filter</code>)</td></tr>
+          <tr><td><code>CompletableFuture&lt;T&gt;</code></td><td><code>Future&lt;T&gt;</code> + <code>tokio</code></td><td>Async is explicit &amp; lazy in Rust</td></tr>
+        </table>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What happens to <code>p1</code> after <code>let p2 = p1;</code> for a non-<code>Copy</code> <code>Person</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Ownership moves to <code>p2</code>; <code>p1</code> is invalidated at compile time (unlike Java, where both point to the same heap object).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why does Rust reject <code>Rc&lt;T&gt;</code> across threads?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>Rc&lt;T&gt;</code> uses a non-atomic refcount and does not implement <code>Send</code> or <code>Sync</code>. Use <code>Arc&lt;T&gt;</code> (atomic) instead!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What replaces Java's <code>synchronized</code> block unlock?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>MutexGuard</code> (RAII): the lock automatically releases when the guard goes out of scope (dropped).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> How much runtime memory does <code>PhantomData&lt;T&gt;</code> add?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><strong>0 bytes!</strong> It exists purely at compile time to enforce state-machine transitions.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Ownership Move</div>
+        <div class="ex-q">In Rust, what does <code>let p2 = p1;</code> do when <code>p1</code> is a <code>struct Person { name: String }</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Shares pointer like Java refs</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Moves ownership; <code>p1</code> invalid</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Deep-clones the heap <code>String</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Registers <code>p1</code> with the GC</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Ownership transfers to <code>p2</code> so <code>Drop</code> runs exactly once; attempting to use <code>p1</code> afterward is a compile error.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Traits vs. Classes</div>
+        <div class="ex-q">How does Rust replace Java's <code>class Dog extends Animal</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>struct Dog extends Animal</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Runtime reflection proxies</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Composition + <code>trait</code>s</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Multiple class inheritance</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>Rust deliberately omits class inheritance in favor of <code>struct</code> + <code>impl</code> + <code>trait</code> composition with static dispatch by default.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Method Receiver</div>
+        <div class="ex-q">Which receiver allows a method on <code>Rectangle</code> to modify <code>self.width</code> in place?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>&amp;mut self</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>&amp;self</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>static self</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>const self</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p><code>&amp;self</code> is a read-only shared borrow; <code>&amp;mut self</code> is an exclusive mutable borrow.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Error Handling</div>
+        <div class="ex-q">What does the <code>?</code> operator do on a <code>Result&lt;T, E&gt;</code> inside a function returning <code>Result&lt;U, E&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Panics loudly on <code>Err</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Swallows errors silently</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Throws a JVM exception</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Unwraps <code>Ok</code>; returns <code>Err</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>?</code> extracts the inner value from <code>Ok(v)</code> or returns early from the enclosing function with <code>Err(e)</code> (zero stack unwinding).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Send vs. Sync</div>
+        <div class="ex-q">What is the exact difference between Rust's <code>Send</code> and <code>Sync</code> marker traits?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Send</code> = async; <code>Sync</code> = blocking</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>Send</code> = move; <code>Sync</code> = share <code>&amp;T</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Send</code> = copy; <code>Sync</code> = drop</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Both forbid multi-threading</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (B)</strong></p><p><code>T: Send</code> means ownership can move to another thread; <code>T: Sync</code> means <code>&amp;T</code> can be shared safely across threads.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Thread-Safe Sharing</div>
+        <div class="ex-q">Which combination replaces Java's <code>synchronized</code> shared mutable state safely across threads in Rust?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Rc&lt;RefCell&lt;T&gt;&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Box&lt;T&gt;</code> alone</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>Arc&lt;Mutex&lt;T&gt;&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>static mut T</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>Arc</code> provides atomic thread-safe shared ownership, and <code>Mutex</code> provides mutually exclusive mutation whose RAII guard auto-unlocks.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; RefCell Safety</div>
+        <div class="ex-q">According to the standard library <code>Send</code>/<code>Sync</code> table, which statement about <code>RefCell&lt;T&gt;</code> is true?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>Send</code> if <code>T: Send</code>; never <code>Sync</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Always both <code>Send</code> and <code>Sync</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Never <code>Send</code>; always <code>Sync</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Atomic lock under the hood</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>RefCell&lt;T&gt;</code> performs non-atomic runtime borrow checks, so it is strictly <code>!Sync</code> (single-threaded interior mutability).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Phantom Types</div>
+        <div class="ex-q">What prevents calling <code>approved.approve()</code> in the <code>Document&lt;T&gt;</code> typestate example?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>An <code>if</code> check throwing an error</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>A runtime enum tag panic</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Mutex</code> lock contention</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>No <code>approve</code> method on <code>Approved</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>approve</code> is implemented exclusively inside <code>impl Document&lt;Pending&gt;</code>, so calling it on <code>Document&lt;Approved&gt;</code> fails to compile with zero runtime cost.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="06-user-defined-types.html">&larr; Topic 1.6: User-Defined Types</a>
+      <a href="../mod01-basics-java-to-rust.html#sec-7">Quick Review Sheet (&sect;1.7)</a>
+      <a href="08-debugging-java-developers.html">Next: Topic 1.8: Debugging Rust &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="topic.js?v=2"></script>
+</body>
+</html>

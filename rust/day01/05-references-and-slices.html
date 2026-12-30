@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 1.5: References, Slices &amp; Strings &middot; Day 01</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 01</a>
+        <span>&middot;</span>
+        <span>Topic 1.5</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 01 &middot; Topic 1.5 of 1.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>References, Slices &amp; <span class="accent">Strings</span></h1>
+      <p class="hero-intro">References are the bedrock of Rust's safety model: borrow data without copying or transferring ownership, with zero null pointers, zero data races, and zero dangling pointers. Learn <strong>Aliasing XOR Mutability</strong>, 16-byte fat-pointer slices, <code>&amp;str</code> vs. <code>String</code>, UTF-8 byte traps, <code>E0597</code>, and the <code>day1_geometry</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day1_geometry Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 1.5</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>References (&amp;T and &amp;mut T)</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Slices (&amp;[T], &amp;mut [T]) &amp; Fat Pointers</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Strings: &amp;str vs. String &amp; UTF-8</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>No Null &amp; No Dangling (E0597)</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>3D Geometry (day1_geometry)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. References (<code>&amp;T</code> and <code>&amp;mut T</code>)</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>Aliasing XOR Mutability:</strong> At any point in time, a value can have <strong>unlimited shared readers (<code>&amp;T</code>)</strong> OR <strong>exactly one exclusive writer (<code>&amp;mut T</code>)</strong>, never both simultaneously.</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 154" width="100%" role="img" aria-label="Aliasing XOR Mutability diagram showing many shared &amp;T references reading 42 versus one exclusive &amp;mut T reference mutating 99">
+          <rect x="8" y="8" width="664" height="138" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">SHARED READERS (&amp;T)  VS.  ONE EXCLUSIVE WRITER (&amp;mut T)</text>
+
+          <rect x="24" y="46" width="308" height="84" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="40" y="67" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">Shared (&amp;T): read-only, aliased OK</text>
+          <rect x="40" y="79" width="52" height="20" rx="4" fill="#ffffff" stroke="#a6b9df"/><text x="66" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1e3563">r1</text>
+          <rect x="40" y="103" width="52" height="20" rx="4" fill="#ffffff" stroke="#a6b9df"/><text x="66" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1e3563">r2</text>
+          <line x1="92" y1="89" x2="146" y2="100" stroke="#2c4980" stroke-width="1.6"/>
+          <line x1="92" y1="113" x2="146" y2="102" stroke="#2c4980" stroke-width="1.6"/>
+          <rect x="146" y="84" width="66" height="32" rx="5" fill="#ffffff" stroke="#2c4980" stroke-width="1.5"/><text x="179" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1e3563">42</text>
+          <text x="224" y="104" font-family="Noto Sans, sans-serif" font-size="9" fill="#1e3563">Safe concurrently!</text>
+
+          <rect x="348" y="46" width="308" height="84" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="364" y="67" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">Exclusive (&amp;mut T): read-write, solo</text>
+          <rect x="364" y="88" width="64" height="24" rx="4" fill="#ffffff" stroke="#e0b583"/><text x="396" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">r_mut</text>
+          <line x1="428" y1="100" x2="478" y2="100" stroke="#9a5514" stroke-width="2"/>
+          <polygon points="474,96 482,100 474,104" fill="#9a5514"/>
+          <rect x="482" y="84" width="66" height="32" rx="5" fill="#ffffff" stroke="#9a5514" stroke-width="1.5"/><text x="515" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#85450b">99</text>
+          <text x="560" y="98" font-family="Noto Sans, sans-serif" font-size="8.5" fill="#85450b">No other refs</text>
+          <text x="560" y="111" font-family="Noto Sans, sans-serif" font-size="8.5" fill="#85450b">allowed right now!</text>
+        </svg>
+      </div>
+
+      <h3>1.1 Rebinding vs. Mutating Through a Reference</h3>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Shared ref &amp; dereference</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let a = 'A';
+    let b = 'B';
+
+    let mut r: &amp;char = &amp;a;
+    println!("r points to: {}", *r);
+
+    r = &amp;b; // rebinds r; cannot mutate *r
+    println!("r now points to: {}", *r);
+}</code></pre>
+          <div class="code-output">r points to: A
+r now points to: B</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Exclusive ref mutates target</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let mut point = (10, 20);
+
+    let x_ref: &amp;mut i32 = &amp;mut point.0;
+    *x_ref = 99; // mutate target via `*`
+
+    println!("Point: {point:?}");
+}</code></pre>
+          <div class="code-output">Point: (99, 20)</div>
+        </div>
+      </div>
+
+      <h3>1.2 Binding Mutability vs. Target Mutability</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> All 3 combinations side by side</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let mut p1: &amp;i32 = &amp;10;         // Can rebind p1; CANNOT mutate *p1
+    let p2: &amp;mut i32 = &amp;mut 10;     // CANNOT rebind p2; CAN mutate *p2
+    let mut p3: &amp;mut i32 = &amp;mut 10; // Can do BOTH!
+
+    p1 = &amp;20;
+    *p2 += 5;
+    *p3 += 1;
+    let mut extra = 99; // reassignment needs a named binding (not `&amp;mut 99`!)
+    p3 = &amp;mut extra;
+    println!("p1={}, p2={}, p3={}", *p1, *p2, *p3);
+}</code></pre>
+        <div class="code-output">p1=20, p2=15, p3=99</div>
+      </div>
+
+      <div class="callout-note"><strong>Temporary Lifetime Extension (and a Real <code>E0716</code> Catch!):</strong> <code>let p2: &amp;mut i32 = &amp;mut 10;</code> compiles because Rust extends the temporary's lifetime inside a <code>let</code> initializer. Reassigning <code>p3 = &amp;mut 99;</code> fails with <code>error[E0716]</code> unless you bind <code>let mut extra = 99;</code> first! (By contrast, immutable <code>p1 = &amp;20;</code> is promoted to read-only static memory.)</div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Slices (<code>&amp;[T]</code>, <code>&amp;mut [T]</code>) &amp; Fat Pointers</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>A <strong>slice</strong> is a borrowed view into a contiguous range of elements (inside an array or <code>Vec</code>). Unlike a thin pointer <code>&amp;i32</code> (8 bytes on 64-bit), a slice <code>&amp;[T]</code> is a <strong>16-byte fat pointer</strong> storing <code>(ptr, len)</code>:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 156" width="100%" role="img" aria-label="Slice fat pointer &amp;[i32] storing ptr and len totaling 16 bytes pointing at elements 30 and 40 inside array [10,20,30,40,50,60]">
+          <rect x="8" y="8" width="664" height="140" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">let slice1: &amp;[i32] = &amp;a[2..4];   (16-BYTE FAT POINTER)</text>
+
+          <rect x="26" y="48" width="184" height="62" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.5"/>
+          <text x="42" y="68" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">ptr: 8 B  -&gt; &amp;a[2]</text>
+          <line x1="26" y1="79" x2="210" y2="79" stroke="#a6b9df"/>
+          <text x="42" y="98" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">len: 8 B  =  2 items</text>
+
+          <line x1="210" y1="64" x2="394" y2="64" stroke="#2c4980" stroke-width="1.8"/>
+          <polygon points="390,60 398,64 390,68" fill="#2c4980"/>
+
+          <text x="262" y="56" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">Array a in memory:</text>
+          <rect x="262" y="72" width="64" height="36" fill="#ffffff" stroke="#c8c1b2"/><text x="294" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#5d584f">10</text>
+          <rect x="326" y="72" width="64" height="36" fill="#ffffff" stroke="#c8c1b2"/><text x="358" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#5d584f">20</text>
+          <rect x="390" y="72" width="64" height="36" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.8"/><text x="422" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">30</text>
+          <rect x="454" y="72" width="64" height="36" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.8"/><text x="486" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">40</text>
+          <rect x="518" y="72" width="64" height="36" fill="#ffffff" stroke="#c8c1b2"/><text x="550" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#5d584f">50</text>
+          <rect x="582" y="72" width="64" height="36" fill="#ffffff" stroke="#c8c1b2"/><text x="614" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#5d584f">60</text>
+          <text x="454" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">&amp;a[0..3] | &amp;a[..3] | &amp;a[2..] | &amp;a[..] (whole array)</text>
+        </svg>
+      </div>
+
+      <h3>2.1 Mutable Slices &amp; Everyday Slice Methods</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> &amp;mut [T], first/last, split_at &amp; chunks</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let mut nums = [10, 20, 30, 40, 50];
+
+    // Exclusive mutable slice over indices 1..4 ([20, 30, 40])
+    let window: &amp;mut [i32] = &amp;mut nums[1..4];
+    window[0] = 200;
+    window[2] = 400;
+    println!("Updated nums: {nums:?}");
+
+    let s: &amp;[i32] = &amp;nums;
+    println!("is_empty: {}, first: {:?}, last: {:?}", s.is_empty(), s.first(), s.last());
+
+    let (left, right) = s.split_at(2);
+    println!("split_at(2): {left:?} | {right:?}");
+
+    for chunk in s.chunks(2) {
+        println!("chunk: {chunk:?}");
+    }
+}</code></pre>
+        <div class="code-output">Updated nums: [10, 200, 30, 400, 50]
+is_empty: false, first: Some(10), last: Some(50)
+split_at(2): [10, 200] | [30, 400, 50]
+chunk: [10, 200]
+chunk: [30, 400]
+chunk: [50]</div>
+      </div>
+
+      <div class="callout-note"><strong>API Tip:</strong> Prefer accepting slices (<code>&amp;[T]</code>) instead of array references (<code>&amp;[T; N]</code>) in read-only functions: a single function taking <code>&amp;[T]</code> works seamlessly with arrays of any length, sub-slices, and <code>Vec&lt;T&gt;</code>!</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Rust Strings: <code>&amp;str</code> vs. <code>String</code> &amp; UTF-8</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 162" width="100%" role="img" aria-label="Comparison of 16-byte &amp;str fat pointer versus 24-byte String stack header owning heap UTF-8 bytes, plus 4-byte crab emoji UTF-8 bytes F0 9F A6 80">
+          <rect x="8" y="8" width="664" height="146" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">&amp;str (16 B VIEW)   VS.   String (24 B OWNED)   &amp;   UTF-8 BYTES</text>
+
+          <rect x="24" y="44" width="308" height="58" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="40" y="65" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">&amp;str  (16 B fat pointer, borrowed)</text>
+          <text x="40" y="86" font-family="JetBrains Mono, monospace" font-size="9" fill="#1e3563">[ ptr 8B | len 8B ] -&gt; read-only view</text>
+
+          <rect x="348" y="44" width="308" height="58" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="364" y="65" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">String  (24 B stack + owned heap)</text>
+          <text x="364" y="86" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">[ ptr 8B | len 8B | cap 8B ] -&gt; growable</text>
+
+          <rect x="24" y="112" width="632" height="30" rx="6" fill="#fbeaea" stroke="#d4806e" stroke-width="1.3"/>
+          <text x="340" y="131" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#8f2f1e">let crab = &quot;🦀&quot;;  [ F0 | 9F | A6 | 80 ] -&gt; len() = 4 bytes, chars().count() = 1  (&amp;crab[0..1] PANICS!)</text>
+        </svg>
+      </div>
+
+      <h3>3.1 Strings, Raw Strings &amp; Byte Literals in Practice</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> &amp;'static str, String, format!, raw strings &amp; b"..."</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let greeting: &amp;str = "Hello";            // &amp;'static str baked into binary
+    let mut s = String::from(greeting);      // heap-allocated owned String
+    s.push_str(" World!");
+    println!("{s}");
+
+    let name = "Rust";
+    let formatted: String = format!("{greeting}, {name}!");
+    let slice: &amp;str = &amp;s[0..5];
+    println!("{formatted} | slice={slice}");
+
+    // Raw strings skip backslash/quote escaping; b"..." is &[u8; N]
+    let raw_path: &amp;str = r"C:\Users\rust\file.txt";
+    let raw_quoted: &amp;str = r#"He said, "Hello!""#;
+    let ascii_bytes: &amp;[u8; 4] = b"RUST";
+    println!("{raw_path} | {raw_quoted} | {ascii_bytes:?}");
+}</code></pre>
+        <div class="code-output">Hello World!
+Hello, Rust! | slice=Hello
+C:\Users\rust\file.txt | He said, "Hello!" | [82, 85, 83, 84]</div>
+      </div>
+
+      <h3>3.2 UTF-8, <code>.len()</code> &amp; Why <code>s[0]</code> Does Not Compile</h3>
+      <p>Because UTF-8 characters are 1 to 4 bytes wide, Rust forbids <code>s[0]</code> at compile time (O(1) indexing cannot return a <code>char</code> safely). Slicing with a byte range like <code>&amp;crab[0..1]</code> <em>compiles</em> and then <strong>panics at runtime</strong> because byte 1 falls inside the 4-byte emoji! Use <code>.chars()</code> or <code>.get(0..1)</code> (returns <code>None</code> instead of panicking).</p>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Safe UTF-8 inspection</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let crab = "🦀";
+    println!("Byte length: {}", crab.len());
+    println!("Char count:  {}", crab.chars().count());
+    println!("Safe get:    {:?}", crab.get(0..1));
+    // let c = crab[0];      // COMPILE ERROR
+    // let bad = &amp;crab[0..1]; // PANICS: not a char boundary!
+
+    let chars: Vec&lt;char&gt; = "🦀 Rust".chars().collect();
+    println!("Chars: {chars:?}");
+}</code></pre>
+        <div class="code-output">Byte length: 4
+Char count:  1
+Safe get:    None
+Chars: ['🦀', ' ', 'R', 'u', 's', 't']</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Reference Validity: No Null, No Dangling (<code>E0597</code>)</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <ul>
+        <li><strong>No null references:</strong> Safe references can never be null; optional references use <code>Option&lt;&amp;T&gt;</code> (Topic 1.6 shows this compiles to only 8 bytes!).</li>
+        <li><strong>No dangling pointers:</strong> The borrow checker rejects any reference that would outlive the value it borrows:</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Rejected dangling borrow (error[E0597])</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let r;
+    {
+        let x = 42;
+        r = &amp;x; // borrow of `x` happens here
+    }           // `x` dropped here while still borrowed!
+    println!("{r}");
+}</code></pre>
+        <div class="code-output">error[E0597]: `x` does not live long enough
+  |
+  |         r = &amp;x;
+  |             ^^ borrowed value does not live long enough
+  |     }
+  |     - `x` dropped here while still borrowed</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> State Rust's Aliasing XOR Mutability rule.</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Unlimited shared readers (<code>&amp;T</code>) OR exactly one exclusive writer (<code>&amp;mut T</code>) at a time, never both simultaneously.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Stack size of <code>&amp;[i32]</code> vs. <code>String</code> on 64-bit?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>&amp;[i32]</code> is <strong>16 bytes</strong> <code>(ptr, len)</code>; <code>String</code> is <strong>24 bytes</strong> <code>(ptr, len, cap)</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What does <code>"🦀".len()</code> vs. <code>"🦀".chars().count()</code> return?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>4</code> bytes vs. <code>1</code> Unicode scalar value.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>s.first()</code> return on an empty slice?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>None</code> (it returns <code>Option&lt;&amp;T&gt;</code> instead of panicking!).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: 3D Geometry Utilities (<code>day1_geometry</code>)</h2>
+        <span class="sec-num lab">Lab 1.5</span>
+      </div>
+      <p>Implement two functions for 3D vectors (<code>[f64; 3]</code>):</p>
+      <ol>
+        <li><code>magnitude(vector: &amp;[f64; 3]) -&gt; f64</code>: Euclidean norm &radic;(x&sup2; + y&sup2; + z&sup2;).</li>
+        <li><code>normalize(vector: &amp;mut [f64; 3])</code>: scale in-place so magnitude becomes <code>1.0</code> (leave <code>[0.0, 0.0, 0.0]</code> unchanged to avoid <code>NaN</code>!).</li>
+      </ol>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day1_geometry</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">pub fn magnitude(vector: &amp;[f64; 3]) -&gt; f64 {
+    todo!("Calculate vector magnitude")
+}
+
+pub fn normalize(vector: &amp;mut [f64; 3]) {
+    todo!("Normalize vector in-place")
+}
+
+fn main() {
+    let mut v = [0.0, 3.0, 4.0];
+    println!("mag = {}", magnitude(&amp;v)); // Expected: 5
+    normalize(&amp;mut v);
+    println!("norm = {v:?}");            // Expected: [0.0, 0.6, 0.8]
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">
+        In <code>magnitude</code>, loop <code>for &amp;coord in vector</code> to sum squares, then call <code>.sqrt()</code>. In <code>normalize</code>, return early if <code>mag == 0.0</code>, then loop <code>for item in vector { *item /= mag; }</code>.
+      </div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day1_geometry/src/lib.rs</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">pub fn magnitude(vector: &amp;[f64; 3]) -&gt; f64 {
+    let mut sum = 0.0;
+    for &amp;coord in vector {
+        sum += coord * coord;
+    }
+    sum.sqrt()
+}
+
+pub fn normalize(vector: &amp;mut [f64; 3]) {
+    let mag = magnitude(vector);
+    if mag == 0.0 {
+        return;
+    }
+    for item in vector {
+        *item /= mag;
+    }
+}</code></pre>
+          <div class="code-output">mag = 5
+norm = [0.0, 0.6, 0.8]</div>
+        </div>
+        <p style="font-size:0.89rem;"><strong><code>&amp;[f64; 3]</code> vs. <code>&amp;[f64]</code> trade-off:</strong> Fixed <code>&amp;[f64; 3]</code> rejects 2D/4D dimension mistakes at compile time and skips passing a slice length word; <code>&amp;[f64]</code> would generalize to N dimensions at runtime.</p>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Aliasing Rule</div>
+        <div class="ex-q">Which combination of references to the same value is <strong>allowed</strong> simultaneously in safe Rust?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>One <code>&amp;T</code> and one <code>&amp;mut T</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Two active <code>&amp;mut T</code> refs</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Three shared <code>&amp;T</code> refs</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>One <code>&amp;mut T</code> and two <code>&amp;T</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Unlimited shared <code>&amp;T</code> readers may coexist safely; an exclusive <code>&amp;mut T</code> writer cannot overlap with any other active reference.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Fat Pointer Size</div>
+        <div class="ex-q">On a 64-bit platform, what is <code>std::mem::size_of::&lt;&amp;[i32]&gt;()</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>8</code> bytes (thin pointer)</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>16</code> bytes (ptr + len)</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>24</code> bytes (ptr+len+cap)</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>4</code> bytes (element size)</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (B)</strong></p><p>A slice is a fat pointer holding an 8-byte data pointer plus an 8-byte <code>usize</code> length.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Binding vs. Target</div>
+        <div class="ex-q">Given <code>let p2: &amp;mut i32 = &amp;mut 10;</code>, which operation compiles?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>*p2 += 5;</code> (mutate target)</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>p2 = &amp;mut 20;</code> (rebind)</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>p2 = &amp;20;</code> (rebind shared)</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Neither compiles here.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p><code>p2</code> itself is an immutable binding pointing to a mutable target (<code>&amp;mut i32</code>), so you can modify <code>*p2</code> but cannot rebind <code>p2</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; UTF-8 Length</div>
+        <div class="ex-q">What does <code>println!("{} {}", "🦀".len(), "🦀".chars().count());</code> print?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>1 1</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>2 1</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>4 4</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>4 1</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>.len()</code> counts raw UTF-8 bytes (<code>4</code>), while <code>.chars().count()</code> counts Unicode scalar values (<code>1</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Invalid UTF-8 Slice</div>
+        <div class="ex-q">What happens with <code>let crab = "🦀"; let s = &amp;crab[0..1];</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Compiles; panics at runtime.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Compile error (bad boundary).</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Returns first byte <code>0xF0</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Returns replacement char.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>crab[0]</code> fails at compile time, while byte-range slicing <code>&amp;crab[0..1]</code> compiles and panics at runtime because byte 1 splits the 4-byte emoji. Use <code>.get(0..1)</code> for <code>None</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; String Stack Size</div>
+        <div class="ex-q">What three fields sit on the stack inside an owned <code>String</code> (24 bytes on 64-bit)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>ptr, encoding, refcount</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>ptr, length, capacity</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>ptr, char_count, hash</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>ptr, length, terminator</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p><code>String</code> stores <code>(ptr, len, cap)</code> on the stack pointing to growable heap UTF-8 bytes; <code>&amp;str</code> drops capacity and is 16 bytes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Dangling Reference</div>
+        <div class="ex-q">Which compiler error catches returning or using a reference after its owner goes out of scope?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>E0425</code> (cannot find value)</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>E0308</code> (mismatched types)</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>E0597</code> (short lifetime)</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Runtime segfault (no error)</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p><code>error[E0597]: `x` does not live long enough</code> prevents dangling pointers entirely at compile time.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Geometry Lab</div>
+        <div class="ex-q">Why does <code>normalize</code> in <code>day1_geometry</code> check <code>if mag == 0.0 { return; }</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Float <code>0.0 / 0.0</code> panics immediately.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>f64</code> forbids negative coordinates.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>for item in vector</code> skips zero.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Avoids dividing by zero (<code>NaN</code>).</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Unlike integer division by zero (which panics), float <code>0.0 / 0.0</code> silently produces <code>NaN</code>. Returning early keeps <code>[0.0, 0.0, 0.0]</code> clean.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="04-tuples-and-arrays.html">&larr; Topic 1.4: Tuples &amp; Arrays</a>
+      <a href="../mod01-basics-java-to-rust.html#sec-5">Quick Review Sheet (&sect;1.5)</a>
+      <a href="06-user-defined-types.html">Next: Topic 1.6: User-Defined Types &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="topic.js?v=2"></script>
+</body>
+</html>
