@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 1.2: Types, Variables &amp; Arithmetic &middot; Day 01</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 01</a>
+        <span>&middot;</span>
+        <span>Topic 1.2</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 01 &middot; Topic 1.2 of 1.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Types, Variables &amp; <span class="accent">Arithmetic</span></h1>
+      <p class="hero-intro">In Rust, every value has a concrete type known at compile time. This topic walks through immutability by default, all four scalar families (integers, floats, booleans, 4-byte Unicode chars), integer division and overflow strategies, backwards type inference, silent <code>as</code> truncation traps, and the <code>day1_fibonacci</code> coding lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day1_fibonacci Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 1.2</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Variables, Immutability &amp; Formatting</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Scalar Types (int, float, bool, char)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Operators, Division &amp; Overflow</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Type Inference &amp; Casting Pitfalls</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Exercise: Fibonacci (day1_fibonacci)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Variables, Immutability &amp; Formatting</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> In Java, variables are mutable unless you write <code>final</code>. In Rust, the default is flipped: every <code>let</code> binding is <strong>immutable by default</strong> until you explicitly opt in with <code>mut</code>.</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 156" width="100%" role="img" aria-label="Comparison of immutable let binding versus mutable let mut binding and Java final default flip">
+          <rect x="8" y="8" width="664" height="140" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">BINDINGS: IMMUTABLE BY DEFAULT</text>
+
+          <rect x="24" y="46" width="204" height="86" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="38" y="68" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">let x: i32 = 10;</text>
+          <rect x="38" y="78" width="176" height="24" rx="4" fill="#ffffff" stroke="#a6b9df"/>
+          <text x="126" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#1e3563">LOCKED (immutable)</text>
+          <text x="38" y="120" font-family="Noto Sans, sans-serif" font-size="9" fill="#8f2f1e">x = 20 -&gt; Compile Error</text>
+
+          <rect x="238" y="46" width="204" height="86" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="252" y="68" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">let mut x: i32 = 10;</text>
+          <rect x="252" y="78" width="176" height="24" rx="4" fill="#ffffff" stroke="#e0b583"/>
+          <text x="340" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#85450b">10 -&gt; 20 (same type)</text>
+          <text x="252" y="120" font-family="Noto Sans, sans-serif" font-size="9" fill="#85450b">Warns if never mutated</text>
+
+          <rect x="452" y="46" width="204" height="86" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="466" y="68" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">Java Equivalent</text>
+          <text x="466" y="92" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">final int x = 10; // let</text>
+          <text x="466" y="114" font-family="JetBrains Mono, monospace" font-size="9" fill="#524d44">int x = 10;       // let mut</text>
+        </svg>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Immutable binding (default)</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let x: i32 = 10;
+    println!("x: {x}");
+
+    // x = 20; // COMPILE ERROR: cannot assign
+    // twice to immutable variable `x`
+}</code></pre>
+          <div class="code-output">x: 10</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Opt-in mutation with mut</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    let mut x: i32 = 10;
+    println!("Initial x: {x}");
+    x = 20;
+    println!("Mutated x: {x}");
+}</code></pre>
+          <div class="code-output">Initial x: 10
+Mutated x: 20</div>
+        </div>
+      </div>
+
+      <h3>Why Immutable by Default?</h3>
+      <ul>
+        <li><strong>Predictability:</strong> Reading a function is easier when you know a bound value will not quietly change ten lines later.</li>
+        <li><strong>Thread safety:</strong> Shared immutable reads are completely free of data races.</li>
+        <li><strong>Optimization:</strong> The compiler can safely keep values in CPU registers and fold constants.</li>
+      </ul>
+
+      <div class="callout-note"><strong>Helpful Warning:</strong> If you write <code>let mut x = 10;</code> and never reassign it, <code>rustc</code> warns <code>variable does not need to be mutable</code>, gently nudging you to keep bindings tight.</div>
+
+      <h3>Comments, Doc Tests &amp; <code>std::fmt</code> Placeholders</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Comment styles &amp; println! placeholders</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">/// Doc comment: Markdown compiled into HTML by `cargo doc`.
+/// Code blocks inside `///` are executed as doctests by `cargo test`!
+fn main() {
+    // Line comment
+    /* Block comment /* can even nest! */ */
+    let name = "Rust";
+    let pair = (10, 20);
+
+    println!("Display positional: {}", name);   // Display trait
+    println!("Display captured:   {name}");     // Rust 1.58+
+    println!("Debug format:       {pair:?}");   // Debug trait
+}</code></pre>
+        <div class="code-output">Display positional: Rust
+Display captured:   Rust
+Debug format:       (10, 20)</div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Scalar Types</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Scalar types represent a single primitive value. Rust has four scalar categories: <strong>integers</strong>, <strong>floating-point numbers</strong>, <strong>booleans</strong>, and <strong>characters</strong>.</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 150" width="100%" role="img" aria-label="Memory widths of Rust scalar types: bool 1 byte, u8 1 byte, i32 4 bytes, f64 8 bytes, and char 4 bytes Unicode scalar compared to Java 2-byte char and C 1-byte char">
+          <rect x="8" y="8" width="664" height="134" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">SCALAR MEMORY FOOTPRINTS (BYTES)</text>
+
+          <rect x="26" y="48" width="76" height="44" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="64" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">bool</text>
+          <text x="64" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#524d44">1 byte</text>
+
+          <rect x="112" y="48" width="76" height="44" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="150" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">u8 / i8</text>
+          <text x="150" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#524d44">1 byte</text>
+
+          <rect x="198" y="48" width="132" height="44" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="264" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">i32 (default int)</text>
+          <text x="264" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">4 bytes (32 bits)</text>
+
+          <rect x="340" y="48" width="150" height="44" rx="6" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.5"/>
+          <text x="415" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">char (Unicode!)</text>
+          <text x="415" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#85450b">4 bytes (UTF-32)</text>
+
+          <rect x="500" y="48" width="154" height="44" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="577" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">f64 (default float)</text>
+          <text x="577" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">8 bytes (64 bits)</text>
+
+          <text x="26" y="120" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#524d44">Note: C char = 1 B ASCII | Java char = 2 B UTF-16 | Rust char = 4 B Unicode Scalar Value (use u8 for raw bytes!)</text>
+        </svg>
+      </div>
+
+      <h3>2.1 Integers &amp; Architecture Sizes</h3>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Width</th><th>Signed</th><th>Unsigned</th><th>Signed Range</th><th>Unsigned Range</th></tr>
+          <tr><td><strong>8-bit</strong></td><td><code>i8</code></td><td><code>u8</code></td><td>-128 to 127</td><td>0 to 255</td></tr>
+          <tr><td><strong>16-bit</strong></td><td><code>i16</code></td><td><code>u16</code></td><td>-32,768 to 32,767</td><td>0 to 65,535</td></tr>
+          <tr><td><strong>32-bit</strong></td><td><code>i32</code></td><td><code>u32</code></td><td>~ -2.14 &times; 10<sup>9</sup> to 2.14 &times; 10<sup>9</sup></td><td>0 to ~ 4.29 &times; 10<sup>9</sup></td></tr>
+          <tr><td><strong>64-bit</strong></td><td><code>i64</code></td><td><code>u64</code></td><td>~ -9.22 &times; 10<sup>18</sup> to 9.22 &times; 10<sup>18</sup></td><td>0 to ~ 1.84 &times; 10<sup>19</sup></td></tr>
+          <tr><td><strong>128-bit</strong></td><td><code>i128</code></td><td><code>u128</code></td><td>~ -1.7 &times; 10<sup>38</sup> to 1.7 &times; 10<sup>38</sup></td><td>0 to ~ 3.4 &times; 10<sup>38</sup></td></tr>
+          <tr><td><strong>Arch</strong></td><td><code>isize</code></td><td><code>usize</code></td><td>Pointer width (32/64-bit signed)</td><td>Pointer width (mandatory index type!)</td></tr>
+        </table>
+      </div>
+      <p>Use <code>usize</code> whenever indexing slices/arrays (e.g., <code>arr[idx]</code>) or storing memory sizes. Rust rejects indexing with <code>i32</code>.</p>
+
+      <h3>2.2 Integer Literals</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Readable separators, bases, byte literals &amp; suffixes</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let decimal = 98_222;        // Visual underscore separator
+    let hex = 0xff;              // Hexadecimal (255)
+    let octal = 0o77;            // Octal (63)
+    let binary = 0b1111_0000;    // Binary (240)
+    let byte = b'A';             // u8 byte literal (ASCII 65)
+
+    // Explicit type suffixes directly on the literal
+    let big_num = 1_000_000_u64;
+    let small_num = 42_i8;
+
+    println!("{decimal}, {hex}, {octal}, {binary}, {byte}, {big_num}, {small_num}");
+}</code></pre>
+        <div class="code-output">98222, 255, 63, 240, 65, 1000000, 42</div>
+      </div>
+
+      <h3>2.3 Floats, Booleans &amp; Characters</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> f64/f32, bool (1 B) &amp; char (4 B Unicode Scalar Value)</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    // Floating-point (IEEE-754): f64 is default
+    let f1: f64 = 3.1415926535;
+    let f2: f32 = 2.5_f32;
+    let exp = 1.0e-5; // inferred as f64
+
+    // Booleans: 1 byte, true or false only
+    let is_active: bool = true;
+    let is_greater: bool = 10 &gt; 5;
+
+    // Characters: 4 bytes (single quotes = Unicode Scalar Value)
+    let c1: char = 'z';
+    let c2: char = '🦀';
+    let c3: char = 'α';
+
+    println!("f1={f1}, f2={f2}, exp={exp}");
+    println!("active={is_active}, greater={is_greater}");
+    println!("chars: {c1} {c2} {c3} (size={} B)", std::mem::size_of::&lt;char&gt;());
+}</code></pre>
+        <div class="code-output">f1=3.1415926535, f2=2.5, exp=0.00001
+active=true, greater=true
+chars: z 🦀 α (size=4 B)</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Operators, Arithmetic &amp; Integer Overflow</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Rust supports <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> and compound assignment (<code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>%=</code>). Note there is no trailing semicolon on the return line of <code>interproduct</code>:</p>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Arithmetic expression return</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn interproduct(a: i32, b: i32, c: i32) -&gt; i32 {
+    a * b + b * c + c * a
+}
+
+fn main() {
+    println!("result: {}", interproduct(120, 100, 248));
+}</code></pre>
+        <div class="code-output">result: 66560</div>
+      </div>
+
+      <h3>3.1 Comparison, Logical &amp; Bitwise Operators</h3>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Category</th><th>Operators</th><th>Key Rule</th></tr>
+          <tr><td><strong>Comparison</strong></td><td><code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></td><td>Always evaluates to <code>bool</code>.</td></tr>
+          <tr><td><strong>Logical</strong></td><td><code>&amp;&amp;</code>, <code>||</code>, <code>!</code></td><td>Short-circuiting; accepts <code>bool</code> only (no truthy ints!).</td></tr>
+          <tr><td><strong>Bitwise</strong></td><td><code>&amp;</code>, <code>|</code>, <code>^</code>, <code>!</code>, <code>&lt;&lt;</code>, <code>&gt;&gt;</code></td><td>Bitwise NOT is <code>!</code> (not <code>~</code> like Java/C).</td></tr>
+        </table>
+      </div>
+      <div class="callout-note"><strong>No <code>++</code> / <code>--</code> or Ternary <code>?:</code>:</strong> Use <code>x += 1</code> / <code>x -= 1</code> instead of increment operators. For conditional values, Topic 1.3 shows that <code>if cond { a } else { b }</code> is already an expression!</div>
+
+      <h3>3.2 Integer Division Truncation</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Integer division truncates toward zero</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    println!("7 / 2     = {}", 7 / 2);     // 3 (fractional part discarded!)
+    println!("-7 / 2    = {}", -7 / 2);    // -3 (truncates toward zero)
+    println!("7.0 / 2.0 = {}", 7.0 / 2.0); // 3.5
+}</code></pre>
+        <div class="code-output">7 / 2     = 3
+-7 / 2    = -3
+7.0 / 2.0 = 3.5</div>
+      </div>
+      <p>Dividing an integer by zero (<code>1 / 0</code>) always panics safely at runtime. Floating-point division by zero produces IEEE-754 <code>inf</code>, <code>-inf</code>, or <code>NaN</code>.</p>
+
+      <h3>3.3 The Overflow Dilemma (Zero Undefined Behavior!)</h3>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 176" width="100%" role="img" aria-label="Integer overflow decision tree: Debug build panics with attempt to add with overflow, Release build wraps cleanly using two's complement arithmetic">
+          <rect x="8" y="8" width="664" height="160" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">INTEGER OVERFLOW EVENT (E.G. 250u8 + 10)</text>
+
+          <rect x="220" y="44" width="240" height="32" rx="6" fill="#2c4980"/>
+          <text x="340" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffffff">Defined Behavior (Never C/C++ UB)</text>
+
+          <line x1="270" y1="76" x2="178" y2="98" stroke="#5d584f" stroke-width="1.7"/>
+          <line x1="410" y1="76" x2="502" y2="98" stroke="#5d584f" stroke-width="1.7"/>
+
+          <rect x="28" y="98" width="300" height="58" rx="7" fill="#fbeaea" stroke="#d4806e" stroke-width="1.5"/>
+          <text x="178" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8f2f1e">Debug Build (cargo run)</text>
+          <text x="178" y="140" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#8f2f1e">Panics: &quot;attempt to add with overflow&quot;</text>
+
+          <rect x="352" y="98" width="300" height="58" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.5"/>
+          <text x="502" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">Release Build (cargo run --release)</text>
+          <text x="502" y="140" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#85450b">Wraps via two's complement (250 + 10 = 4)</text>
+        </svg>
+      </div>
+
+      <h3>3.4 Explicit Overflow Strategies</h3>
+      <p>Whenever overflow is possible and you want the <strong>same behavior in both Debug and Release</strong>, call the explicit standard library methods:</p>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> wrapping / checked / saturating / overflowing</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let x: u8 = 250;
+
+    // 1. Wrapping: modular arithmetic (250 + 10 mod 256 = 4)
+    let wrap = x.wrapping_add(10);
+    println!("wrapping_add: {wrap}");
+
+    // 2. Checked: returns Option&lt;u8&gt; (None if overflow occurs)
+    let checked = x.checked_add(10);
+    println!("checked_add: {checked:?}");
+
+    // 3. Saturating: clamps at minimum or maximum boundary
+    let sat = x.saturating_add(10);
+    println!("saturating_add: {sat}");
+
+    // 4. Overflowing: returns (wrapped_value, did_overflow)
+    let (val, did_overflow) = x.overflowing_add(10);
+    println!("overflowing_add: {val}, overflowed? {did_overflow}");
+}</code></pre>
+        <div class="code-output">wrapping_add: 4
+checked_add: None
+saturating_add: 255
+overflowing_add: 4, overflowed? true</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Type Inference &amp; Strong Typing</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>Rust is strictly statically typed, yet you rarely have to annotate local variables. The compiler can even infer a variable's type from <strong>how you use it later</strong>:</p>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Backwards local type inference</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn takes_u32(x: u32) { println!("u32: {x}"); }
+fn takes_i8(y: i8)   { println!("i8: {y}"); }
+
+fn main() {
+    let x = 10; // Compiler infers u32 because of takes_u32(x) below!
+    let y = 20; // Compiler infers i8 because of takes_i8(y) below!
+
+    takes_u32(x);
+    takes_i8(y);
+}</code></pre>
+        <div class="code-output">u32: 10
+i8: 20</div>
+      </div>
+
+      <h3>Type Defaults</h3>
+      <ul>
+        <li>Unconstrained integer literals default to <strong><code>i32</code></strong>.</li>
+        <li>Unconstrained floating-point literals default to <strong><code>f64</code></strong>.</li>
+      </ul>
+
+      <h3>No Implicit Conversions &amp; <code>as</code> Casting Pitfalls</h3>
+      <p>Rust <strong>never</strong> coerces numeric types silently. You cannot assign <code>i16</code> to <code>i32</code> or add an integer to a float. Explicit <code>as</code> casts work, <strong>but narrowing casts silently truncate or wrap!</strong></p>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Widening vs. silent narrowing with `as`</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let a: i16 = 10;
+    // let b: i32 = a; // COMPILE ERROR: mismatched types
+    let b: i32 = a as i32; // Lossless widening cast
+
+    let float_val = 3.14;
+    let int_val = 20;
+    // let sum = float_val + int_val; // COMPILE ERROR: no int+float add
+    let sum = float_val + (int_val as f64);
+
+    // PITFALL: narrowing / sign-changing `as` silently truncates!
+    let big: i32 = 300;
+    let truncated: u8 = big as u8;     // 44 (300 mod 256)
+    let neg: i8 = -1;
+    let wrapped: u8 = neg as u8;       // 255 (bit-pattern reinterpretation)
+    let trunc_float: i32 = 3.9 as i32; // 3 (fractional part discarded)
+
+    println!("b={b}, sum={sum}");
+    println!("truncated={truncated}, wrapped={wrapped}, trunc_float={trunc_float}");
+    println!("safe try_from={:?}", u8::try_from(big));
+}</code></pre>
+        <div class="code-output">b=10, sum=23.14
+truncated=44, wrapped=255, trunc_float=3
+safe try_from=Err(TryFromIntError(PosOverflow))</div>
+      </div>
+
+      <div class="callout-warn"><strong>Prefer <code>TryFrom</code> When Data Loss Matters:</strong> <code>u8::try_from(300)</code> returns <code>Err(TryFromIntError(PosOverflow))</code> instead of quietly turning <code>300</code> into <code>44</code>! (In Rust Editions 2021 &amp; 2024, <code>TryFrom</code> is in the prelude automatically; standalone <code>rustc</code> defaults to 2015, so pass <code>--edition 2024</code> if running outside Cargo.)</div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How big is Rust's <code>char</code> and why?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">4 bytes (32 bits): it holds any Unicode Scalar Value (UTF-32). Use <code>u8</code> for a raw 1-byte ASCII/binary byte.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Which operator performs bitwise NOT in Rust?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>!</code> (not <code>~</code> like in Java or C).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What does <code>300i32 as u8</code> evaluate to?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>44</code> (300 mod 256). Narrowing <code>as</code> casts silently truncate without error or warning.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>(250u8).checked_add(10)</code> return?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>None</code> (of type <code>Option&lt;u8&gt;</code>), avoiding both panics and silent wrap-around.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Fibonacci Sequence (<code>day1_fibonacci</code>)</h2>
+        <span class="sec-num lab">Lab 1.2</span>
+      </div>
+      <p>The Fibonacci sequence starts with <code>F(0) = 0</code> and <code>F(1) = 1</code>. For <code>n &gt;= 2</code>, each term is <code>F(n) = F(n - 1) + F(n - 2)</code>. Implement <code>fib(n: u32) -&gt; u32</code>, then figure out the <strong>exact value of <code>n</code></strong> where <code>u32</code> overflows in debug mode!</p>
+
+      <div class="callout-note"><strong>Syntax Preview:</strong> <code>todo!("...")</code> compiles cleanly as a placeholder and panics if executed. <code>if ... else ...</code> returns a value (Topic 1.3), and <code>2..=n</code> is an inclusive range from <code>2</code> through <code>n</code>.</div>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day1_fibonacci</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">pub fn fib(n: u32) -&gt; u32 {
+    if n &lt; 2 {
+        // Base case: F(0) = 0, F(1) = 1
+        todo!("Implement base case")
+    } else {
+        // Recursive case: F(n) = F(n - 1) + F(n - 2)
+        todo!("Implement recursive step")
+    }
+}
+
+fn main() {
+    let n = 20;
+    println!("fib({n}) = {}", fib(n));
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint-1" data-label-show="Hint 1: Base Case" data-label-hide="Hide Hint 1">Hint 1: Base Case</button>
+        <button type="button" class="reveal-btn" data-reveal="lab-hint-2" data-label-show="Hint 2: Overflow" data-label-hide="Hide Hint 2">Hint 2: Overflow</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solutions" data-label-hide="Hide Verified Solutions">Show Verified Solutions</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint-1">
+        When <code>n &lt; 2</code>, <code>F(0) = 0</code> and <code>F(1) = 1</code>, so the base case returns <code>n</code> directly (no semicolon!). For fast large inputs like <code>n = 47</code>, track <code>(prev, curr)</code> in a loop over <code>2..=n</code>.
+      </div>
+
+      <div class="reveal-panel" id="lab-hint-2">
+        <code>u32::MAX</code> is <code>4_294_967_295</code> (2<sup>32</sup> - 1). Check which Fibonacci number first exceeds it!
+      </div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Recursive &amp; O(n) Iterative solutions</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">pub fn fib(n: u32) -&gt; u32 {
+    if n &lt; 2 {
+        n
+    } else {
+        fib(n - 1) + fib(n - 2)
+    }
+}
+
+pub fn fib_iterative(n: u32) -&gt; u32 {
+    if n &lt; 2 {
+        return n;
+    }
+    let mut prev = 0;
+    let mut curr = 1;
+    for _ in 2..=n {
+        let next = prev + curr;
+        prev = curr;
+        curr = next;
+    }
+    curr
+}</code></pre>
+          <div class="code-output">fib(20)           = 6765
+fib_iterative(46) = 1836311903   (fits in u32)
+fib_iterative(47) = 2971215073   (largest that fits in u32!)
+fib_iterative(48) = 4807526976   -> DEBUG PANIC: attempt to add with overflow
+                                 -> RELEASE WRAP: 512559680 (wrong answer!)</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Immutability</div>
+        <div class="ex-q">What happens when you compile <code>fn main() { let x = 10; x = 20; }</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Prints <code>20</code> with no warning.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Panics at runtime on reassignment.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Compile error (immutable binding).</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Keeps <code>x = 10</code> silently.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Rust bindings are immutable by default. Write <code>let mut x = 10;</code> to permit reassignment.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Character Size</div>
+        <div class="ex-q">What does <code>std::mem::size_of::&lt;char&gt;()</code> return in Rust?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>4</code> bytes (Unicode scalar)</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>1</code> byte (ASCII byte)</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>2</code> bytes (UTF-16 unit)</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>8</code> bytes (pointer size)</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Unlike Java's 2-byte UTF-16 <code>char</code> or C's 1-byte ASCII <code>char</code>, Rust's <code>char</code> is 4 bytes (UTF-32).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Indexing Type</div>
+        <div class="ex-q">Which integer type is mandatory for indexing slices and arrays (e.g., <code>arr[idx]</code>) in Rust?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>i32</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>u32</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>isize</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>usize</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>usize</code> is pointer-sized and unsigned, matching memory addresses and collection lengths across 32-bit and 64-bit targets.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Explicit Overflow</div>
+        <div class="ex-q">What does <code>(250u8).saturating_add(10)</code> return?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>4</code> (wraps mod 256)</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>255</code> (<code>u8::MAX</code>)</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>None</code> (<code>Option</code>)</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>(4, true)</code> tuple</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>saturating_add</code> clamps at the type boundary (<code>255</code>). <code>wrapping_add</code> returns <code>4</code>, <code>checked_add</code> returns <code>None</code>, and <code>overflowing_add</code> returns <code>(4, true)</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Division</div>
+        <div class="ex-q">What does <code>println!("{} {}", 7 / 2, -7 / 2);</code> print in Rust?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>3 -3</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>3 -4</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>3.5 -3.5</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>4 -4</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Integer division truncates toward zero (unlike Python's floor division <code>//</code>, which gives <code>-4</code> for <code>-7 // 2</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Narrowing Casts</div>
+        <div class="ex-q">What does <code>let neg: i8 = -1; println!("{}", neg as u8);</code> print?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>0</code> (clamps at min)</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>255</code> (bit reinterpret)</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Compile error (sign)</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Runtime panic</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p><code>-1i8</code> is <code>0xFF</code> in two's complement; casting with <code>as u8</code> reinterprets those bits as <code>255</code> with no warning. Use <code>u8::try_from(neg)</code> for checked conversions.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Inference</div>
+        <div class="ex-q">When no context constrains them, what types do unannotated numeric literals <code>let n = 5; let f = 2.0;</code> default to?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>i64</code> and <code>f32</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>isize</code> and <code>f64</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>i32</code> and <code>f64</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>u32</code> and <code>f32</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Unconstrained integers default to <code>i32</code> and floats default to <code>f64</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Lab Overflow Limit</div>
+        <div class="ex-q">Using <code>u32</code> for Fibonacci numbers (<code>F(0)=0, F(1)=1</code>), which is the <strong>first</strong> value of <code>n</code> that overflows <code>u32</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>n = 32</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>n = 46</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>n = 47</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>n = 48</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>F(47) = 2,971,215,073</code> fits inside <code>u32::MAX</code> (<code>4,294,967,295</code>), while <code>F(48) = 4,807,526,976</code> overflows (panicking in debug mode and wrapping to <code>512,559,680</code> in release mode).</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-welcome-and-cargo.html">&larr; Topic 1.1: Welcome &amp; Cargo</a>
+      <a href="index.html">Day 01 Hub</a>
+      <a href="index.html">Next: Topic 1.3 (Coming Next) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="topic.js?v=2"></script>
+</body>
+</html>

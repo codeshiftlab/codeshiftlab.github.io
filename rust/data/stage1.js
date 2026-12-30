@@ -55,5 +55,33 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "<p><code>saturating_add</code> clamps at the type's boundary (<code>255</code> for <code>u8</code>) instead of panicking or wrapping.</p><p class='exp-tip'><strong>Rust Takeaway:</strong> Use <code>checked_add</code> for <code>Option</code>, <code>wrapping_add</code> for modular arithmetic.</p>"
+  },
+  {
+    "id": "rs_m1_e5",
+    "topic": "Mod. 1: Basics (Java -> Rust)",
+    "grade": "Mod. 1 • Easy",
+    "question": "Which Cargo command type-checks and borrow-checks your Rust code <em>without</em> emitting an executable binary?",
+    "options": [
+      "<code>cargo check</code>",
+      "<code>cargo run --release</code>",
+      "<code>cargo build --lib</code>",
+      "<code>cargo fmt --check</code>"
+    ],
+    "answerIndex": 0,
+    "explanation": "<p><code>cargo check</code> runs the full frontend (types, traits, borrow checker) while skipping slow LLVM code generation, making your edit-check loop much faster.</p><p class='exp-tip'><strong>Rust Takeaway:</strong> Run <code>cargo check</code> constantly while editing, and <code>cargo build --release</code> for benchmarks.</p>"
+  },
+  {
+    "id": "rs_m1_e6",
+    "topic": "Mod. 1: Basics (Java -> Rust)",
+    "grade": "Mod. 1 • Easy",
+    "question": "What is the difference between <code>Cargo.toml</code> and <code>Cargo.lock</code>?",
+    "options": [
+      "<code>.lock</code> holds tests; <code>.toml</code> holds binaries.",
+      "<code>.toml</code> declares deps; <code>.lock</code> pins exact versions.",
+      "<code>.toml</code> is auto-generated; <code>.lock</code> is hand-edited.",
+      "<code>.lock</code> compiles crates; <code>.toml</code> lints style."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>You edit <code>Cargo.toml</code> to declare project metadata and dependency version ranges; Cargo writes <code>Cargo.lock</code> to record the exact resolved dependency graph for reproducible builds.</p><p class='exp-tip'><strong>Rust Takeaway:</strong> Commit <code>Cargo.lock</code> for applications/binaries so every machine builds the same versions.</p>"
   }
 ];

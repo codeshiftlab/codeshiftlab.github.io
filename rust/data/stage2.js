@@ -55,5 +55,33 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 2,
     "explanation": "<p>Slices are <strong>fat pointers</strong> holding an 8-byte address plus an 8-byte <code>usize</code> length (<code>16</code> bytes total). <code>Vec</code>/<code>String</code> add capacity (24 B).</p><p class='exp-tip'><strong>Rust Takeaway:</strong> Pass <code>&amp;[T]</code> instead of <code>&amp;[T; N]</code> for flexible APIs.</p>"
+  },
+  {
+    "id": "rs_m1_m5",
+    "topic": "Mod. 1: Basics (Java -> Rust)",
+    "grade": "Mod. 1 • Medium",
+    "question": "Why does <code>println!</code> end with an exclamation mark (<code>!</code>) in Rust?",
+    "options": [
+      "It panics loudly on any I/O failure.",
+      "It skips UTF-8 validation for speed.",
+      "It is a macro (no function varargs).",
+      "It mutates stdout without <code>mut</code>."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>The <code>!</code> marks a compile-time <strong>macro</strong>. Because Rust functions cannot accept variable numbers of arguments, <code>println!</code> expands at compile time to validate placeholders and emit type-safe formatting code.</p><p class='exp-tip'><strong>Rust Takeaway:</strong> Same rule applies to <code>vec!</code>, <code>format!</code>, <code>dbg!</code>, and <code>assert_eq!</code>.</p>"
+  },
+  {
+    "id": "rs_m1_m6",
+    "topic": "Mod. 1: Basics (Java -> Rust)",
+    "grade": "Mod. 1 • Medium",
+    "question": "What are the three variant kinds supported by a Rust <code>enum</code>?<pre><code>enum Event {\n    Quit,\n    Key(char),\n    Click { x: i32, y: i32 },\n}</code></pre>",
+    "options": [
+      "Static, dynamic, and boxed variants",
+      "Void, scalar, and array variants",
+      "Public, private, and crate variants",
+      "Unit, tuple, and struct variants"
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Rust enums are algebraic tagged unions: <code>Quit</code> is a <strong>unit</strong> variant (no payload), <code>Key(char)</code> is a <strong>tuple</strong> variant (unnamed fields), and <code>Click { x, y }</code> is a <strong>struct</strong> variant (named fields).</p><p class='exp-tip'><strong>Rust Takeaway:</strong> Pair enums with exhaustive <code>match</code> so the compiler catches every unhandled case.</p>"
   }
 ];

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 01: Rust Basics (8 Deep Topics) &middot; CodeShift Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+  <style>
+    .topic-list { display: flex; flex-direction: column; gap: 15px; }
+    .topic-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 20px 24px;
+      box-shadow: 0 2px 10px rgba(39, 37, 34, 0.032);
+    }
+    .topic-card.planned { opacity: 0.78; }
+    .topic-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .topic-num { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue); }
+    .status { font-family: var(--mono); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; }
+    .status.live { background: var(--green-soft); color: var(--green); border-color: rgba(31, 107, 51, 0.28); }
+    .status.next { background: var(--amber-soft); color: var(--amber); border-color: rgba(154, 85, 20, 0.28); }
+    .status.planned { background: var(--bg); color: var(--muted); border-color: var(--border); }
+    .topic-card h2 { margin: 0 0 6px; font-size: 1.32rem; font-weight: 600; color: var(--ink-strong); }
+    .topic-card h2 a { color: inherit; text-decoration: none; }
+    .topic-card h2 a:hover { color: var(--blue); }
+    .topic-card p { margin: 0 0 12px; font-size: 0.96rem; color: var(--muted); }
+    .topic-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .open-btn { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; text-decoration: none; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--blue); background: var(--blue-soft); }
+    .open-btn:hover { border-color: var(--blue); }
+    .quick-banner {
+      background: var(--amber-soft);
+      border: 1px solid rgba(154, 85, 20, 0.3);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--sans);
+      font-size: 0.9rem;
+    }
+    .quick-banner a { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; color: var(--amber); text-decoration: none; padding: 6px 11px; border-radius: 6px; border: 1px solid rgba(154, 85, 20, 0.4); background: var(--surface); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Day 01 &middot; 8 Topics</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="../mod01-basics-java-to-rust.html">Quick Review Sheet &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 01 &middot; Day 1 Basics &middot; 8 Self-Contained Topics</div>
+      <h1>Rust Basics <span class="accent">(Topic by Topic)</span></h1>
+      <p class="hero-intro">Each Day 1 chapter gets its own calm, self-contained reading page with complete runnable programs, copy buttons, expected output, Aquascope-style diagrams, inline practice labs, and compiler-verified quizzes.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">8 Deep Topics</span>
+        <span class="meta-pill">2 of 8 Live</span>
+        <span class="meta-pill accent">5 Companion Crates</span>
+      </div>
+    </div>
+
+    <div class="quick-banner">
+      <span><strong>In a hurry?</strong> Open the 1-page Day 1 cheat sheet &amp; 24-question sprint review anytime.</span>
+      <a href="../mod01-basics-java-to-rust.html">Open Quick Review &rarr;</a>
+    </div>
+
+    <div class="topic-list">
+      <article class="topic-card">
+        <div class="topic-top">
+          <span class="topic-num">Topic 1.1</span>
+          <span class="status live">Live &middot; 8 Qs</span>
+        </div>
+        <h2><a href="01-welcome-and-cargo.html">Welcome to Rust &amp; The Cargo Ecosystem</a></h2>
+        <p>Systems vs. application languages, 6 bug classes prevented at compile time, rustup/cargo/rustc/clippy/rustfmt, Cargo.toml &amp; editions, workspaces, Debug vs. Release profiles, Playground, line-by-line Hello World, and your first Cargo lab.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">3 SVGs</span>
+            <span class="meta-pill">Copyable Code</span>
+            <span class="meta-pill accent">Inline Lab</span>
+          </div>
+          <a class="open-btn" href="01-welcome-and-cargo.html">Read Topic 1.1 &rarr;</a>
+        </div>
+      </article>
+
+      <article class="topic-card">
+        <div class="topic-top">
+          <span class="topic-num">Topic 1.2</span>
+          <span class="status live">Live &middot; 8 Qs</span>
+        </div>
+        <h2><a href="02-types-and-values.html">Types, Variables &amp; Arithmetic</a></h2>
+        <p>Immutability by default, scalar widths, explicit overflow strategies (wrapping/checked/saturating/overflowing), backwards type inference, silent as truncation traps, char vs. u8, and the day1_fibonacci lab.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">3 SVGs</span>
+            <span class="meta-pill">Copyable Code</span>
+            <span class="meta-pill accent">day1_fibonacci Lab</span>
+          </div>
+          <a class="open-btn" href="02-types-and-values.html">Read Topic 1.2 &rarr;</a>
+        </div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 1.3</span>
+          <span class="status next">Next Up</span>
+        </div>
+        <h2>Control Flow Basics &amp; Functions</h2>
+        <p>Expressions vs. statements, trailing semicolons, shadowing, if/match/loop returning values, loop labels, macros, and the day1_collatz lab.</p>
+        <div class="meta-pills"><span class="meta-pill accent">day1_collatz</span></div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 1.4</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Tuples, Arrays &amp; Destructuring</h2>
+        <p>Stack-inline fixed arrays vs. Java heap arrays, destructuring, unit type, turbofish syntax, Copy auto-rules, and the day1_nested_arrays lab.</p>
+        <div class="meta-pills"><span class="meta-pill accent">day1_nested_arrays</span></div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 1.5</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>References, Slices &amp; Strings</h2>
+        <p>Aliasing XOR mutability, fat pointers (&amp;[T] and &amp;str), String heap layout, UTF-8 byte slicing traps, deref coercion, and the day1_geometry lab.</p>
+        <div class="meta-pills"><span class="meta-pill accent">day1_geometry</span></div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 1.6</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>User-Defined Types: Structs, Enums, const &amp; static</h2>
+        <p>Named structs, field init shorthand, ..base partial move, tuple structs (newtypes) vs. type aliases, algebraic enums + match, Option&lt;&amp;T&gt; niche, const fn, static, and the day1_elevator lab.</p>
+        <div class="meta-pills"><span class="meta-pill accent">day1_elevator</span></div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 1.7</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Java &rarr; Rust Mental Model Comparison</h2>
+        <p>Full side-by-side mental model shift: immutability, ownership vs. GC, composition over inheritance, Result vs. exceptions, Option vs. null, and Send/Sync vs. synchronized.</p>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 1.8</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Debugging Rust for Java Developers</h2>
+        <p>Top 6 compiler errors with before/after runnable fixes, rustc --explain, RUST_BACKTRACE=1, borrow-checker mental loop, and Java-getter conversion patterns.</p>
+      </article>
+    </div>
+  </main>
+
+  <script src="topic.js?v=1"></script>
+</body>
+</html>

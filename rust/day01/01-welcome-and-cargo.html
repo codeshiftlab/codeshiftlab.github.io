@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 1.1: Welcome to Rust &amp; The Cargo Ecosystem &middot; Day 01</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 01</a>
+        <span>&middot;</span>
+        <span>Topic 1.1</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 01 &middot; Topic 1.1 of 1.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Welcome to Rust &amp; <span class="accent">The Cargo Ecosystem</span></h1>
+      <p class="hero-intro">Everything you need to understand how Rust sits next to C/C++ and Java, why it prevents whole classes of memory bugs without a garbage collector, how to drive <code>rustup</code> and <code>cargo</code> daily, Debug vs. Release builds, and how your very first program works under the hood.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">1 Inline Lab + 8 Quiz Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 1.1</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>What is Rust? (Systems vs. App)</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Benefits &amp; 6 Bug Classes Prevented</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Toolchain &amp; Environment Check</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Working with Cargo &amp; Workspaces</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Debug vs. Release Profiles</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>The Rust Playground (MIR / LLVM-IR)</span></a>
+        <a class="toc-item" href="#sec-7"><span class="toc-sec">&sect;7</span><span>First Program: Under the Hood</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Hands-On Cargo Practice</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. What is Rust?</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Rust gives you the speed and low-level hardware control of C and C++ with <strong>no garbage collector and no VM</strong>, while giving you the safety guarantees normally associated with managed languages like Java or Go, enforced at <strong>compile time</strong>.</div>
+
+      <p>Originally started by Graydon Hoare at Mozilla and reaching its landmark <strong>1.0 release in 2015</strong>, Rust is now built by thousands of open-source contributors and used in production across operating systems, browser engines, cloud infrastructure, and embedded microcontrollers.</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 236" width="100%" role="img" aria-label="Systems languages C/C++ and Rust with no GC compared to application languages Go, Java/C#, and Python/JS with garbage collection or runtime VM">
+          <rect x="8" y="8" width="664" height="220" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">WHERE RUST SITS IN THE LANGUAGE LANDSCAPE</text>
+
+          <rect x="24" y="44" width="632" height="86" rx="8" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="40" y="64" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">SYSTEMS LANGUAGES  (bare-metal control, zero runtime overhead, NO GC)</text>
+          <rect x="40" y="74" width="290" height="46" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="56" y="92" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">C / C++</text>
+          <text x="56" y="109" font-family="Noto Sans, sans-serif" font-size="9" fill="#524d44">Manual memory, UB risks, data races possible</text>
+          <rect x="350" y="74" width="290" height="46" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.6"/>
+          <text x="366" y="92" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">Rust  (Compile-time safety)</text>
+          <text x="366" y="109" font-family="Noto Sans, sans-serif" font-size="9" fill="#185227">Ownership rules, memory safety, fearless concurrency</text>
+
+          <rect x="24" y="142" width="632" height="72" rx="8" fill="#f3f1ec" stroke="#b9b09f" stroke-width="1.3"/>
+          <text x="40" y="162" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#524d44">APPLICATION LANGUAGES  (garbage collector or runtime VM)</text>
+          <rect x="40" y="172" width="190" height="32" rx="5" fill="#ffffff" stroke="#c8c1b2"/>
+          <text x="135" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#272522">Go (tracing GC)</text>
+          <rect x="245" y="172" width="190" height="32" rx="5" fill="#ffffff" stroke="#c8c1b2"/>
+          <text x="340" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#272522">Java / C# (gen GC)</text>
+          <rect x="450" y="172" width="190" height="32" rx="5" fill="#ffffff" stroke="#c8c1b2"/>
+          <text x="545" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#272522">Python / JS (VM/JIT)</text>
+        </svg>
+      </div>
+
+      <h3>Key Architectural Characteristics</h3>
+      <ul>
+        <li><strong>Statically typed &amp; Ahead-of-Time (AOT) compiled:</strong> Compiles directly to native machine code via <strong>LLVM</strong> (the same backend used by Clang and Swift).</li>
+        <li><strong>No Garbage Collector (GC):</strong> Unlike Java, Go, or C#, Rust never pauses threads to trace and sweep heap objects. Memory is freed deterministically at compile-time chosen points.</li>
+        <li><strong>No mandatory heavy runtime:</strong> No JVM, no interpreter. A tiny startup stub sets up the stack and calls <code>main</code>.</li>
+        <li><strong>Cross-platform &amp; versatile:</strong> Targets <code>x86_64</code>, ARM (<code>aarch64</code>, 32-bit Cortex-M/R), RISC-V, and WebAssembly (<code>wasm32</code>); runs on Linux, macOS, Windows, Android, iOS, and bare-metal chips with no OS (<code>no_std</code>).</li>
+      </ul>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Benefits &amp; Value Proposition</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Memory safety bugs account for roughly <strong>70% of high-severity security vulnerabilities</strong> in traditional C/C++ codebases (documented by Microsoft, Chromium, and Android security reports). Rust eliminates these <strong>before your binary ever runs</strong>:</p>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Bug / Vulnerability Class</th><th>C / C++ Risk</th><th>How Safe Rust Prevents It</th></tr>
+          <tr><td><strong>Uninitialized Variables</strong></td><td>Reading garbage memory triggers undefined behavior (UB).</td><td>Compiler enforces definite assignment before every read.</td></tr>
+          <tr><td><strong>Use-After-Free</strong></td><td>Reading/writing memory after it has been freed.</td><td>Ownership and Borrow Checker invalidate references after free.</td></tr>
+          <tr><td><strong>Double Free</strong></td><td>Freeing the same heap block twice corrupts allocator state.</td><td>Single-owner semantics: <code>Drop</code> runs exactly once.</td></tr>
+          <tr><td><strong>Null Pointer Dereference</strong></td><td>Dereferencing <code>NULL</code> causes segfaults or exploits.</td><td>No <code>NULL</code> in safe Rust; absence uses <code>Option&lt;T&gt;</code>.</td></tr>
+          <tr><td><strong>Data Races</strong></td><td>Unsynchronized concurrent read + write to shared memory.</td><td><code>Send</code> and <code>Sync</code> traits statically forbid unsynchronized shared mutation across threads (use <code>Mutex&lt;T&gt;</code> to synchronize).</td></tr>
+          <tr><td><strong>Iterator Invalidation</strong></td><td>Mutating a collection while iterating over it.</td><td>Exclusive borrow (<code>&amp;mut</code>) cannot coexist with shared iteration (<code>&amp;</code>).</td></tr>
+        </table>
+      </div>
+
+      <h3>No Undefined Runtime Behavior</h3>
+      <ul>
+        <li><strong>Array indexing is bounds-checked:</strong> Out-of-bounds access triggers a safe thread panic instead of reading adjacent memory.</li>
+        <li><strong>Integer overflow is defined:</strong> Debug builds panic loudly; release builds wrap cleanly with two's complement arithmetic (and explicit <code>checked_*</code>, <code>wrapping_*</code>, <code>saturating_*</code>, and <code>overflowing_*</code> methods exist for full control).</li>
+      </ul>
+
+      <h3>Zero-Cost Abstractions</h3>
+      <p><em>&ldquo;What you don't use, you don't pay for. What you do use, you couldn't hand-code any better.&rdquo;</em> Iterators, closures, pattern matching, generics, and traits compile down to tight machine code matching hand-written loops.</p>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. The Rust Toolchain &amp; Ecosystem</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Instead of stitching together separate installers, build scripts, linters, and formatters, Rust ships one unified toolchain managed by <code>rustup</code>.</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 202" width="100%" role="img" aria-label="Rust toolchain diagram showing rustup managing cargo, rustc, clippy, and rustfmt">
+          <rect x="8" y="8" width="664" height="186" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">THE RUST TOOLCHAIN (MANAGED BY RUSTUP)</text>
+
+          <rect x="240" y="44" width="200" height="44" rx="8" fill="#2c4980"/>
+          <text x="340" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#ffffff">rustup</text>
+          <text x="340" y="79" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9" fill="#dce6fa">installer, updater &amp; targets</text>
+
+          <line x1="280" y1="88" x2="105" y2="112" stroke="#5d584f" stroke-width="1.6"/>
+          <line x1="320" y1="88" x2="262" y2="112" stroke="#5d584f" stroke-width="1.6"/>
+          <line x1="360" y1="88" x2="418" y2="112" stroke="#5d584f" stroke-width="1.6"/>
+          <line x1="400" y1="88" x2="575" y2="112" stroke="#5d584f" stroke-width="1.6"/>
+
+          <rect x="26" y="112" width="154" height="62" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="103" y="134" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#185227">cargo</text>
+          <text x="103" y="151" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9" fill="#185227">Build, deps &amp; tests</text>
+          <text x="103" y="165" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#524d44">like Maven + JUnit</text>
+
+          <rect x="190" y="112" width="144" height="62" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="262" y="134" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1e3563">rustc</text>
+          <text x="262" y="151" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9" fill="#1e3563">Compiler (LLVM)</text>
+          <text x="262" y="165" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#524d44">emits native binary</text>
+
+          <rect x="344" y="112" width="148" height="62" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="418" y="134" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#85450b">clippy</text>
+          <text x="418" y="151" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9" fill="#85450b">Official linter</text>
+          <text x="418" y="165" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#524d44">like SpotBugs</text>
+
+          <rect x="502" y="112" width="152" height="62" rx="7" fill="#f3f1ec" stroke="#b9b09f" stroke-width="1.4"/>
+          <text x="578" y="134" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#272522">rustfmt</text>
+          <text x="578" y="151" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9" fill="#524d44">Auto-formatter</text>
+          <text x="578" y="165" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#524d44">one standard style</text>
+        </svg>
+      </div>
+
+      <h3>Check Your Local Environment</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">bash</span> Check installed compiler &amp; Cargo</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="bash">rustc --version
+cargo --version</code></pre>
+        <div class="code-output">rustc 1.100.0 (0ef1bc386 2026-11-09)
+cargo 1.100.0 (3acc79c0c 2026-11-05)</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Working with Cargo &amp; Workspaces</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p><code>cargo</code> handles project creation, dependency downloads (from crates.io), compilation, testing, docs, linting, and formatting.</p>
+
+      <h3>4.1 Creating Projects</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">bash</span> Create a binary, library, or init existing folder</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="bash"># Binary application (creates src/main.rs)
+cargo new my_project
+
+# Library crate (creates src/lib.rs)
+cargo new my_library --lib
+
+# Initialize Cargo files in the current directory
+cargo init</code></pre>
+      </div>
+
+      <h3>4.2 Anatomy of a Cargo Package &amp; <code>Cargo.toml</code></h3>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">tree</span> Package layout</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code>my_project/
+|-- Cargo.toml   # Manifest (deps &amp; metadata)
+|-- Cargo.lock   # Exact resolved versions
+`-- src/
+    `-- main.rs  # Entry point (fn main())</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">toml</span> Cargo.toml</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="toml">[package]
+name = "my_project"
+version = "0.1.0"
+edition = "2024"    # 2015, 2018, 2021, 2024
+authors = ["Engineer &lt;dev@example.com&gt;"]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+tokio = { version = "1.35", features = ["full"] }</code></pre>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Rust Editions vs. Compiler Versions:</strong> Compiler versions (like <code>rustc 1.100.0</code>) ship every <strong>6 weeks</strong> and remain backwards compatible. <strong>Editions</strong> (<code>2015</code>, <code>2018</code>, <code>2021</code>, <code>2024</code>) ship roughly every <strong>3 years</strong> so crates can opt into small syntax improvements (such as reserving <code>async</code> in 2018 or <code>gen</code> in 2024). Crates from different editions link together cleanly in the same binary!</div>
+
+      <h3>4.3 Essential Cargo Commands</h3>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Command</th><th>What It Does</th><th>Java Analogy / When to Use</th></tr>
+          <tr><td><code>cargo check</code></td><td>Type-checks &amp; borrow-checks without emitting machine code.</td><td>Fastest edit-feedback loop while coding.</td></tr>
+          <tr><td><code>cargo build</code></td><td>Compiles in <strong>Debug</strong> mode into <code>target/debug/</code>.</td><td>Unoptimized binary with full debug symbols.</td></tr>
+          <tr><td><code>cargo build --release</code></td><td>Compiles with max LLVM optimizations into <code>target/release/</code>.</td><td>Production artifact, benchmarks, profiling.</td></tr>
+          <tr><td><code>cargo run</code></td><td>Builds (if changed) and executes the binary.</td><td>Local development (add <code>--release</code> to time it).</td></tr>
+          <tr><td><code>cargo test</code></td><td>Runs unit, integration, and <code>///</code> doc tests.</td><td>Equivalent to <code>mvn test</code> / JUnit.</td></tr>
+          <tr><td><code>cargo doc --open</code></td><td>Builds HTML API docs offline and opens them.</td><td>Exploring crates or verifying your doc comments.</td></tr>
+          <tr><td><code>cargo clippy</code></td><td>Official linter catching traps &amp; non-idiomatic code.</td><td>Equivalent to SpotBugs / Checkstyle.</td></tr>
+          <tr><td><code>cargo fmt</code></td><td>Formats all code to the single community standard.</td><td>Equivalent to Spotless / Prettier.</td></tr>
+        </table>
+      </div>
+
+      <h3>4.4 Cargo Workspaces</h3>
+      <p>A <strong>workspace</strong> groups multiple related crates so they share one <code>Cargo.lock</code> and one <code>target/</code> build cache (just like the companion <code>exercises/</code> folder!):</p>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">toml</span> exercises/Cargo.toml</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="toml">[workspace]
+resolver = "2"
+members = [
+    "day1_fibonacci",
+    "day1_collatz",
+]</code></pre>
+      </div>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">bash</span> Run a single crate inside a workspace from anywhere</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="bash"># --manifest-path points at Cargo.toml; -p selects one member crate
+cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Debug vs. Release Profiles</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <p>Rust intentionally chooses different compiler flags for development speed versus runtime performance:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 198" width="100%" role="img" aria-label="Comparison of Debug profile (opt-level 0, fast compile, overflow panics, debug_assert active) versus Release profile (opt-level 3, inlining, overflow wraps, debug_assert removed)">
+          <rect x="8" y="8" width="664" height="182" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">DEBUG VS. RELEASE COMPILER PROFILES</text>
+
+          <rect x="24" y="46" width="308" height="128" rx="8" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="40" y="69" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#85450b">Debug  (cargo build / cargo run)</text>
+          <text x="40" y="92" font-family="Noto Sans, sans-serif" font-size="10" fill="#524d44">- Optimization: opt-level = 0 (fast compile)</text>
+          <text x="40" y="112" font-family="Noto Sans, sans-serif" font-size="10" fill="#524d44">- Full debug symbols included</text>
+          <text x="40" y="132" font-family="Noto Sans, sans-serif" font-size="10" fill="#8f2f1e">- Integer overflow PANICS loudly</text>
+          <text x="40" y="152" font-family="Noto Sans, sans-serif" font-size="10" fill="#524d44">- debug_assert!() checks ACTIVE</text>
+
+          <rect x="348" y="46" width="308" height="128" rx="8" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="364" y="69" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#185227">Release  (cargo build --release)</text>
+          <text x="364" y="92" font-family="Noto Sans, sans-serif" font-size="10" fill="#185227">- Optimization: opt-level = 3 (inlined!)</text>
+          <text x="364" y="112" font-family="Noto Sans, sans-serif" font-size="10" fill="#185227">- Debug symbols omitted by default</text>
+          <text x="364" y="132" font-family="Noto Sans, sans-serif" font-size="10" fill="#85450b">- Integer overflow WRAPS (two's comp.)</text>
+          <text x="364" y="152" font-family="Noto Sans, sans-serif" font-size="10" fill="#185227">- debug_assert!() completely removed</text>
+        </svg>
+      </div>
+
+      <h3>See the Difference Live</h3>
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> src/main.rs (detect active profile + safe wrap)</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn main() {
+    let mode = if cfg!(debug_assertions) { "DEBUG" } else { "RELEASE" };
+    println!("Running in {mode} profile");
+
+    // In both profiles, explicit wrapping_add never panics:
+    let x: u8 = 250;
+    println!("250u8.wrapping_add(10) = {}", x.wrapping_add(10));
+}</code></pre>
+        <div class="code-output">Running in DEBUG profile
+250u8.wrapping_add(10) = 4
+# Compile with -O (or cargo run --release) -> "Running in RELEASE profile"</div>
+      </div>
+
+      <div class="callout-warn"><strong>Benchmark Trap:</strong> Never judge Rust speed using plain <code>cargo run</code>! Debug builds skip inlining and keep extra checks, running <strong>10x to 50x slower</strong> than <code>cargo run --release</code>.</div>
+    </article>
+
+    <!-- Section 6 -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. The Rust Playground</h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+      <p>The official Rust Playground (<code>play.rust-lang.org</code>) lets you test small snippets in a browser without installing anything locally:</p>
+      <ul>
+        <li>Switch between <strong>Debug</strong> and <strong>Release</strong> modes in one click.</li>
+        <li>Inspect what the compiler actually produces: <strong>MIR</strong> (Mid-level Intermediate Representation), <strong>LLVM-IR</strong>, and native <strong>ASM</strong> (assembly).</li>
+        <li>Auto-format code with <code>rustfmt</code>, lint with <code>clippy</code>, and test with the top 100 crates already pre-installed.</li>
+      </ul>
+    </article>
+
+    <!-- Section 7 -->
+    <article class="section-card" id="sec-7">
+      <div class="section-head">
+        <h2>7. First Rust Program: Under the Hood</h2>
+        <span class="sec-num">&sect;7</span>
+      </div>
+      <p>Side by side with the Java version you already know, Rust trims away the boilerplate class wrapper and prints straight from <code>fn main()</code>:</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">java</span> HelloWorld.java</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="java">public class HelloWorld {
+    public static void main(String[] args) {
+        System.out.println("Hello, World!");
+    }
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> src/main.rs</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn main() {
+    println!("Hello, World!");
+}</code></pre>
+          <div class="code-output">Hello, World!</div>
+        </div>
+      </div>
+
+      <h3>Line-by-Line Dissection</h3>
+      <ol>
+        <li><code>fn</code> declares a function.</li>
+        <li><code>main()</code> is the executable entry point: it takes no arguments and returns the 0-byte unit type <code>()</code>.</li>
+        <li><code>{ ... }</code> defines a lexical scope and block of code.</li>
+        <li><code>println!</code> ends with <code>!</code> because it is a <strong>compile-time macro</strong>, not a normal function. Rust functions cannot accept variable numbers of arguments (no varargs), so <code>println!</code> expands at compile time to validate your format string and emit type-safe code with zero runtime format-parsing cost.</li>
+        <li><code>"Hello, World!"</code> is a string literal of type <code>&amp;'static str</code>, stored in read-only memory inside the binary and guaranteed valid <strong>UTF-8</strong>.</li>
+        <li><code>;</code> terminates a statement.</li>
+      </ol>
+
+      <h3>Terms Previewed Here (Unpacked in Upcoming Topics)</h3>
+      <div class="terms-strip">
+        <div class="term-pill"><strong><code>no_std</code></strong><br/>Compile without OS-dependent stdlib (embedded / bare-metal).</div>
+        <div class="term-pill"><strong><code>Drop</code></strong><br/>Trait for deterministic cleanup when a value leaves scope.</div>
+        <div class="term-pill"><strong><code>Option&lt;T&gt;</code></strong><br/><code>Some(T)</code> or <code>None</code> enum replacing <code>null</code> safely.</div>
+        <div class="term-pill"><strong><code>MIR</code></strong><br/>Mid-level IR used by the borrow checker before LLVM.</div>
+        <div class="term-pill"><strong><code>()</code> (unit)</strong><br/>0-byte empty type, like <code>void</code> in Java/C.</div>
+        <div class="term-pill"><strong><code>&amp;'static str</code></strong><br/>Borrowed string slice valid for the entire program run.</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why does <code>println!</code> have an exclamation mark (<code>!</code>)?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">It marks a compile-time macro. Rust functions cannot accept varargs, so <code>println!</code> expands statically to validate placeholders and emit type-safe code.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>cargo check</code> faster than <code>cargo build</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It runs type-checking and borrow-checking while skipping LLVM machine-code generation.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> How often do compiler versions ship vs. Rust Editions?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Compiler versions ship every 6 weeks (backwards compatible); Editions (2015/2018/2021/2024) ship roughly every 3 years for small opt-in syntax updates.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What happens if you benchmark with plain <code>cargo run</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">You measure Debug mode (<code>opt-level = 0</code>), which can run 10x to 50x slower than <code>cargo run --release</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Hands-On Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Your First Cargo Package &amp; Unit Test</h2>
+        <span class="sec-num lab">Lab 1.1</span>
+      </div>
+      <p>Practice the full Cargo loop right here without opening any other page: create a tiny package called <code>hello_cargo</code>, write a <code>greet(name: &amp;str) -&gt; String</code> helper using <code>format!</code>, add one unit test, and run <code>cargo check</code>, <code>cargo test</code>, <code>cargo clippy</code>, and <code>cargo fmt</code>.</p>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; src/main.rs</span>
+          <button type="button" class="copy-btn">Copy</button>
+        </div>
+        <pre><code data-lang="rust">fn greet(name: &amp;str) -&gt; String {
+    // TODO: return "Hello, &lt;name&gt;!" using the format! macro
+    todo!()
+}
+
+fn main() {
+    println!("{}", greet("Rust"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_greet() {
+        assert_eq!(greet("World"), "Hello, World!");
+    }
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">
+        Replace <code>todo!()</code> with <code>format!("Hello, {name}!")</code> (no trailing semicolon, because it returns the <code>String</code>!). Then run <code>cargo test</code> to execute the <code>#[test]</code> function.
+      </div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">rust</span> Solution &middot; src/main.rs</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="rust">fn greet(name: &amp;str) -&gt; String {
+    format!("Hello, {name}!")
+}
+
+fn main() {
+    println!("{}", greet("Rust"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_greet() {
+        assert_eq!(greet("World"), "Hello, World!");
+    }
+}</code></pre>
+          <div class="code-output">running 1 test
+test tests::test_greet ... ok
+test result: ok. 1 passed; 0 failed</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head">
+            <span class="code-label"><span class="lang-pill">bash</span> Full daily Cargo loop</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code data-lang="bash">cargo check
+cargo run
+cargo test
+cargo clippy
+cargo fmt --check</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Toolchain</div>
+        <div class="ex-q">Which tool installs, updates, and switches between Rust compiler versions and targets?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>rustup</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>clippy</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>rustfmt</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>cargo</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (A)</strong></p><p><code>rustup</code> manages compiler toolchains and cross-compilation targets, while <code>cargo</code> manages packages, builds, and tests.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Fast Feedback</div>
+        <div class="ex-q">While actively editing, which command verifies types and borrows <em>without</em> spending time generating an executable binary?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>cargo build --release</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>cargo doc --open</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>cargo check</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>cargo fmt</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p><code>cargo check</code> skips LLVM code generation and linking, giving you compiler diagnostics in a fraction of the time.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Manifest vs. Lock</div>
+        <div class="ex-q">What is the difference between <code>Cargo.toml</code> and <code>Cargo.lock</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>.lock</code> holds unit tests; <code>.toml</code> holds binary code.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>.toml</code> declares deps; <code>.lock</code> pins exact versions.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>.toml</code> is auto-generated; <code>.lock</code> is hand-edited.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>.lock</code> configures LLVM; <code>.toml</code> formats code.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (B)</strong></p><p>You maintain <code>Cargo.toml</code>; Cargo writes <code>Cargo.lock</code> so every machine resolves the exact same dependency tree.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Macros</div>
+        <div class="ex-q">Why does <code>println!</code> end with an exclamation mark (<code>!</code>)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>It throws exceptions on I/O errors.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>It bypasses UTF-8 safety checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>It forces execution in release mode.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>It is a macro (no function varargs).</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Rust functions cannot take a variable number of arguments. Macros like <code>println!</code> expand at compile time to validate format strings statically.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Editions</div>
+        <div class="ex-q">Which statement accurately describes Rust Editions (e.g., <code>2021</code>, <code>2024</code>)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Different editions link inside one binary.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Every dependency must match one edition.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>New editions ship every 6 weeks.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Older editions stop compiling right away.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Editions are opt-in per crate (~every 3 years). Crates using 2015, 2018, 2021, and 2024 interoperate seamlessly in the same compiled binary.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Profiles</div>
+        <div class="ex-q">What changes when you build with <code>cargo build --release</code> instead of <code>cargo build</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Disables borrow checking for speed.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Enables a tracing garbage collector.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Sets opt-level=3; overflow wraps.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Keeps <code>debug_assert!</code> checks active.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>Release mode enables full LLVM optimizations (<code>opt-level = 3</code>), removes <code>debug_assert!</code>, and switches default integer overflow from panic to two's complement wrap-around. Borrow checking stays 100% ON.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Workspaces</div>
+        <div class="ex-q">Which flags run tests for one member crate inside a Cargo workspace from anywhere?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>--workspace-dir</code> and <code>--crate</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>--manifest-path</code> and <code>-p</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>--target</code> and <code>--member</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>--edition</code> and <code>--lib</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Example: <code>cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; String Literal Type</div>
+        <div class="ex-q">What is the exact type of the literal <code>"Hello, World!"</code> in <code>println!("Hello, World!");</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>char[]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>Vec&lt;u8&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>String</code> (owned heap)</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>&amp;'static str</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>String literals are baked into read-only binary memory as valid UTF-8 and borrowed with the <code>'static</code> lifetime (valid for the full run of the program).</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="index.html">&larr; Day 01 Hub (8 Topics)</a>
+      <a href="../mod01-basics-java-to-rust.html">Quick Review Sheet</a>
+      <a href="02-types-and-values.html">Next: Topic 1.2: Types &amp; Variables &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="topic.js?v=2"></script>
+</body>
+</html>

@@ -13,7 +13,7 @@ window.QUIZ_CONFIG = {
     subLabel: "Module 01 of 07 · Live",
     heading: "Comprehensive Rust (Java → Rust)",
     intro: "Ownership, types, borrowing, lifetimes, traits, concurrency, typestate, and unsafe Rust for Java & Python engineers, paired with Aquascope-style diagrams and rustc-verified puzzles.",
-    searchPlaceholder: "Search let, mut, shadowing, overflow, slice, &str, String, Option niche, newtype..."
+    searchPlaceholder: "Search cargo, clippy, let, mut, shadowing, slice, &str, struct, enum, newtype, Send, Sync, E0502..."
   },
 
   stages: [
@@ -28,18 +28,18 @@ window.QUIZ_CONFIG = {
   ],
 
   chapterNames: {
-    1: "Basics: Types, Expressions, Slices & Algebraic Types"
+    1: "Basics: Cargo, Types, Slices, User-Defined Types & Debugging"
   },
 
   mockExam: {
     enabled: true,
-    desktopBtnLabel: "Sprint Mock (16 Q)",
-    mobileBtnLabel: "Mock 16Q",
+    desktopBtnLabel: "Sprint Mock (24 Q)",
+    mobileBtnLabel: "Mock 24Q",
     badge: "RUST REVIEW",
     title: "Comprehensive Rust Timed Review",
     description: "Timed review drawn across live Rust modules (Module 01: Basics, Java -> Rust).",
-    totalQuestions: 16,
-    durationMinutes: 16,
+    totalQuestions: 24,
+    durationMinutes: 24,
     passingPercent: 80,
     topicQuotas: {}
   },
