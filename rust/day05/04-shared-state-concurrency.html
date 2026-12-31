@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 5.4: Shared-State Concurrency (Arc, Mutex, RwLock) &middot; Module 05</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 05</a>
+        <span>&middot;</span>
+        <span>Topic 5.4</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 05 &middot; Topic 5.4 of 5.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Shared State: <code>Arc</code>, <code>Mutex</code> &amp; <span class="accent">RwLock</span></h1>
+      <p class="hero-intro">Mutating shared memory safely across OS threads: why <code>Arc&lt;Mutex&lt;T&gt;&gt;</code> pairs atomic ownership with RAII guards, why <code>std::sync::MutexGuard</code> is <code>!Send</code> across <code>.await</code>, releasing locks early, recovering from <code>PoisonError</code>, <code>RwLock</code> writer-starvation and re-entrant read deadlocks, <code>Condvar</code>/<code>Barrier</code> coordination, Rayon <code>par_iter()</code>, and breaking circular wait in <code>concurrency_dining_philosophers</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">concurrency_dining_philosophers (2/2) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 5.4</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Arc&lt;Mutex&lt;T&gt;&gt;, !Send Guards &amp; Poisoning</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>RwLock &amp; Platform Deadlock Caveats</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Condvar, Barrier &amp; Rayon par_iter()</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Dining Philosophers (2/2 Tests)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>, RAII Guards &amp; Lock Poisoning</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike C's manual <code>pthread_mutex_unlock()</code> or Java's external lock convention, Rust puts the <strong>protected data inside the <code>Mutex&lt;T&gt;</code></strong>. Calling <code>.lock()</code> returns an RAII <code>MutexGuard&lt;'a, T&gt;</code> that releases the lock automatically on scope exit.</div>
+
+      <div class="svg-stepper" id="stepper-mutex-guard">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: MutexGuard Lifecycle &amp; Poisoning</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. !Send Guard</button>
+          <button type="button" class="stepper-btn" role="tab">2. Early Drop</button>
+          <button type="button" class="stepper-btn" role="tab">3. PoisonError</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="std::sync::MutexGuard is !Send because OS mutexes must unlock on the same thread that locked them">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">std::sync::MutexGuard IS !Send</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5c2828">POSIX pthreads: unlock on SAME thread!</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">Holding guard across .await &#8594; !Send Future</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">tokio::spawn rejects it at compile time!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Critical fact #1:</strong> Because an async task may resume on a different OS thread after <code>.await</code>, holding <code>std::sync::MutexGuard</code> across <code>.await</code> won't compile under <code>tokio::spawn</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Dropping MutexGuard inside an inner block releases the lock before slow work">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">RELEASE EARLY: { ... } OR drop(guard)</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="38" y="81" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#ffe1a8">let snapshot = {</text>
+              <text x="38" y="97" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#a8e6b8">    let mut g = shared.lock().unwrap();</text>
+              <text x="38" y="113" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#a8e6b8">    g.push(42); g.clone() }; // unlocked!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Slow logging / I/O runs with lock released</text>
+            </svg>
+            <div class="stepper-caption"><strong>Critical fact #2:</strong> Scope the guard tightly (or call <code>std::mem::drop(guard)</code>) so other threads aren't stalled during formatting, logging, or network calls.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="If a thread panics while holding a Mutex, subsequent locks return Err(PoisonError)">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">LOCK POISONING ON PANIC</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">Thread panics with lock &#8594; flagged poisoned</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#7c5222">Next .lock() returns Err(PoisonError)</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#85450b">Recover via .unwrap_or_else(|e| e.into_inner())</text>
+            </svg>
+            <div class="stepper-caption"><strong>Poisoning:</strong> Flags potentially half-mutated data after a panic. Propagate with <code>.unwrap()</code> or recover deliberately via <code>e.into_inner()</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">!Send, Early Unlock &amp; PoisonError</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Arc&lt;Mutex&lt;i32&gt;&gt; (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let counter = Arc::new(Mutex::new(0));
+    let mut handles = vec![];
+    for _ in 0..10 {
+        let c = Arc::clone(&amp;counter);
+        handles.push(thread::spawn(move || {
+            let mut num = c.lock().unwrap();
+            *num += 1;
+        })); // MutexGuard drops &amp; unlocks here!
+    }
+    for h in handles { h.join().unwrap(); }
+    println!("Final count: {}", *counter.lock().unwrap());
+}</code></pre>
+          <div class="code-output">Final count: 10</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Early drop via inner scope</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::sync::Mutex;
+
+fn update_and_process(shared: &amp;Mutex&lt;Vec&lt;i32&gt;&gt;) {
+    let snapshot = {
+        let mut guard = shared.lock().unwrap();
+        guard.push(42);
+        guard.clone()
+    }; // Or call `std::mem::drop(guard);`
+    println!("Processing snapshot of {} items", snapshot.len());
+}</code></pre>
+          <div class="code-output">Processing snapshot of 3 items</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. <code>RwLock&lt;T&gt;</code> &amp; Platform Deadlock Caveats</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>For read-heavy workloads, <code>RwLock&lt;T&gt;</code> allows <strong>unlimited concurrent readers</strong> (<code>.read()</code>) OR <strong>one exclusive writer</strong> (<code>.write()</code>).</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> RwLock concurrent reads + exclusive write (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::sync::RwLock;
+
+fn main() {
+    let lock = RwLock::new(5);
+    {
+        let r1 = lock.read().unwrap();
+        let r2 = lock.read().unwrap();
+        println!("Readers see: {r1} and {r2}");
+    } // Read guards dropped
+    {
+        let mut w = lock.write().unwrap();
+        *w += 10;
+    } // Write guard dropped
+    println!("After write: {}", *lock.read().unwrap());
+}</code></pre>
+        <div class="code-output">Readers see: 5 and 5
+After write: 15</div>
+      </div>
+
+      <div class="callout-note"><strong>Platform caveats on <code>RwLock</code>:</strong>
+        <br />1. <strong>Starvation:</strong> Overlapping readers can starve writers on reader-preferring OSes (and heavy writes can starve readers on writer-preferring OSes).
+        <br />2. <strong>Same-thread re-entrant read deadlock:</strong> Calling <code>lock.read()</code> twice on the <em>same</em> thread while another thread waits in <code>lock.write()</code> deadlocks on writer-preferring OSes (Linux <code>glibc</code> pthreads, Windows SRW locks). Keep read guards short and never nest two on one thread!</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. <code>Condvar</code>, <code>Barrier</code> &amp; Rayon Data Parallelism</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Condvar (Java wait/notifyAll)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let pair = Arc::new((Mutex::new(false), Condvar::new()));
+let pair_clone = Arc::clone(&amp;pair);
+let worker = thread::spawn(move || {
+    let (lock, cvar) = &amp;*pair_clone;
+    let mut started = lock.lock().unwrap();
+    *started = true;
+    cvar.notify_one(); // or notify_all()
+});
+let (lock, cvar) = &amp;*pair;
+let mut started = lock.lock().unwrap();
+// Always use `while` for spurious wakeups!
+while !*started { started = cvar.wait(started).unwrap(); }
+println!("Worker signaled startup!");
+worker.join().unwrap();</code></pre>
+          <div class="code-output">Worker signaled startup!</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Barrier (Java CyclicBarrier)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let barrier = Arc::new(Barrier::new(3));
+let mut handles = Vec::new();
+for id in 0..3 {
+    let b = Arc::clone(&amp;barrier);
+    handles.push(thread::spawn(move || {
+        println!("Thread {id}: phase 1");
+        b.wait(); // All 3 meet before phase 2
+        println!("Thread {id}: phase 2");
+    }));
+}
+for h in handles { h.join().unwrap(); }</code></pre>
+          <div class="code-output">Thread 0: phase 1
+Thread 1: phase 1
+Thread 2: phase 1
+Thread 2: phase 2
+Thread 0: phase 2
+Thread 1: phase 2</div>
+        </div>
+      </div>
+
+      <div class="code-block" style="margin-top:16px;">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Rayon work-stealing data parallelism (external crate: rayon)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use rayon::prelude::*;
+
+fn sum_of_squares(input: &amp;[i64]) -&gt; i64 {
+    input.par_iter().map(|&amp;x| x * x).sum()
+}</code></pre>
+      </div>
+      <p>For CPU-bound slice transforms, replacing <code>.iter()</code> with <code>.par_iter()</code> avoids manual thread spawning and lock management while preserving compile-time <code>Send</code>/<code>Sync</code> race freedom.</p>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why can't you hold a <code>std::sync::MutexGuard</code> across an <code>.await</code> point in <code>tokio::spawn</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><code>std::sync::MutexGuard</code> is <code>!Send</code> because OS mutexes must be unlocked by the same thread that locked them, whereas async tasks can hop threads across <code>.await</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> How do you recover the protected value inside a poisoned <code>Mutex</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Call <code>.unwrap_or_else(|e| e.into_inner())</code> after verifying your invariants can handle potential partial updates.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why must <code>cvar.wait(guard)</code> always sit inside a <code>while !condition</code> loop?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">To guard against <strong>spurious wakeups</strong>, where the OS wakes the waiting thread even though no thread notified it.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What breaks the circular-wait deadlock in Dining Philosophers?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Dijkstra's Resource Hierarchy: always lock <code>min(left, right)</code> before <code>max(left, right)</code> so philosopher 4 locks fork 0 before fork 4.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: concurrency_dining_philosophers -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Dining Philosophers (<code>concurrency_dining_philosophers</code>)</h2>
+        <span class="sec-num lab">Lab 5.4</span>
+      </div>
+      <p>Five philosophers share five forks (<code>Arc&lt;Mutex&lt;()&gt;&gt;</code>). If all five grab their left fork simultaneously, everyone deadlocks. Apply Dijkstra's <strong>Resource Hierarchy</strong> to guarantee deadlock-free execution across <code>num_rounds</code> meals per philosopher.</p>
+
+      <div class="svg-stepper" id="stepper-deadlock-order">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Breaking Circular Wait</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Deadlock</button>
+          <button type="button" class="stepper-btn" role="tab">2. min &#8594; max</button>
+          <button type="button" class="stepper-btn" role="tab">3. All Eat</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Symmetric left-then-right locking creates a circular wait cycle 0 to 1 to 2 to 3 to 4 to 0">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">SYMMETRIC ORDER: CIRCULAR WAIT</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#5c2828">P0: 0&#8594;1  P1: 1&#8594;2  P2: 2&#8594;3  P3: 3&#8594;4</text>
+              <text x="210" y="109" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8b2626">P4 (Kant): 4&#8594;0  (CLOSES THE CYCLE!)</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">All 5 hold 1 fork and wait forever</text>
+            </svg>
+            <div class="stepper-caption"><strong>Deadlock:</strong> Every philosopher holds their left fork and waits indefinitely for their neighbor's fork.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Ordering locks by min(left, right) then max(left, right) flips Kant to acquire fork 0 before fork 4">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">FIX: GLOBAL ORDER min &#8594; max</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#ffe1a8">let first  = usize::min(left, right);</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#a8e6b8">let second = usize::max(left, right);</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">P4 now locks 0 before 4 &#8594; cycle impossible!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Resource hierarchy:</strong> Flipping Kant to grab fork 0 first makes any circular-wait cycle mathematically impossible.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Verified simulation finishes with all 5 philosophers eating num_rounds meals">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">DEADLOCK-FREE PROGRESS</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#185227">run_simulation(10) == [10, 10, 10, 10, 10]</text>
+              <text x="210" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c6b3f">AtomicUsize tracks meals with Relaxed/Acquire</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Clone only the 2 forks each thread needs</text>
+            </svg>
+            <div class="stepper-caption"><strong>Clean finish:</strong> Every thread locks in strictly ascending index order and finishes all rounds with zero deadlocks.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Dijkstra's Resource Hierarchy</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Compute <code>first_idx = usize::min(left, right)</code> and <code>second_idx = usize::max(left, right)</code>, clone only those two <code>Arc&lt;Mutex&lt;()&gt;&gt;</code> forks into each thread, and increment an <code>Arc&lt;AtomicUsize&gt;</code> meal counter.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/concurrency_dining_philosophers/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub fn run_simulation(num_rounds: usize) -&gt; Vec&lt;usize&gt; {
+    const N: usize = 5;
+    let forks: Vec&lt;Arc&lt;Mutex&lt;()&gt;&gt;&gt; = (0..N).map(|_| Arc::new(Mutex::new(()))).collect();
+    let meals: Vec&lt;Arc&lt;AtomicUsize&gt;&gt; = (0..N).map(|_| Arc::new(AtomicUsize::new(0))).collect();
+
+    let mut handles = Vec::with_capacity(N);
+    for (i, meal_counter) in meals.iter().enumerate() {
+        let (left, right) = (i, (i + 1) % N);
+        let first_fork = Arc::clone(&amp;forks[usize::min(left, right)]);
+        let second_fork = Arc::clone(&amp;forks[usize::max(left, right)]);
+        let counter = Arc::clone(meal_counter);
+        handles.push(thread::spawn(move || {
+            for _ in 0..num_rounds {
+                let _g1 = first_fork.lock().unwrap();
+                let _g2 = second_fork.lock().unwrap();
+                counter.fetch_add(1, Ordering::Relaxed);
+            }
+        }));
+    }
+    for h in handles { h.join().unwrap(); }
+    meals.into_iter().map(|c| c.load(Ordering::Acquire)).collect()
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; concurrency_dining_philosophers (2/2 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p concurrency_dining_philosophers</code></pre>
+          <div class="code-output">running 2 tests
+test tests::test_philosophers ... ok
+test tests::test_zero_rounds ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Async Guard Trap</div>
+        <div class="ex-q">Why does <code>tokio::spawn</code> reject holding a <code>std::sync::MutexGuard</code> across an <code>.await</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Mutex</code> forbids reading.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Guards cannot be cloned.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Guard is <code>!Send</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Tokio disables <code>Drop</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>OS mutexes must unlock on the same thread that locked them, so <code>MutexGuard</code> is <code>!Send</code> and cannot cross thread-hopping <code>.await</code> points.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Minimizing Contention</div>
+        <div class="ex-q">How do you unlock a <code>Mutex</code> before performing slow logging or network calls?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Inner block / <code>drop(g)</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Call <code>mutex.unlock()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Clone the guard value.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Use <code>Ordering::Relaxed</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Dropping the guard via an inner <code>{ ... }</code> scope or <code>std::mem::drop(guard)</code> releases the lock immediately.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Lock Poisoning</div>
+        <div class="ex-q">If a thread panicked while holding a <code>Mutex</code>, how do you intentionally recover its inner data?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Call <code>mutex.reset()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Use <code>lock.expect("")</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Swap with <code>RwLock</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>|e| e.into_inner()</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>lock().unwrap_or_else(|e| e.into_inner())</code> extracts the guard from <code>PoisonError</code> when recovery is safe.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; RwLock Deadlock</div>
+        <div class="ex-q">Which pattern can deadlock an <code>RwLock</code> on Linux <code>glibc</code> or Windows SRW locks?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Two threads calling <code>read()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Same-thread nested <code>read()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Dropping read before write.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Using <code>Arc&lt;RwLock&lt;T&gt;&gt;</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>On writer-preferring OSes, a second <code>read()</code> on a thread already holding one deadlocks if another thread is waiting in <code>write()</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Condvar Loop</div>
+        <div class="ex-q">Why must <code>cvar.wait(guard)</code> always be wrapped inside a <code>while !predicate</code> loop?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Spurious wakeups occur.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>To avoid poison errors.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>wait</code> skips unlocking.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Rust bans <code>if</code> on locks.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>The OS can wake a waiting thread spuriously without a notification, so re-checking the predicate in a loop is mandatory.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Java Barrier Map</div>
+        <div class="ex-q">Which Java concurrency primitive corresponds directly to <code>std::sync::Barrier</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>ThreadLocal</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>ConcurrentHashMap</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>CyclicBarrier</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>ForkJoinTask</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>Barrier::wait()</code> blocks a fixed group of threads until all reach the rendezvous point, matching Java's <code>CyclicBarrier</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Rayon API</div>
+        <div class="ex-q">Which method turns a sequential slice iterator into a race-free Rayon parallel pipeline?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>.async_iter()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>.par_iter()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>.scoped_iter()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>.spawn_iter()</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>With <code>use rayon::prelude::*;</code>, swapping <code>.iter()</code> for <code>.par_iter()</code> executes across Rayon's work-stealing pool safely.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Dining Philosophers</div>
+        <div class="ex-q">How does <code>concurrency_dining_philosophers</code> prevent deadlock mathematically?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Drops forks on panic.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Uses <code>RwLock</code> readers.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Sleeps 10ms per meal.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Locks <code>min</code> before <code>max</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Forcing every philosopher (including #4 between forks 4 and 0) to lock the lower-indexed fork first breaks the circular-wait condition.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="03-send-and-sync.html">&larr; Topic 5.3: Send &amp; Sync</a>
+      <a href="index.html">Module 05 Hub (4/8 Live)</a>
+      <a href="index.html">Next: Topic 5.5 (Async Basics) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers tame shared mutable state with RAII MutexGuards, RwLock caveat awareness, Condvar/Barrier coordination, Rayon parallelism, and deadlock-free lock ordering.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
