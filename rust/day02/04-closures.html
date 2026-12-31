@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 2.4: Closures &amp; Environment Capturing &middot; Day 02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=2" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 02</a>
+        <span>&middot;</span>
+        <span>Topic 2.4</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 02 &middot; Topic 2.4 of 2.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Closures &amp; <span class="accent">Environment Capturing</span></h1>
+      <p class="hero-intro">Closures are anonymous functions that capture variables from their enclosing scope. Under the hood, <code>rustc</code> compiles each closure into a hidden struct! Learn first-use type inference, the <code>Fn</code> / <code>FnMut</code> / <code>FnOnce</code> hierarchy, why <code>move</code> does <em>not</em> force <code>FnOnce</code>, and build the <code>day2_log_filter</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day2_log_filter Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 2.4</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Syntax, Inference &amp; Capturing</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Fn, FnMut &amp; FnOnce Hierarchy</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>The move Keyword (Myth vs. Fact)</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Log Filter (day2_log_filter)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Closure Syntax, Inference &amp; Environment Capturing</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Pipe syntax &amp; type inference</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn main() {
+    let add_one = |x: u32| -&gt; u32 { x + 1 };
+    let square = |x| x * x; // inferred on first use!
+
+    println!("{} | {}", add_one(4), square(4));
+}</code></pre>
+          <div class="code-output">5 | 16</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Capturing outer variables</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn main() {
+    let multiplier = 3;
+    // Hidden compiler struct holds `&amp;multiplier`
+    let multiply = |x| x * multiplier;
+
+    println!("Result: {}", multiply(10));
+}</code></pre>
+          <div class="code-output">Result: 30</div>
+        </div>
+      </div>
+      <div class="callout-note"><strong>Locked on first use:</strong> Closure parameter types are inferred from their <strong>first call</strong> and permanently fixed afterward (so calling <code>square(4)</code> then <code>square(2.5)</code> fails to compile!).</div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. The Three Closure Traits: <code>Fn</code>, <code>FnMut</code> &amp; <code>FnOnce</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 180" width="100%" role="img" aria-label="Supertrait hierarchy of Rust closure traits: Fn extends FnMut which extends FnOnce">
+          <rect x="8" y="8" width="664" height="164" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="30" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">CLOSURE TRAIT HIERARCHY (SUPERTRAIT CHAIN)</text>
+
+          <rect x="130" y="42" width="420" height="36" rx="7" fill="#fbeaea" stroke="#d4806e" stroke-width="1.5"/>
+          <text x="340" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8f2f1e">FnOnce  (consumes captures -&gt; call at most once)</text>
+
+          <text x="340" y="91" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#5d584f">^ supertrait of</text>
+
+          <rect x="130" y="96" width="420" height="32" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.5"/>
+          <text x="340" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">FnMut  (&amp;mut self -&gt; mutates captures, many calls)</text>
+
+          <rect x="130" y="136" width="420" height="28" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="340" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Fn  (&amp;self -&gt; reads only, repeatable &amp; concurrent)</text>
+        </svg>
+      </div>
+
+      <div class="callout-note"><strong>Two ways to read <code>FnOnce</code>:</strong> As a <strong>function bound</strong> (<code>F: FnOnce()</code>), it is the <em>most permissive</em> bound for callers (accepts <code>Fn</code>, <code>FnMut</code>, and <code>FnOnce</code>). As a <strong>closure's own capability</strong>, a closure that implements <em>only</em> <code>FnOnce</code> destroys a captured value and can be called at most once.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Fn (read), FnMut (mutate) &amp; FnOnce (consume)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    // 1. Fn: borrows `&amp;name` immutably
+    let name = String::from("Rust");
+    let print_name = || println!("Name: {name}");
+    print_name();
+    print_name();
+
+    // 2. FnMut: borrows `&amp;mut count` mutably
+    let mut count = 0;
+    let mut increment = || {
+        count += 1;
+        println!("Count: {count}");
+    };
+    increment();
+    increment();
+
+    // 3. FnOnce ONLY: moves `data` out to `drop`
+    let data = vec![1, 2, 3];
+    let consume = || { drop(data); };
+    consume();
+    // consume(); // COMPILE ERROR: use of moved value `consume`
+}</code></pre>
+        <div class="code-output">Name: Rust
+Name: Rust
+Count: 1
+Count: 2</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. The <code>move</code> Keyword (Capture Mode vs. Trait!)</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 112" width="100%" role="img" aria-label="Separation of concerns: move keyword controls capture mode (how variables enter closure struct) while Fn, FnMut, FnOnce depend on what the closure body does with those fields">
+          <rect x="8" y="8" width="664" height="96" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <rect x="24" y="24" width="308" height="64" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="178" y="47" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">move keyword = CAPTURE MODE</text>
+          <text x="178" y="68" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9" fill="#1e3563">How variables enter the closure struct</text>
+          <rect x="348" y="24" width="308" height="64" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="502" y="47" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Fn / FnMut / FnOnce = BODY BEHAVIOR</text>
+          <text x="502" y="68" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9" fill="#185227">Whether calls read, mutate, or consume fields</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Returning a `move` closure that STILL implements Fn!</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn make_greeter(greeting: String) -&gt; impl Fn(&amp;str) {
+    // `move` transfers `greeting` into the closure so it outlives this function!
+    // Body only reads `&amp;greeting`, so it STILL implements Fn(&amp;str)!
+    move |name| println!("{greeting}, {name}!")
+}
+
+fn main() {
+    let greeter = make_greeter(String::from("Good morning"));
+    greeter("Alice");
+    greeter("Bob");
+}</code></pre>
+        <div class="code-output">Good morning, Alice!
+Good morning, Bob!</div>
+      </div>
+
+      <div class="callout-warn"><strong>When <code>move</code> is mandatory:</strong> Whenever the closure can outlive the stack frame that created it, such as returning a closure from a function (above) or spawning a thread with <code>std::thread::spawn(move || ...)</code>.</div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How does Rust implement closures under the hood?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">As an anonymous compiler-generated <code>struct</code> storing each captured variable as a field.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Does adding <code>move</code> force a closure to be <code>FnOnce</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">No! <code>move</code> only controls <em>how</em> captures enter the struct. If the body only reads them, the closure still implements <code>Fn</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Which bound accepts all three kinds of closures (<code>Fn</code>, <code>FnMut</code>, and <code>FnOnce</code>)?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>F: FnOnce</code>, because it promises to invoke the closure at most once.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Can you call <code>let sq = |x| x * x; sq(4); sq(2.5);</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">No! The first call locks <code>x</code> to an integer type, so passing <code>2.5</code> later fails to compile.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Log Filter with Closures (<code>day2_log_filter</code>)</h2>
+        <span class="sec-num lab">Lab 2.4</span>
+      </div>
+      <p>Given <code>struct LogEntry&lt;'a&gt; { level: &amp;'a str, message: &amp;'a str }</code>, write <code>filter_logs</code> accepting a slice and any <code>P: Fn(&amp;str) -&gt; bool</code> predicate, returning matching messages as <code>Vec&lt;&amp;'a str&gt;</code>.</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day2_log_filter</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub struct LogEntry&lt;'a&gt; {
+    pub level: &amp;'a str,
+    pub message: &amp;'a str,
+}
+
+pub fn filter_logs&lt;'a, P&gt;(logs: &amp;[LogEntry&lt;'a&gt;], predicate: P) -&gt; Vec&lt;&amp;'a str&gt;
+where
+    P: Fn(&amp;str) -&gt; bool,
+{
+    todo!("Filter log messages using predicate")
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Either loop with <code>for entry in logs { if predicate(entry.message) { out.push(entry.message); } }</code>, or chain <code>logs.iter().filter(|e| predicate(e.message)).map(|e| e.message).collect()</code>!</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day2_log_filter/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub fn filter_logs&lt;'a, P&gt;(logs: &amp;[LogEntry&lt;'a&gt;], predicate: P) -&gt; Vec&lt;&amp;'a str&gt;
+where
+    P: Fn(&amp;str) -&gt; bool,
+{
+    logs.iter()
+        .filter(|e| predicate(e.message))
+        .map(|e| e.message)
+        .collect()
+}</code></pre>
+          <div class="code-output">["Failed to connect to database", "Database timeout"]</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day2_log_filter</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Inference</div>
+        <div class="ex-q">What happens with <code>let sq = |x| x * x; sq(4); sq(2.5);</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Monomorphizes for both types.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Converts <code>2.5</code> to <code>2</code> silently.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Compile error (type locked).</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Panics on the second call.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Unlike generic functions, a single closure is permanently locked to the concrete types inferred at its first use.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; FnMut</div>
+        <div class="ex-q">Which closure trait is required for a closure that increments a captured <code>let mut count = 0;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>FnMut</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>Fn</code> only</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>FnOnce</code> only</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>Copy</code> only</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Mutating captured variables requires <code>&amp;mut self</code> (<code>FnMut</code>), which also implies its supertrait <code>FnOnce</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; FnOnce Only</div>
+        <div class="ex-q">What makes <code>let consume = || { drop(data); };</code> implement <strong>only</strong> <code>FnOnce</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>It takes zero arguments.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>It uses curly braces <code>{ }</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>data</code> is immutable.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>It moves &amp; destroys <code>data</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Because the first call moves <code>data</code> out of the closure struct into <code>drop</code>, a second call would read moved memory.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Permissive Bound</div>
+        <div class="ex-q">If you write a function <code>fn run_once&lt;F&gt;(f: F)</code> that invokes <code>f()</code> once, which bound accepts the <em>widest</em> range of callers?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>F: Fn()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>F: FnOnce()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>F: FnMut()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>F: Copy</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>FnOnce</code> is the supertrait of both <code>FnMut</code> and <code>Fn</code>, so bounding on <code>F: FnOnce()</code> accepts all three!</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; move Misconception</div>
+        <div class="ex-q">In <code>fn make_greeter(g: String) -&gt; impl Fn(&amp;str) { move |n| println!("{g}, {n}!") }</code>, how many times can the returned closure be called?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Unlimited times (<code>Fn</code>)</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Exactly once (<code>move</code> = <code>FnOnce</code>)</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Zero times (compile error)</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Twice before dropping <code>g</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>move</code> moves <code>g</code> <em>into</em> the closure struct, but the body only reads <code>&amp;g</code>, so it implements <code>Fn(&amp;str)</code> and can be called repeatedly.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Returning Closures</div>
+        <div class="ex-q">Why is <code>move</code> required when returning a closure that captures a local <code>String</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Strings cannot be borrowed.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Closure outlives local frame.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>impl Fn</code> forbids references.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Required for <code>println!</code> macro.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>Without <code>move</code>, the closure would borrow a local variable that is dropped as soon as the function returns (dangling reference!).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Under the Hood</div>
+        <div class="ex-q">What does <code>rustc</code> generate to store a closure's captured variables?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>A global <code>static</code> hashmap</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>A GC-tracked Java lambda</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>An anonymous hidden <code>struct</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>A heap-allocated thread queue</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Each closure has its own unique anonymous struct holding its captured references/values, implementing <code>Fn</code>/<code>FnMut</code>/<code>FnOnce</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Log Filter Lab</div>
+        <div class="ex-q">In <code>day2_log_filter</code>, what does the lifetime <code>'a</code> on <code>fn filter_logs&lt;'a, P&gt;(logs: &amp;[LogEntry&lt;'a&gt;], ...) -&gt; Vec&lt;&amp;'a str&gt;</code> guarantee?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Messages are cloned to heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Only <code>'static</code> literals work.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Predicate must return <code>'a</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Returned slices outlive no log.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>The returned <code>&amp;'a str</code> slices borrow directly from the original log data with zero copying, guaranteed valid as long as those logs live.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="03-generics.html">&larr; Topic 2.3: Generics &amp; Dispatch</a>
+      <a href="index.html">Day 02 Hub</a>
+      <a href="index.html">Next: Topic 2.5 (Coming Next) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=2"></script>
+</body>
+</html>
