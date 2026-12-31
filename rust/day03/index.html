@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Day 03: Memory, Ownership &amp; Lifetimes (7 Deep Topics) &middot; CodeShift Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+  <style>
+    .topic-list { display: flex; flex-direction: column; gap: 15px; }
+    .topic-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 20px 24px;
+      box-shadow: 0 2px 10px rgba(39, 37, 34, 0.032);
+    }
+    .topic-card.pair { border-left: 3px solid var(--amber); }
+    .topic-card.planned { opacity: 0.78; }
+    .topic-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .topic-num { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue); }
+    .status { font-family: var(--mono); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; }
+    .status.live { background: var(--green-soft); color: var(--green); border-color: rgba(31, 107, 51, 0.28); }
+    .status.next { background: var(--amber-soft); color: var(--amber); border-color: rgba(154, 85, 20, 0.28); }
+    .status.planned { background: var(--bg); color: var(--muted); border-color: var(--border); }
+    .topic-card h2 { margin: 0 0 6px; font-size: 1.32rem; font-weight: 600; color: var(--ink-strong); }
+    .topic-card h2 a { color: inherit; text-decoration: none; }
+    .topic-card h2 a:hover { color: var(--blue); }
+    .topic-card p { margin: 0 0 12px; font-size: 0.96rem; color: var(--muted); }
+    .topic-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .open-btn { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; text-decoration: none; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--blue); background: var(--blue-soft); }
+    .open-btn:hover { border-color: var(--blue); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Day 03 &middot; 7 Topics</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="../day02/index.html">&larr; Day 02 (8/8)</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 03 &middot; Day 3 Memory, Ownership &amp; Lifetimes &middot; Mobile-First Aquascope Steppers</div>
+      <h1>Memory, Ownership &amp; <span class="accent">Lifetimes</span></h1>
+      <p class="hero-intro">The heart of Rust! Every diagram in Day 03 uses portrait-friendly Aquascope SVGs built to read clearly on phones with zero horizontal panning, interactive step-through controls, and tap-to-zoom lightbox inspection. Start with the paired visual foundation: <strong>Topic 3.1 + Topic 3.7</strong>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">7 Deep Topics</span>
+        <span class="meta-pill">2 of 7 Live (Visual Pair)</span>
+        <span class="meta-pill accent">Interactive Steppers + Tap Zoom</span>
+      </div>
+    </div>
+
+    <div class="topic-list">
+      <article class="topic-card pair">
+        <div class="topic-top">
+          <span class="topic-num">Topic 3.1 &middot; Visual Pair A</span>
+          <span class="status live">Live &middot; 8 Qs</span>
+        </div>
+        <h2><a href="01-memory-management.html">Memory Architecture &amp; Approaches to Management</a></h2>
+        <p>Program address space (.text, .rodata, Data/BSS, Heap, Stack), stack handles vs. heap buffers with verified sizes, manual C/C++ vs. tracing GC vs. Rust RAII steppers, and the Three Rules of Ownership.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Interactive Steppers</span>
+            <span class="meta-pill">7 Mobile SVG Frames</span>
+            <span class="meta-pill accent">Links to Topic 3.7</span>
+          </div>
+          <a class="open-btn" href="01-memory-management.html">Read Topic 3.1 &rarr;</a>
+        </div>
+      </article>
+
+      <article class="topic-card pair">
+        <div class="topic-top">
+          <span class="topic-num">Topic 3.7 &middot; Visual Pair B</span>
+          <span class="status live">Live &middot; 8 Qs</span>
+        </div>
+        <h2><a href="07-java-developers-visual-guide.html">Visual Ownership &amp; Borrowing Guide for Java Developers</a></h2>
+        <p>Interactive Aquascope walkthroughs for Java GC vs. Rust LIFO drop, Move vs. Clone, shared/exclusive Borrowing + NLL, iterator invalidation, lifetime intersection, 3 trace exercises, debugging checklist, and common patterns.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">3 Interactive Steppers</span>
+            <span class="meta-pill">12 Mobile SVG Frames</span>
+            <span class="meta-pill accent">Companion to 3.1</span>
+          </div>
+          <a class="open-btn" href="07-java-developers-visual-guide.html">Read Topic 3.7 &rarr;</a>
+        </div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 3.2</span>
+          <span class="status next">Next Up</span>
+        </div>
+        <h2>Ownership, Move Semantics &amp; Drop</h2>
+        <p>Deep dive into Copy vs. Move, partial moves, Drop order, and the day3_builder_type lab.</p>
+        <div class="meta-pills"><span class="meta-pill accent">day3_builder_type</span></div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 3.3</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Smart Pointers (Box, Rc, Arc, RefCell)</h2>
+        <p>Heap indirection, recursive trees, interior mutability, and reference-cycle prevention.</p>
+        <div class="meta-pills"><span class="meta-pill accent">day3_binary_tree</span></div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 3.4</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Borrowing, References &amp; NLL</h2>
+        <p>Shared vs. exclusive references, reborrowing, Non-Lexical Lifetimes, and inventory management.</p>
+        <div class="meta-pills"><span class="meta-pill accent">day3_wizards_inventory</span></div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 3.5</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Lifetimes &amp; Elision Rules</h2>
+        <p>Generic lifetime parameters, the 3 elision rules, struct lifetimes, and 'static bounds.</p>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 3.6</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Advanced Slices, Subtyping, Variance &amp; Lifetime Bounds</h2>
+        <p>Zero-copy parsing lifetimes and the day3_protobuf_parsing companion crate.</p>
+        <div class="meta-pills"><span class="meta-pill accent">day3_protobuf_parsing</span></div>
+      </article>
+    </div>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
