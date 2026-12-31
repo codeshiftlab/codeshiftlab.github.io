@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 3.4: Borrowing, NLL &amp; Reborrowing &middot; Day 03</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 03</a>
+        <span>&middot;</span>
+        <span>Topic 3.4</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 03 &middot; Topic 3.4 of 3.7 &middot; Mobile-First Aquascope Steppers</div>
+      <h1>Borrow Checker, NLL &amp; <span class="accent">Reborrowing</span></h1>
+      <p class="hero-intro">How Rust proves reference safety statically: <strong>Aliasing XOR Mutability</strong>, freezing owners during reads, <strong>Non-Lexical Lifetimes (NLL)</strong> and the crucial <code>Drop</code>-guard exception, implicit <strong>reborrowing</strong> vs. moving <code>&amp;mut T</code>, common borrow error diagnostics, and Gandalf's <code>day3_wizards_inventory</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Interactive Steppers</span>
+        <span class="meta-pill">7 Mobile SVG Frames</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day3_wizards_inventory (3/3) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 3.4</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Core Invariants: Aliasing XOR Mutability</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Freezing, NLL &amp; Drop-Guard Exception</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Reborrowing vs. Moving &amp;mut T</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Borrow Checker Diagnostic Guide</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Wizard's Inventory (day3_wizards_inventory)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. The Core Borrowing Invariants</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Every reference obeys two iron laws: (1) <strong>Validity</strong> (never outlive the target), and (2) <strong>Aliasing XOR Mutability</strong> (many readers <em>or</em> one writer, never both).</div>
+
+      <div class="svg-wrap" id="fig-rules">
+        <svg viewBox="0 0 420 220" width="100%" role="img" aria-label="Borrow Checker Rules: Shared references &amp;T allow unlimited readers with data frozen; Exclusive reference &amp;mut T allows one sole writer with zero other readers or writers">
+          <rect x="6" y="6" width="408" height="208" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="210" y="29" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#2c4980">ALIASING  XOR  MUTABILITY</text>
+
+          <rect x="20" y="42" width="380" height="72" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+          <text x="34" y="64" font-family="JetBrains Mono, monospace" font-size="10.4" font-weight="700" fill="#1e3563">SHARED REFERENCES (&amp;T)</text>
+          <text x="34" y="84" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#46587b">- Unlimited concurrent readers OK</text>
+          <text x="34" y="101" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#46587b">- Owner frozen (read-only) until end</text>
+
+          <text x="210" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">--- NEVER BOTH AT ONCE ---</text>
+
+          <rect x="20" y="138" width="380" height="64" rx="8" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+          <text x="34" y="160" font-family="JetBrains Mono, monospace" font-size="10.4" font-weight="700" fill="#85450b">EXCLUSIVE REFERENCE (&amp;mut T)</text>
+          <text x="34" y="180" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">- Sole writer; zero other refs live</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <p>Because <code>for item in &amp;vec</code> holds a shared borrow on <code>vec</code>, calling <code>vec.push(...)</code> inside the loop fails at compile time, eliminating iterator invalidation without Java's runtime <code>ConcurrentModificationException</code>.</p>
+    </article>
+
+    <!-- Section 2: Freezing, NLL & Drop Guard Exception -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Freezing, NLL &amp; the <code>Drop</code>-Guard Exception</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Since Rust 2018, <strong>Non-Lexical Lifetimes (NLL)</strong> end plain reference borrows at their <strong>last use</strong> rather than waiting for the closing brace <code>}</code>. Watch the crucial exception for <code>Drop</code> guards:</p>
+
+      <div class="svg-stepper" id="stepper-nll">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: NLL &amp; Drop Guard Trap</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Frozen Read</button>
+          <button type="button" class="stepper-btn" role="tab">2. NLL Unlock</button>
+          <button type="button" class="stepper-btn" role="tab">3. Drop Guard!</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Step 1: let first = &amp;vec[0] freezes vec from mutation while first is still used">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.4" fill="#e6ecf7">let first = &amp;vec[0]; // FROZEN</text>
+
+              <rect x="20" y="66" width="380" height="52" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="34" y="88" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">vec: [R] [ ] [O]</text>
+              <text x="34" y="106" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#46587b">Write disabled while first is live</text>
+
+              <rect x="20" y="130" width="380" height="44" rx="7" fill="#fdf0f0" stroke="#e5b9b9" stroke-width="1.3"/>
+              <text x="34" y="156" font-family="JetBrains Mono, monospace" font-size="9" fill="#8b2626">vec.push(4); &#8594; COMPILE ERROR (E0502)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 1 (Frozen):</strong> While <code>first</code> still has a future use below, <code>vec</code> cannot be mutably borrowed to push or reallocate.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Step 2: After println uses first for the last time, NLL releases the borrow and vec.push(4) compiles cleanly">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#a8e6b8">println!("{first}"); // last use!</text>
+
+              <rect x="20" y="66" width="380" height="52" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="34" y="88" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">vec: [R] [W] [O]  (UN-FROZEN!)</text>
+              <text x="34" y="106" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">first borrow ends BEFORE closing `}`</text>
+
+              <rect x="20" y="130" width="380" height="44" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+              <text x="34" y="156" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#185227">vec.push(4); &#8594; OK! [1, 2, 3, 4]</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 2 (NLL Unlock):</strong> Plain references end right after their last use. No extra curly braces needed!</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 210" width="100%" role="img" aria-label="Exception: Drop guards like Ref, RefMut, and MutexGuard stay alive until the closing brace because implicit drop() counts as a final use; call drop(guard) explicitly">
+              <rect x="6" y="6" width="408" height="198" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10" fill="#ffe1a8">let guard = cell.borrow(); // Drop!</text>
+
+              <rect x="20" y="62" width="380" height="62" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="34" y="83" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">Ref / RefMut / MutexGuard</text>
+              <text x="34" y="101" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7c5222">Implicit .drop() at `}` = FINAL USE!</text>
+              <text x="34" y="115" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">Borrow stays LIVE until `}`!</text>
+
+              <rect x="20" y="136" width="380" height="52" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="34" y="158" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="700" fill="#185227">FIX: drop(guard); (or inner { })</text>
+              <text x="34" y="175" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">Then *cell.borrow_mut() += 5; works!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 3 (Drop-Guard Exception):</strong> Because <code>Ref</code>, <code>RefMut</code>, and <code>MutexGuard</code> implement <code>Drop</code>, their destructor at <code>}</code> keeps the borrow alive until you call <code>drop(guard)</code> explicitly!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Plain ref vs. Drop guard</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified NLL freezing &amp; unlock</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn main() {
+    let mut vec = vec![1, 2, 3];
+    let first = &amp;vec[0]; // vec frozen
+    println!("First element: {first}"); // last use
+    vec.push(4); // un-frozen!
+    println!("After push: {vec:?}");
+}</code></pre>
+          <div class="code-output">First element: 1
+After push: [1, 2, 3, 4]</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified RefCell drop(guard)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::cell::RefCell;
+
+fn main() {
+    let cell = RefCell::new(10);
+    let guard = cell.borrow();
+    println!("Read: {}", *guard);
+    drop(guard); // ends Drop-guard borrow!
+    *cell.borrow_mut() += 5;
+    println!("Updated: {}", *cell.borrow());
+}</code></pre>
+          <div class="code-output">Read: 10
+Updated: 15</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3: Reborrowing -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Reborrowing Mechanics (<code>&amp;mut T</code> Is NOT <code>Copy</code>)</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Unlike <code>&amp;T</code> (which is <code>Copy</code>), <strong><code>&amp;mut T</code> is NOT <code>Copy</code></strong>. Calling <code>increment(r)</code> twice works only because Rust inserts an <strong>implicit reborrow (<code>&amp;mut *r</code>)</strong> in typed contexts (fn args, <code>&amp;mut self</code> receivers, or typed <code>let r2: &amp;mut i32 = r;</code>). An unannotated <code>let r2 = r;</code> <strong>moves</strong> <code>r</code>!</p>
+
+      <div class="svg-stepper" id="stepper-reborrow">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: Reborrow vs. Move (&amp;mut T)</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Typed Reborrow</button>
+          <button type="button" class="stepper-btn" role="tab">2. Sub-Borrow</button>
+          <button type="button" class="stepper-btn" role="tab">3. Untyped Move!</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Typed reborrow: let r_reborrow: &amp;mut i32 = r temporarily suspends r without moving it">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="32" y="38" font-family="JetBrains Mono, monospace" font-size="10" fill="#a8e6b8">let r2: &amp;mut i32 = r; // REBORROW</text>
+
+              <rect x="20" y="66" width="180" height="58" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-dasharray="4,2" stroke-width="1.6"/>
+              <text x="110" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#85450b">r (SUSPENDED)</text>
+              <text x="110" y="107" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#7c5222">frozen until r2 ends</text>
+
+              <rect x="220" y="66" width="180" height="58" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="310" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#185227">r2: &amp;mut *r</text>
+              <text x="310" y="107" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">active writer [R][W]</text>
+
+              <rect x="20" y="138" width="380" height="40" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.2"/>
+              <text x="210" y="162" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#1e3563">After r2 last use &#8594; *r += 1; OK!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Typed reborrow:</strong> Adding <code>: &amp;mut i32</code> (or passing to a fn) borrows <code>&amp;mut *r</code> temporarily. Once <code>r2</code> finishes, <code>r</code> resumes!</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Sub-borrow freezing: while first = first_elem(slice_ref) is live, slice_ref remains frozen">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="32" y="38" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#ffe1a8">let first = first_elem(slice_ref);</text>
+
+              <rect x="20" y="66" width="180" height="58" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-dasharray="4,2" stroke-width="1.6"/>
+              <text x="110" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#85450b">slice_ref (FROZEN)</text>
+              <text x="110" y="107" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">slice_ref[1]=99 ERR</text>
+
+              <rect x="220" y="66" width="180" height="58" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="310" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#185227">first: &amp;mut nums[0]</text>
+              <text x="310" y="107" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">sub-borrow live</text>
+
+              <rect x="20" y="138" width="380" height="40" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.3"/>
+              <text x="210" y="162" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">*first = 10;  &#8594;  slice_ref[1] = 20; OK</text>
+            </svg>
+            <div class="stepper-caption"><strong>Sub-borrow:</strong> Returning a child <code>&amp;mut</code> keeps the parent <code>slice_ref</code> frozen until the child's last use.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Unannotated let r_moved = r moves the mutable reference so r is permanently invalidated">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="32" y="38" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#ffd1d1">let r_moved = r; // UNTYPED = MOVE!</text>
+
+              <rect x="20" y="66" width="180" height="58" rx="7" fill="#e5e1d8" stroke="#b54444" stroke-dasharray="4,3" stroke-width="1.5"/>
+              <text x="110" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#8b2626">r (MOVED / DEAD)</text>
+              <text x="110" y="107" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">cannot use r again!</text>
+
+              <rect x="220" y="66" width="180" height="58" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="310" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#1e3563">r_moved: &amp;mut i32</text>
+              <text x="310" y="107" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#46587b">sole owner of ref</text>
+
+              <rect x="20" y="138" width="380" height="40" rx="6" fill="#fdf0f0" stroke="#e5b9b9" stroke-width="1.2"/>
+              <text x="210" y="162" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8b2626">*r += 1; &#8594; COMPILE ERROR (moved value)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Untyped binding = MOVE:</strong> Because <code>&amp;mut T</code> is not <code>Copy</code>, omitting the type annotation moves <code>r</code> permanently!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Watch suspend vs. move</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified reborrowing &amp; sub-borrow proof</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn increment(num: &amp;mut i32) { *num += 1; }
+fn first_elem(slice: &amp;mut [i32]) -&gt; &amp;mut i32 { &amp;mut slice[0] }
+
+fn main() {
+    let mut val = 10;
+    let r = &amp;mut val;
+    increment(r); // implicit reborrow (&amp;mut *r)
+    increment(r); // r active again!
+    let r_reborrow: &amp;mut i32 = r; // typed reborrow (suspends r, does NOT move!)
+    *r_reborrow += 1;
+    *r += 1;
+    println!("val = {val}");
+
+    let mut nums = [1, 2, 3];
+    let slice_ref = &amp;mut nums[..];
+    let first = first_elem(slice_ref);
+    *first = 10; // last use of sub-borrow
+    slice_ref[1] = 20;
+    println!("nums = {nums:?}");
+}</code></pre>
+        <div class="code-output">val = 14
+nums = [10, 20, 3]</div>
+      </div>
+    </article>
+
+    <!-- Section 4: Diagnostic Guide -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Diagnostic Guide to Common Borrow Errors</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Compiler Error</th><th>Root Cause</th><th>Clean Fix</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>cannot borrow as mutable more than once</code></td><td>Two overlapping <code>&amp;mut</code> references</td><td>Shorten first borrow's scope or update sequentially</td></tr>
+            <tr><td><code>borrowed as mutable ... also borrowed as immutable</code></td><td><code>&amp;T</code> and <code>&amp;mut T</code> overlap</td><td>Finish reading before mutating, or clone small data</td></tr>
+            <tr><td><code>cannot move out of borrowed content</code></td><td>Trying to move a field out of <code>&amp;T</code></td><td><code>.clone()</code>, borrow it, or use <code>mem::replace</code> / <code>Option::take()</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> When does a plain reference's borrow end under NLL?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Right at the statement where that reference is <strong>last used</strong>, rather than waiting for the enclosing <code>}</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why do <code>Ref</code>, <code>RefMut</code>, and <code>MutexGuard</code> outlive their last manual mention?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">They implement <code>Drop</code>, and the compiler's implicit destructor call at <code>}</code> counts as a final use. Call <code>drop(guard)</code> to release early!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What is the difference between <code>let r2: &amp;mut i32 = r;</code> and <code>let r2 = r;</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">With the explicit type, Rust <strong>reborrows</strong> (<code>&amp;mut *r</code>), suspending <code>r</code> temporarily. Without it, Rust <strong>moves</strong> <code>r</code> permanently!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Inside <code>Wizard::use_item</code>, why does <code>self.inventory.remove(index)</code> compile right after reading <code>item.durability</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Because <code>item</code> (the mutable element borrow from <code>get_mut</code>) is never used again, so NLL ends its borrow immediately before <code>remove</code>!</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: day3_wizards_inventory -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Wizard's Inventory (<code>day3_wizards_inventory</code>)</h2>
+        <span class="sec-num lab">Lab 3.4</span>
+      </div>
+      <p>Manage Gandalf's owned <code>Vec&lt;Item&gt;</code> with shared borrows (<code>get_item(&amp;self, idx) -&gt; Option&lt;&amp;Item&gt;</code>) and exclusive borrows (<code>use_item(&amp;mut self, idx) -&gt; bool</code>): reduce durability with <code>saturating_sub(10)</code>, remove broken items at <code>0</code>, and return <code>false</code> if broken or out of bounds.</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Use <code>let Some(item) = self.inventory.get_mut(index) else { return false; };</code>, subtract with <code>item.durability.saturating_sub(10)</code>, check <code>if item.durability == 0</code>, and let NLL release <code>item</code> before calling <code>self.inventory.remove(index)</code>!</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day3_wizards_inventory/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, Clone, PartialEq, Eq)]
+struct Item { name: String, durability: u32 }
+struct Wizard { name: String, inventory: Vec&lt;Item&gt; }
+
+impl Wizard {
+    fn new(name: impl Into&lt;String&gt;) -&gt; Self { Wizard { name: name.into(), inventory: Vec::new() } }
+    fn add_item(&amp;mut self, item: Item) { self.inventory.push(item); }
+    fn get_item(&amp;self, index: usize) -&gt; Option&lt;&amp;Item&gt; { self.inventory.get(index) }
+    fn use_item(&amp;mut self, index: usize) -&gt; bool {
+        let Some(item) = self.inventory.get_mut(index) else { return false; };
+        item.durability = item.durability.saturating_sub(10);
+        if item.durability == 0 {
+            self.inventory.remove(index); // NLL ends `item` borrow!
+            false
+        } else {
+            true
+        }
+    }
+}
+
+fn main() {
+    let mut gandalf = Wizard::new("Gandalf");
+    gandalf.add_item(Item { name: String::from("Staff"), durability: 20 });
+    println!("initial: {:?}", gandalf.get_item(0).unwrap().durability);
+    println!("use 1 usable? {}", gandalf.use_item(0));
+    println!("after 1: {:?}", gandalf.get_item(0).unwrap().durability);
+    println!("use 2 usable? {}", gandalf.use_item(0));
+    println!("after 2: {:?}", gandalf.get_item(0));
+}</code></pre>
+          <div class="code-output">initial: 20
+use 1 usable? true
+after 1: 10
+use 2 usable? false
+after 2: None</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day3_wizards_inventory (3/3 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day3_wizards_inventory</code></pre>
+          <div class="code-output">running 3 tests
+test tests::test_saturating_sub_below_ten ... ok
+test tests::test_out_of_bounds_and_shifting ... ok
+test tests::test_use_item_until_break ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Core Invariant</div>
+        <div class="ex-q">Which rule summarizes Rust's Aliasing XOR Mutability guarantee?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Any mix of <code>&amp;</code> and <code>&amp;mut</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Two writers, zero readers.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Many <code>&amp;T</code> OR one <code>&amp;mut T</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>One reader per heap buffer.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Rust permits unlimited shared <code>&amp;T</code> references or a single exclusive <code>&amp;mut T</code> reference, never both overlapping.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; NLL Behavior</div>
+        <div class="ex-q">When does a plain <code>let first = &amp;vec[0];</code> borrow end under Rust's NLL rules?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>At <code>first</code>'s last use.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Always at closing <code>}</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>When <code>vec</code> is dropped.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Next GC collection cycle.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Non-Lexical Lifetimes release plain borrows right after their final use, immediately un-freezing the owner.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Drop Guard Exception</div>
+        <div class="ex-q">Why doesn't NLL immediately end a <code>RefCell::borrow()</code> guard after its last explicit mention?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>RefCell</code> ignores lifetimes.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Guards are <code>'static</code> refs.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Guards implement <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>Drop</code> runs at closing <code>}</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Guards like <code>Ref</code>, <code>RefMut</code>, and <code>MutexGuard</code> implement <code>Drop</code>; the implicit drop at <code>}</code> counts as a final use unless you call <code>drop(guard)</code> early.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Non-Copy &amp;mut</div>
+        <div class="ex-q">Why does <code>&amp;mut T</code> NOT implement <code>Copy</code> like <code>&amp;T</code> does?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>It is larger than 8 bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Would allow two <code>&amp;mut</code>s.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Cannot point to stack data.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Requires heap allocation.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Allowing two live copies of <code>&amp;mut T</code> would directly violate Aliasing XOR Mutability.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Reborrow vs. Move</div>
+        <div class="ex-q">Compare <code>let r2: &amp;mut i32 = r;</code> with untyped <code>let r2 = r;</code> when <code>r: &amp;mut i32</code>:</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Typed reborrows; untyped moves.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Both clone the target integer.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Typed moves; untyped reborrows.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Both compile to a shared ref.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>An explicit <code>&amp;mut T</code> binding triggers an implicit reborrow (<code>&amp;mut *r</code>), keeping <code>r</code> usable after <code>r2</code> ends; omitting the type moves <code>r</code> permanently.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Sub-Borrow Freezing</div>
+        <div class="ex-q">After <code>let first = first_elem(slice_ref);</code> returns <code>&amp;mut i32</code>, what is <code>slice_ref</code>'s state while <code>first</code> is still used?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Dropped and freed early.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Writable on other indices.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Frozen until <code>first</code> ends.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Promoted to <code>'static</code> ref.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>Because <code>first</code> derives its borrow from <code>slice_ref</code>, <code>slice_ref</code> stays frozen until <code>first</code>'s last use.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Wizard Inventory NLL</div>
+        <div class="ex-q">Inside <code>Wizard::use_item</code>, what lets <code>self.inventory.remove(index)</code> compile right after reading <code>item.durability</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>remove</code> skips borrow checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>NLL ends <code>item</code>'s borrow.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Item</code> implements <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>Vec</code> uses a <code>RefCell</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Once <code>if item.durability == 0</code> finishes reading, <code>item</code> is never used again, so NLL releases the borrow before <code>remove</code> runs.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Saturating Durability</div>
+        <div class="ex-q">In <code>day3_wizards_inventory</code>, what happens when you call <code>use_item(0)</code> on a <code>"Fragile Wand"</code> with durability <code>5</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Panics with u32 underflow.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Wraps to <code>u32::MAX - 4</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Leaves item at <code>5</code>; true.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Hits <code>0</code>, removed; false.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>5_u32.saturating_sub(10)</code> clamps cleanly to <code>0</code> without underflow, removing the broken wand and returning <code>false</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="03-smart-pointers.html">&larr; Topic 3.3: Smart Pointers</a>
+      <a href="index.html">Day 03 Hub (5/7 Live)</a>
+      <a href="index.html">Next: Topic 3.5 (Lifetimes) &rarr;</a>
+    </nav>
+
+    <p class="disc">Mobile-first Aquascope steppers with pure JetBrains Mono diagrams. Systems-oriented Rust notes for Java &amp; Python engineers.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
