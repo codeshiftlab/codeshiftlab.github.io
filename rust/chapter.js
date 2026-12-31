@@ -191,7 +191,7 @@
   // Subtle attribution disclaimer footer
   const disc = document.createElement("p");
   disc.style.cssText = "margin:28px 0 0;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.5;color:var(--muted);opacity:0.85;text-align:center;";
-  disc.innerHTML = "Systems-oriented Rust notes for Java and Python engineers. Walkthroughs, Aquascope-style diagrams, and compiler-verified quizzes pair with the comprehensive-rust companion repository.";
+  disc.innerHTML = "Systems-oriented Rust notes for Java and Python engineers. Walkthroughs, step-by-step memory diagrams, and compiler-verified quizzes pair with the comprehensive-rust companion repository.";
   navEl.insertAdjacentElement("afterend", disc);
 
   // Minimal 2px reading progress bar

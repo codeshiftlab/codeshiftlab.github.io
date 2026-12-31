@@ -239,7 +239,7 @@
     if (e.key === "Escape" && lb.classList.contains("open")) closeLb();
   });
 
-  // 9. Interactive Aquascope step-by-step diagram steppers
+  // 9. Interactive step-by-step diagram steppers
   document.querySelectorAll(".svg-stepper").forEach(stepper => {
     const tabs = [...stepper.querySelectorAll(".stepper-btn")];
     const panels = [...stepper.querySelectorAll(".step-panel")];

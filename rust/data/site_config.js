@@ -12,7 +12,7 @@ window.QUIZ_CONFIG = {
     mobileLabel: "Guide",
     subLabel: "Module 01 of 07 · Live",
     heading: "Comprehensive Rust (Java → Rust)",
-    intro: "Ownership, types, borrowing, lifetimes, traits, concurrency, typestate, and unsafe Rust for Java & Python engineers, paired with Aquascope-style diagrams and rustc-verified puzzles.",
+    intro: "Ownership, types, borrowing, lifetimes, traits, concurrency, typestate, and unsafe Rust for Java & Python engineers, paired with step-by-step memory diagrams and rustc-verified puzzles.",
     searchPlaceholder: "Search cargo, clippy, let, mut, shadowing, slice, &str, struct, enum, newtype, Send, Sync, E0502..."
   },
 

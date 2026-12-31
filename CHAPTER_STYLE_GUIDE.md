@@ -7,7 +7,7 @@ Follow this exact standard for every chapter (DDIA 2nd Ed Ch. 1-14, Rust, Python
 - Include a compact **`<div class="terms-strip">`** right below `.plain-anchor` whenever a section introduces 2+ new acronyms or tools (zero unexplained acronyms).
 - Short, scannable bullets with **bold lead-ins** (avoid dense multi-sentence paragraphs).
 - Name the exact layer (never vague verbs like "reading is slow"): *database read (joining/sorting rows)*, *in-memory cache read*, *disk read*, or *HTTP network read*.
-- At least **1 custom inline Aquascope-style SVG diagram** per card (`viewBox="0 0 640 ..."`).
+- At least **1 custom inline memory/flow SVG diagram** per card (`viewBox="0 0 640 ..."`).
 - **1 compact table** whenever comparing trade-offs, modes, or metrics.
 - Include a **`<div class="callout-watchout">`** box naming the common trap, failure mode, or when NOT to use the pattern.
 - Include a concrete **How to verify it** check (one command, metric, SQL snippet, or tiny runnable example).
@@ -21,7 +21,7 @@ Before finishing any study card, verify it clearly answers:
 - **How do I verify it?** One command, metric, query, or tiny runnable example (no hand-waving).
 - **When should I NOT use it?** A `.callout-watchout` box naming the common trap or trade-off.
 
-## 3. Aquascope Visual Language & Reader-Ready Components
+## 3. Visual Diagram Language & Reader-Ready Components
 - **Built-in template components (`chapter.css`):** `.plain-anchor`, `.terms-strip`, `.callout-watchout`, `.guide-table`, `.guide-tip`, `.fig-caption`, and the automatic 2px top `.read-progress` bar.
 - **Pure CSS live SVG animations (respects `prefers-reduced-motion`):** `.anim-flow`, `.anim-flow-fast`, `.anim-pulse`.
 - **Pills:** `R` (read, soft blue `#dbeafe` / `#003366`), `W` (write, soft amber `#fef3c7` / `#8f5600`), exact row/byte/ms counts wherever possible.
@@ -63,7 +63,7 @@ Before finishing any study card, verify it clearly answers:
 
 ## 7. Concept-First Headers, Eyebrows, Intros & Footers (No UI Self-Promotion!)
 Every hub, topic eyebrow, `hero-intro`, and `.disc` footer must sell the **engineering concepts** and real Java/Python traps, never the website chrome:
-- **DO NOT write:** *"Every diagram uses portrait-friendly Aquascope SVGs with zero horizontal panning, copy buttons, and tap-to-zoom lightbox."*
+- **DO NOT write:** *"Every diagram uses portrait-friendly SVGs with zero horizontal panning, copy buttons, and tap-to-zoom lightbox."* Also never use tool-style labels like "Aquascope" anywhere in reader-facing copy, pills, or stepper titles (use plain labels like `Step-by-Step:` or `Diagrams`).
 - **DO write (Gold-Standard Example):** *"Keeping independent lifetimes uncoupled (`IndependentPair<'a, 'b>`), lifetime subtyping & variance (covariant, invariant, contravariant), outlives bounds (`'s: 'p` and `T: 'a`), and UTF-8-safe slicing vs. Java's UTF-16 surrogate trap."*
 - **Eyebrow format:** `Day XX · Topic X.Y of X.N · Full Self-Contained Walkthrough` (or domain-specific subtitle like `Deep Dive for Java Engineers` / `Java-to-Rust Mental Model`).
 - **Footer (`.disc`) format:** Explain how the page helps the reader (e.g., *"Built to help Java and Python engineers trade garbage-collector guesswork for compile-time ownership, deterministic cleanup, and zero-copy memory safety."*).

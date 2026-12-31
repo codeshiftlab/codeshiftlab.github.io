@@ -809,7 +809,7 @@ body.dark .sc-q.is-open .sc-icon::before { background: #111620; }
   cursor: pointer;
 }
 
-/* Mobile-first Aquascope tap-to-zoom hint */
+/* Mobile diagram zoom hint */
 .svg-zoom-hint {
   display: flex;
   align-items: center;
@@ -829,7 +829,7 @@ body.dark .sc-q.is-open .sc-icon::before { background: #111620; }
   color: var(--blue);
 }
 
-/* Interactive step-by-step Aquascope stepper */
+/* Interactive step-by-step diagram stepper */
 .svg-stepper {
   margin: 18px 0;
   background: var(--surface);
