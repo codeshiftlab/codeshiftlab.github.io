@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 4.5: Java-to-Rust Error Handling Guide &middot; Day 04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 04</a>
+        <span>&middot;</span>
+        <span>Topic 4.5</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 04 &middot; Topic 4.5 of 4.6 &middot; Java-to-Rust Mental Model</div>
+      <h1>Java vs. Rust <span class="accent">Error Handling</span></h1>
+      <p class="hero-intro">Mapping Java's exception hierarchy onto Rust's <code>Result&lt;T, E&gt;</code>, <code>Option&lt;T&gt;</code>, <code>panic!</code>, and RAII <code>Drop</code>: why checked exceptions break Java's <code>Function&lt;T, R&gt;</code> streams while <code>collect::&lt;Result&lt;Vec&lt;_&gt;, _&gt;&gt;()</code> composes naturally, lazy <code>ok_or_else</code> conversions, <code>thiserror</code> vs. <code>anyhow</code> API clients, <code>e.chain().skip(1)</code> with <code>RUST_BACKTRACE=1</code>, and avoiding prelude <code>Result</code> name collisions.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">2 Migration Labs + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 4.5</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Exceptions vs. Result &amp; Lambdas</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Beyond try/catch: Drop &amp; ok_or_else</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>thiserror, anyhow &amp; API Client</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Error Chains, Backtraces &amp; Migrations</span></a>
+        <a class="toc-item" href="#cheatsheet"><span class="toc-sec">&sect;5</span><span>Java-to-Rust Cheat Sheet</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>2 Worked Migration Exercises</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Philosophy: Exceptions vs. <code>Result</code> Values</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Java treats recoverable errors as <strong>hidden control-flow jumps</strong> (<code>throw</code> / <code>catch</code>). Rust treats recoverable errors as <strong>ordinary return data</strong> (<code>Result&lt;T, E&gt;</code>), so every possible failure path stays visible in the type signature.</div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Checked exception (hidden control flow)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">public int divide(int a, int b) throws Exception {
+    if (b == 0) {
+        throw new Exception("Division by zero");
+    }
+    return a / b;
+}
+
+try {
+    int result = divide(10, 0);
+} catch (Exception e) {
+    System.err.println("Error: " + e.getMessage());
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Result&lt;T, E&gt; (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn divide(a: i32, b: i32) -&gt; Result&lt;i32, String&gt; {
+    if b == 0 {
+        return Err("Division by zero".to_string());
+    }
+    Ok(a / b)
+}
+
+fn main() {
+    match divide(10, 0) {
+        Ok(result) =&gt; println!("Result: {result}"),
+        Err(e) =&gt; println!("Error: {e}"),
+    }
+}</code></pre>
+          <div class="code-output">Error: Division by zero
+Result: 5</div>
+        </div>
+      </div>
+
+      <h3>Why Rust Rejects Checked Exceptions</h3>
+      <p>Java's checked exceptions famously collide with <strong>lambdas, streams, and generic interfaces</strong>: <code>Function&lt;T, R&gt;</code> cannot throw checked exceptions without awkward <code>RuntimeException</code> wrappers. Because Rust models failure as a normal return value, closures, generics, and iterators compose cleanly with zero boilerplate:</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Iterator::collect short-circuits on the first Err</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn parse_all(inputs: &amp;[&amp;str]) -&gt; Result&lt;Vec&lt;i32&gt;, std::num::ParseIntError&gt; {
+    // Iterator::collect stops on the first Err and returns it!
+    inputs.iter().map(|s| s.parse::&lt;i32&gt;()).collect()
+}
+
+fn main() {
+    println!("ok  -&gt; {:?}", parse_all(&amp;["10", "20", "30"]));
+    println!("err -&gt; {:?}", parse_all(&amp;["10", "oops", "30"]));
+}</code></pre>
+        <div class="code-output">ok  -&gt; Ok([10, 20, 30])
+err -&gt; Err(ParseIntError { kind: InvalidDigit })</div>
+      </div>
+
+      <div class="svg-stepper" id="stepper-java-rust-err">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Control Flow vs. Data Value</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Java throws</button>
+          <button type="button" class="stepper-btn" role="tab">2. Rust Result</button>
+          <button type="button" class="stepper-btn" role="tab">3. ? + RAII Drop</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Java throws jumps up the stack outside normal return types and collides with Function lambdas">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8b2626">JAVA: CHECKED EXCEPTION JUMP</text>
+              <rect x="24" y="62" width="176" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="112" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#5c2828">Function&lt;T, R&gt;</text>
+              <text x="112" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">cannot declare throws</text>
+              <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#c96b6b">&#8800;</text>
+              <rect x="220" y="62" width="176" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="308" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#5c2828">divide(10, 0)</text>
+              <text x="308" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">hidden stack jump</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5c2828">Needs try/catch/finally or wrap in RuntimeException</text>
+            </svg>
+            <div class="stepper-caption"><strong>Java checked exceptions:</strong> Because exceptions sit outside the return type, stream lambdas reject them unless wrapped as unchecked <code>RuntimeException</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Rust Result&lt;T, E&gt; is ordinary return data that composes with Iterator::collect">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">RUST: Result&lt;T, E&gt; AS ORDINARY DATA</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#a8e6b8">["10", "oops", "30"].iter().map(parse)</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#ffe1a8">&#8594; collect() stops at "oops": Err(InvalidDigit)</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">#[must_use] + exhaustive match prevent silent ignores</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rust <code>Result</code>:</strong> Works directly inside closures, traits, and <code>collect()</code>; the compiler warns if you drop a <code>#[must_use]</code> result unhandled.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Early return via ? still executes RAII Drop destructors automatically with no finally block">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">EARLY ? RETURN + DETERMINISTIC DROP</text>
+              <rect x="24" y="60" width="372" height="66" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="38" y="81" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">1. let _g = Guard("temp");  (acquired)</text>
+              <text x="38" y="99" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#85450b">2. File::open(path)?;       (Err &#8594; early exit)</text>
+              <text x="38" y="117" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">3. _g.drop() runs first!    (no finally needed)</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Files, sockets, and MutexGuards close on every path</text>
+            </svg>
+            <div class="stepper-caption"><strong>RAII cleanup:</strong> Every early <code>?</code> exit deterministically runs <code>Drop</code> on live locals in reverse order, replacing Java's <code>try-with-resources</code> and <code>finally</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Java throws vs. Rust Result &amp; Drop</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Beyond <code>try</code>/<code>catch</code>: Java Mental Model Mapping</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <p><strong>2.1 <code>RuntimeException</code> vs. <code>panic!</code>:</strong> Java's <code>RuntimeException</code> (<code>NullPointerException</code>, <code>IllegalStateException</code>) can be caught anywhere and accidentally swallowed by a broad <code>catch (Exception e)</code>. Rust's <code>panic!</code> marks a <strong>bug or violated invariant</strong> (out-of-bounds index, failed <code>assert!</code>) and unwinds or aborts the thread rather than serving as routine control flow.</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> 2.2 RAII Drop runs even on early ?</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::fs;
+use std::io::{self, Read};
+
+struct Guard(&amp;'static str);
+impl Drop for Guard {
+    fn drop(&amp;mut self) {
+        println!("dropped: {}", self.0);
+    }
+}
+
+fn fail_with_guard() -&gt; io::Result&lt;String&gt; {
+    let _g = Guard("temp handle");
+    let mut file = fs::File::open("/nonexistent/path/42.txt")?;
+    let mut buf = String::new();
+    file.read_to_string(&amp;mut buf)?;
+    Ok(buf)
+}
+
+fn main() {
+    println!("result: {:?}", fail_with_guard().map_err(|e| e.kind()));
+}</code></pre>
+          <div class="code-output">dropped: temp handle
+result: Err(NotFound)</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> 2.3 Option::ok_or_else (lazy error build)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug)]
+struct ConfigError(String);
+
+fn find_port(env_val: Option&lt;String&gt;) -&gt; Result&lt;u16, ConfigError&gt; {
+    // Avoids allocating the error String unless env_val is None
+    let raw = env_val.ok_or_else(|| ConfigError("PORT is not set".into()))?;
+    raw.parse::&lt;u16&gt;()
+        .map_err(|_| ConfigError(format!("Invalid PORT: {raw}")))
+}
+
+fn main() {
+    println!("None -&gt; {:?}", find_port(None));
+    println!("abc  -&gt; {:?}", find_port(Some("abc".into())));
+    println!("8080 -&gt; {:?}", find_port(Some("8080".into())));
+}</code></pre>
+          <div class="code-output">None -&gt; Err(ConfigError("PORT is not set"))
+abc  -&gt; Err(ConfigError("Invalid PORT: abc"))
+8080 -&gt; Ok(8080)</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>2.4 Exhaustiveness &amp; propagation:</strong> <code>Result</code> carries <code>#[must_use]</code> so ignoring a return value triggers a compiler warning, and <code>match</code> enforces handling both <code>Ok</code> and <code>Err</code>. Meanwhile postfix <code>?</code> replaces nested <code>try</code>/<code>catch</code>/rethrow blocks by converting errors automatically through <code>From</code>.</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. <code>thiserror</code>, <code>anyhow</code> &amp; Real-World API Client</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Building on Topic 4.3, libraries define typed enums with <code>thiserror</code> (replacing Java's checked exception subclasses without inheritance overhead), while applications erase concrete types with <code>anyhow</code> and attach rich context using <code>.context(...)</code> / <code>.with_context(...)</code>.</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Custom exception hierarchy</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">public class ConfigError extends Exception {
+    public ConfigError(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+
+public User getUser(String userId)
+    throws IOException, ApiException {
+    String response;
+    try {
+        response = httpClient.get("/users/" + userId);
+    } catch (SocketTimeoutException e) {
+        throw new IOException("Request timeout", e);
+    }
+    if (response.isEmpty()) {
+        throw new ApiException("Empty response");
+    }
+    try {
+        return parseUser(response);
+    } catch (JsonParseException e) {
+        throw new ApiException("Invalid JSON", e);
+    }
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> thiserror enum + reqwest/anyhow client</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">// External crates: thiserror, anyhow, serde, reqwest
+use thiserror::Error;
+
+#[derive(Error, Debug)]
+pub enum ConfigError {
+    #[error("Failed to read config file: {0}")]
+    Read(#[from] std::io::Error),
+    #[error("Failed to parse config: {0}")]
+    Parse(#[from] serde_json::Error),
+    #[error("Missing required field: {0}")]
+    MissingField(String),
+}
+
+use anyhow::{bail, Context, Result};
+fn get_user(base_url: &amp;str, id: &amp;str) -&gt; Result&lt;User&gt; {
+    let url = format!("{base_url}/users/{id}");
+    let body = reqwest::blocking::get(&amp;url)
+        .with_context(|| format!("Failed to request {url}"))?
+        .error_for_status()
+        .context("Server returned an error status")?
+        .text()
+        .context("Failed to read response body")?;
+    if body.is_empty() { bail!("Empty response from server"); }
+    serde_json::from_str(&amp;body).context("Failed to parse user JSON")
+}</code></pre>
+        </div>
+      </div>
+      <div class="callout-note"><strong>Lazy vs. eager context:</strong> Prefer <code>.with_context(|| format!(...))</code> when formatting allocates a <code>String</code>, so the closure only runs on the failure path. Reserve <code>.context("static literal")</code> for zero-allocation strings.</div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Error Chains, Backtraces &amp; Migration Pitfalls</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-err-chain">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: anyhow Error Chains &amp; Backtraces</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Outer Context</button>
+          <button type="button" class="stepper-btn" role="tab">2. chain().skip(1)</button>
+          <button type="button" class="stepper-btn" role="tab">3. Backtrace</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="anyhow wraps the underlying io::Error with an outer context message at index 0 of e.chain()">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">e.chain() INDEX 0: OUTERMOST ERROR</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#85450b">[0] "Failed to load startup file"</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5d584f">[1] "No such file or directory (os error 2)"</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#7c5222">eprintln!("Error: {e}") already prints index [0]</text>
+            </svg>
+            <div class="stepper-caption"><strong>Index 0 is <code>e</code> itself:</strong> Printing <code>Error: {e}</code> outputs the outermost <code>.context(...)</code> wrapper, which also sits first in <code>e.chain()</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Using e.chain().skip(1) prints only underlying causes without duplicating the top-level message">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">for cause in e.chain().skip(1)</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#ffe1a8">Error: Failed to load startup file</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#a8e6b8">  Caused by: No such file or directory</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Clean causal output with zero duplicate line</text>
+            </svg>
+            <div class="stepper-caption"><strong>Why <code>.skip(1)</code>?</strong> Skipping index 0 prevents repeating <code>Failed to load startup file</code> right underneath itself as <code>Caused by:</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="RUST_BACKTRACE=1 captures stack traces for both panics and anyhow::Error values">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">RUST_BACKTRACE=1 cargo run</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">1. Captures traces for panic! bugs</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">2. Captures traces for anyhow::Error ({e:?})</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Debug format {:?} prints chain + stack trace</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>RUST_BACKTRACE=1</code>:</strong> Works for both panics and <code>anyhow::Error</code>. Formatting with <code>{e:?}</code> displays the full causal chain plus the captured trace.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Chains, .skip(1) &amp; Backtraces</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <h3>Common Java Migration Pitfall: Prelude <code>Result</code> Name Collisions</h3>
+      <p>Java codebases frequently define a domain class named <code>Result</code>. In Rust, <code>std::result::Result</code> is automatically imported in the prelude, so name your success struct distinctly (like <code>ProcessOutput</code>) or define a crate alias <code>pub type Result&lt;T&gt; = std::result::Result&lt;T, ProcessError&gt;;</code> while qualifying foreign results explicitly as <code>std::result::Result&lt;T, DbError&gt;</code>.</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Pattern 1: Avoid Result name collision</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use thiserror::Error;
+
+struct ProcessOutput; // Do not name this `Result`
+
+#[derive(Error, Debug)]
+enum ProcessError {
+    #[error("Validation failed: {0}")]
+    Validation(String),
+    #[error("Database error: {0}")]
+    Database(#[from] DbError),
+}
+
+fn process() -&gt; Result&lt;ProcessOutput, ProcessError&gt; {
+    validate_input()?;
+    save_to_database()?; // DbError -&gt; ProcessError via #[from]
+    Ok(ProcessOutput)
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Pattern 2: Checked I/O + parse error</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use thiserror::Error;
+
+#[derive(Error, Debug)]
+enum ConfigError {
+    #[error("IO error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("Parse error: {0}")]
+    Parse(String),
+}
+
+fn read_config(path: &amp;str) -&gt; Result&lt;String, ConfigError&gt; {
+    let content = std::fs::read_to_string(path)?;
+    if content.trim().is_empty() {
+        return Err(ConfigError::Parse("config is empty".into()));
+    }
+    Ok(content)
+}</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 5: Cheat Sheet -->
+    <article class="section-card" id="cheatsheet">
+      <div class="section-head">
+        <h2>5. Java-to-Rust Error Handling Cheat Sheet</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Concept</th>
+              <th>Java</th>
+              <th>Rust</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Recoverable failure</strong></td><td>Checked <code>Exception</code> (control flow)</td><td><code>Result&lt;T, E&gt;</code> (explicit data)</td></tr>
+            <tr><td><strong>Unrecoverable bug</strong></td><td><code>RuntimeException</code> / <code>Error</code></td><td><code>panic!</code> (unwinds or aborts)</td></tr>
+            <tr><td><strong>Propagation</strong></td><td><code>throws</code> + <code>try</code>/<code>catch</code></td><td>Postfix <code>?</code> operator</td></tr>
+            <tr><td><strong>Resource cleanup</strong></td><td><code>try-with-resources</code> / <code>finally</code></td><td>RAII <code>Drop</code> (runs on <code>?</code> return)</td></tr>
+            <tr><td><strong>Absent value &#8594; error</strong></td><td><code>Optional.orElseThrow(...)</code></td><td><code>Option::ok_or_else(...)</code></td></tr>
+            <tr><td><strong>Custom library errors</strong></td><td>Exception subclass hierarchy</td><td><code>enum</code> + <code>thiserror</code> (<code>#[from]</code>)</td></tr>
+            <tr><td><strong>Application context</strong></td><td><code>new RuntimeException("...", e)</code></td><td><code>anyhow::Context</code> (<code>.context("...")</code>)</td></tr>
+            <tr><td><strong>Lambda compatibility</strong></td><td>Checked exceptions break streams</td><td><code>collect::&lt;Result&lt;Vec&lt;_&gt;, _&gt;&gt;()</code> works naturally</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why do Java checked exceptions clash with streams and <code>Function&lt;T, R&gt;</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><code>Function&lt;T, R&gt;</code> cannot declare <code>throws</code>, forcing boilerplate <code>RuntimeException</code> wrappers. Rust's <code>Result</code> is ordinary return data, so closures and <code>collect()</code> work cleanly.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why prefer <code>ok_or_else(|| ...)</code> over <code>ok_or(...)</code> when building a heap-allocated error?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>ok_or_else</code> is lazy: the closure only allocates the error <code>String</code> when the <code>Option</code> is actually <code>None</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What happens to an open <code>File</code> when <code>read_to_string(&amp;mut buf)?</code> returns <code>Err</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Rust's RAII <code>Drop</code> closes the file handle automatically on early return, replacing Java's <code>try-with-resources</code> and <code>finally</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why use <code>for cause in e.chain().skip(1)</code> with <code>anyhow</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>e</code> itself is index 0 of <code>e.chain()</code>, so skipping the first item prevents printing the outermost context message twice.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Hands-On Lab: 2 Worked Migration Exercises -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: 2 Java-to-Rust Migration Exercises</h2>
+        <span class="sec-num lab">Lab 4.5</span>
+      </div>
+      <p><strong>Migration 1 (Library API):</strong> Convert Java's <code>UserService.createUser(String name, String email) throws ValidationException, DatabaseException</code> into idiomatic Rust using a <code>UserServiceError</code> enum (<code>thiserror</code>), a crate alias <code>pub type Result&lt;T&gt;</code>, and <code>database.insert_user(name, email)?</code> (using <code>std::result::Result&lt;User, DbError&gt;</code> on the DB boundary so it doesn't collide with your alias).</p>
+      <p><strong>Migration 2 (App Context):</strong> Write <code>load_config() -&gt; anyhow::Result&lt;Config&gt;</code> that reads and parses <code>config.json</code> with contextual messages at each step and prints the cause chain cleanly without duplicating the outer error.</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Both Solutions" data-label-hide="Hide Both Solutions">Show Both Solutions</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">In Migration 1, mark <code>Database(#[from] DbError)</code> and propagate with <code>?</code> so <code>DbError</code> converts automatically. In Migration 2, attach <code>.context(...)</code> to both <code>read_to_string</code> and <code>serde_json::from_str</code>, then loop over <code>e.chain().skip(1)</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Migration 1: UserService with thiserror + Result alias</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use thiserror::Error;
+
+#[derive(Error, Debug)]
+pub enum UserServiceError {
+    #[error("Invalid name: {0}")]
+    InvalidName(String),
+    #[error("Invalid email: {0}")]
+    InvalidEmail(String),
+    #[error("Database error: {0}")]
+    Database(#[from] DbError),
+}
+
+pub type Result&lt;T&gt; = std::result::Result&lt;T, UserServiceError&gt;;
+
+impl Database {
+    pub fn insert_user(&amp;mut self, name: &amp;str, email: &amp;str)
+        -&gt; std::result::Result&lt;User, DbError&gt; { /* ... */ }
+}
+
+pub fn create_user(db: &amp;mut Database, name: &amp;str, email: &amp;str) -&gt; Result&lt;User&gt; {
+    if name.is_empty() { return Err(UserServiceError::InvalidName("empty".into())); }
+    if !email.contains('@') { return Err(UserServiceError::InvalidEmail("bad format".into())); }
+    Ok(db.insert_user(name, email)?) // Converts DbError via #[from]
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Migration 2: load_config() with anyhow::Context</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use anyhow::{Context, Result};
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+struct Config { port: u16 }
+
+fn load_config() -&gt; Result&lt;Config&gt; {
+    let content = std::fs::read_to_string("config.json")
+        .context("Failed to read config.json")?;
+    let config: Config = serde_json::from_str(&amp;content)
+        .context("Failed to parse config JSON")?;
+    Ok(config)
+}
+
+fn main() {
+    match load_config() {
+        Ok(cfg) =&gt; println!("Config: {cfg:?}"),
+        Err(e) =&gt; {
+            eprintln!("Error loading config: {e}");
+            for cause in e.chain().skip(1) {
+                eprintln!("  Caused by: {cause}");
+            }
+        }
+    }
+}</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Checked Exceptions &amp; Streams</div>
+        <div class="ex-q">Why do Java checked exceptions collide directly with lambdas and <code>Stream.map</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Streams run off the heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>Function&lt;T,R&gt;</code> cannot throw.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Lambdas ban <code>if</code> blocks.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Java lacks generic classes.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Standard functional interfaces like <code>Function&lt;T, R&gt;</code> do not declare checked exceptions, forcing awkward <code>RuntimeException</code> wrappers.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Collecting Results</div>
+        <div class="ex-q">What does <code>["10", "oops", "30"].iter().map(|s| s.parse::&lt;i32&gt;()).collect::&lt;Result&lt;Vec&lt;_&gt;, _&gt;&gt;()</code> return?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>First <code>Err(InvalidDigit)</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>Ok([10, 30])</code> skipping bad.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Panics on <code>"oops"</code> inline.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>A <code>Vec&lt;Option&lt;i32&gt;&gt;</code> list.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Collecting an iterator of <code>Result</code> into <code>Result&lt;Vec&lt;T&gt;, E&gt;</code> short-circuits immediately on the first <code>Err</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Option to Result</div>
+        <div class="ex-q">Why prefer <code>env_val.ok_or_else(|| ConfigError("missing".into()))</code> over <code>ok_or(...)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Retries reading env vars.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Converts panics to <code>None</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Works on <code>Vec</code> types only.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Allocates only when <code>None</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>ok_or_else</code> takes a closure so it skips constructing the error <code>String</code> on the happy <code>Some</code> path.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Resource Cleanup</div>
+        <div class="ex-q">Which Rust mechanism replaces Java's <code>try-with-resources</code> / <code>finally</code> when <code>?</code> returns early?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Garbage collector sweeps.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>A <code>finally</code> keyword block.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>RAII <code>Drop</code> on scope exit.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Manual <code>free()</code> calls.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Every owned resource with <code>Drop</code> (like <code>File</code> or <code>MutexGuard</code>) cleans up deterministically as soon as the scope exits, even via <code>?</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; #[must_use]</div>
+        <div class="ex-q">What does the <code>#[must_use]</code> attribute on <code>Result&lt;T, E&gt;</code> enforce?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Warns if ignored silently.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Forces heap allocation.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Bans using <code>?</code> in <code>main</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Requires <code>unsafe</code> blocks.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>#[must_use]</code> tells <code>rustc</code> to emit a warning whenever a caller discards a returned <code>Result</code> without handling it.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; anyhow Cause Loops</div>
+        <div class="ex-q">Why do <code>anyhow</code> error printers typically iterate over <code>e.chain().skip(1)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Index 0 holds a timestamp.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Index 0 is always empty.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>To hide the root OS cause.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>e</code> is already index 0.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>e.chain()</code> starts with the outermost error <code>e</code> itself, so <code>.skip(1)</code> avoids duplicating the top-level message under <code>Caused by:</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Stack Traces</div>
+        <div class="ex-q">Which environment variable captures backtraces for both panics and <code>anyhow::Error</code> values?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>JAVA_STACK=full</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>RUST_BACKTRACE=1</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>CARGO_UNWIND=on</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>ANYHOW_TRACE=true</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Running with <code>RUST_BACKTRACE=1</code> records traces for panics and <code>anyhow::Error</code>; printing <code>{e:?}</code> displays both the chain and backtrace.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Name Collisions</div>
+        <div class="ex-q">When migrating a Java class named <code>Result</code>, why rename the struct (e.g., <code>ProcessOutput</code>)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Result</code> is a keyword.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Cargo bans 6-letter names.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Clashes with prelude <code>Result</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>thiserror</code> rejects structs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>std::result::Result</code> lives in the Rust prelude; shadowing it with a domain struct makes function signatures confusing unless qualified explicitly.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="04-unsafe-rust-basics.html">&larr; Topic 4.4: Unsafe Basics</a>
+      <a href="index.html">Day 04 Hub (5/6 Live)</a>
+      <a href="index.html">Next: Topic 4.6 (Iterators) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java engineers translate checked exceptions, try-with-resources, Optional.orElseThrow, and exception hierarchies into explicit Result values, RAII Drop, thiserror enums, and anyhow error chains.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
