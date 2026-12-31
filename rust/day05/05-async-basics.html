@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 5.5: Async Rust Basics, Future &amp; Tokio &middot; Module 05</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 05</a>
+        <span>&middot;</span>
+        <span>Topic 5.5</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 05 &middot; Topic 5.5 of 5.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Async Rust: <code>Future</code>, <code>Poll</code> &amp; <span class="accent">Tokio</span></h1>
+      <p class="hero-intro">Handling tens of thousands of I/O connections with cooperative user-space tasks: why Rust futures are completely lazy (<code>#[must_use]</code>), how <code>poll(Pin&lt;&amp;mut Self&gt;, cx)</code> and <code>Waker</code> drive a custom <code>YieldOnce</code> future, how <code>rustc</code> compiles <code>async fn</code> into a pinned state-machine enum, running tasks on Tokio, and Rust 1.75+ native <code>async fn</code> in traits with explicit <code>+ Send</code> bounds.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 5.5</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>OS Threads vs. Async Tasks &amp; Laziness</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Future, Poll, Pin &amp; Waker (YieldOnce)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Compiler Async State Machine</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Tokio &amp; async fn in Traits (+ Send)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Cooperative Tasks vs. OS Threads &amp; Lazy Futures</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike JavaScript Promises or C# Tasks (which start running the moment you call the function), Rust futures are <strong>completely lazy</strong>: calling <code>fetch_data()</code> returns a dormant state machine that does zero work until you <code>.await</code> or poll it.</div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Metric</th><th>OS Threads</th><th>Async Rust Tasks</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Model</strong></td><td>Preemptive (OS kernel switches).</td><td>Cooperative (yields at <code>.await</code>).</td></tr>
+            <tr><td><strong>Memory Overhead</strong></td><td>Large stack (typically 2&ndash;8 MB).</td><td>Few hundred bytes per task.</td></tr>
+            <tr><td><strong>Concurrency Scale</strong></td><td>Thousands before kernel limits.</td><td>Millions of concurrent tasks.</td></tr>
+            <tr><td><strong>Context Switch</strong></td><td>Heavy (registers, TLB, kernel).</td><td>Light (user-space return).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Futures are lazy &amp; marked #[must_use]</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">async fn fetch_data() -&gt; String {
+    // Perform async network I/O
+    String::from("data")
+}
+
+fn main() {
+    fetch_data(); // DOES NOTHING! Triggers #[must_use] warning unless .awaited or polled!
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. The <code>Future</code> Trait, <code>Pin</code> &amp; the <code>Waker</code> Cycle</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-poll-waker">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Polling &amp; Waker Cycle (YieldOnce)</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Dormant</button>
+          <button type="button" class="stepper-btn" role="tab">2. Poll 1: Pending</button>
+          <button type="button" class="stepper-btn" role="tab">3. Poll 2: Ready</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Created YieldOnce future sits dormant with yielded=false until polled">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">DORMANT: let fut = YieldOnce { false };</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#85450b">No executor call yet &#8594; zero code ran</text>
+              <text x="210" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7c5222">#[must_use] warns if dropped unawaited</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Futures do work ONLY inside poll()</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 1:</strong> Constructing a future executes nothing; the executor hasn't called <code>poll()</code> yet.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="First poll flips yielded=true, calls cx.waker().wake_by_ref(), and returns Poll::Pending">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">POLL 1 &#8594; Poll::Pending + WAKE</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#232938"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#ffe1a8">self.yielded = true;</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#a8e6b8">cx.waker().wake_by_ref(); // re-schedule!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c4980">Skip wake() &#8594; executor sleeps forever!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 2:</strong> Before returning <code>Poll::Pending</code>, the future must arrange for <code>cx.waker()</code> to wake the task later, or the executor never re-polls it.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Second poll sees yielded=true and returns Poll::Ready with final output">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">POLL 2 &#8594; Poll::Ready(value)</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#185227">self.yielded == true</text>
+              <text x="210" y="109" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#2c6b3f">returns Poll::Ready("resumed on second poll!")</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Task complete; executor drops the future</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 3:</strong> Woken by the waker, the executor polls again and receives <code>Poll::Ready</code> with the final result.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">poll() &#8594; Pending + wake &#8594; Ready</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Custom YieldOnce future + FlagWaker (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::future::Future;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+
+struct YieldOnce { yielded: bool }
+
+impl Future for YieldOnce {
+    type Output = &amp;'static str;
+    fn poll(mut self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;Self::Output&gt; {
+        if self.yielded {
+            Poll::Ready("resumed on second poll!")
+        } else {
+            self.yielded = true;
+            cx.waker().wake_by_ref(); // Schedule re-poll!
+            Poll::Pending
+        }
+    }
+}
+
+struct FlagWaker(AtomicBool);
+impl Wake for FlagWaker {
+    fn wake(self: Arc&lt;Self&gt;) { self.0.store(true, Ordering::SeqCst); }
+}
+
+fn main() {
+    let flag = Arc::new(FlagWaker(AtomicBool::new(false)));
+    let waker = Waker::from(Arc::clone(&amp;flag));
+    let mut cx = Context::from_waker(&amp;waker);
+    let mut fut = std::pin::pin!(YieldOnce { yielded: false });
+    println!("poll 1: {:?}", fut.as_mut().poll(&amp;mut cx));
+    println!("woken?  {}", flag.0.load(Ordering::SeqCst));
+    println!("poll 2: {:?}", fut.as_mut().poll(&amp;mut cx));
+}</code></pre>
+        <div class="code-output">poll 1: Pending
+woken?  true
+poll 2: Ready("resumed on second poll!")</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. The Compiler's Async State Machine &amp; <code>Pin&lt;&amp;mut Self&gt;</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-state-machine">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: From async fn to Pinned Enum</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. async fn</button>
+          <button type="button" class="stepper-btn" role="tab">2. State Enum</button>
+          <button type="button" class="stepper-btn" role="tab">3. Why Pin?</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="async fn process awaits step_one and then passes x into step_two">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">SOURCE: async fn process()</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#232938"/>
+              <text x="38" y="83" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#ffe1a8">async fn process() {</text>
+              <text x="38" y="99" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#a8e6b8">    let x = step_one().await;  // suspend #1</text>
+              <text x="38" y="115" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#a8e6b8">    step_two(x).await;         // suspend #2</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Every .await is a state-machine transition</text>
+            </svg>
+            <div class="stepper-caption"><strong>Suspension points:</strong> Each <code>.await</code> marks where execution may pause and return <code>Poll::Pending</code> while saving live locals inside the enum.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Compiler generates ProcessStateMachine enum holding Start, WaitingOnStepOne, WaitingOnStepTwo with x, and Done">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">LOWERED: enum ProcessStateMachine</text>
+              <rect x="24" y="60" width="372" height="68" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="38" y="78" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Start</text>
+              <text x="38" y="93" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c6b3f">WaitingOnStepOne { /* sub-future */ }</text>
+              <text x="38" y="108" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c6b3f">WaitingOnStepTwo { x: i32, /* sub-future */ }</text>
+              <text x="38" y="123" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Done</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Zero-cost flat struct (no GC or heap stack!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Anonymous enum:</strong> Locals that survive across an <code>.await</code> (like <code>x: i32</code>) become fields of that enum variant.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Pin prevents moving self-referential futures between polls so internal pointers stay valid">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">WHY self: Pin&lt;&amp;mut Self&gt;?</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">Variant may hold a self-ref (&amp;buf inside self)</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">Move enum in RAM &#8594; dangling internal pointer!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Pin guarantees fixed address between polls</text>
+            </svg>
+            <div class="stepper-caption"><strong>Pinning guarantee:</strong> Once polled, a self-referential state machine must never relocate in memory; Topic 5.7 dives deeper into <code>Pin</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">async fn &#8594; Enum + Pin</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Tokio Runtime &amp; Native <code>async fn</code> in Traits</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>Rust's standard library intentionally omits an async runtime; production apps typically choose <strong>Tokio</strong>. And since <strong>Rust 1.75</strong>, you can write <code>async fn</code> directly inside traits without the <code>async-trait</code> proc-macro crate, adding <code>+ Send</code> via return-position <code>impl Future</code> when callers use <code>tokio::spawn</code>.</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Tokio entry point (external crate: tokio)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">// tokio = { version = "1", features = ["full"] }
+#[tokio::main]
+async fn main() {
+    let handle = tokio::spawn(async {
+        println!("Running inside Tokio pool!");
+        42
+    });
+    let result = handle.await.unwrap();
+    println!("Task returned: {result}");
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Trait with + Send bound (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::future::Future;
+
+trait SendUserStore {
+    fn find_name(&amp;self, id: u64)
+        -&gt; impl Future&lt;Output = Option&lt;String&gt;&gt; + Send;
+}
+
+struct MemStore;
+impl SendUserStore for MemStore {
+    // Still implemented using a normal `async fn`!
+    async fn find_name(&amp;self, id: u64) -&gt; Option&lt;String&gt; {
+        (id == 1).then(|| String::from("Ada"))
+    }
+}</code></pre>
+          <div class="code-output">SendUserStore future satisfies Send!</div>
+        </div>
+      </div>
+
+      <p style="margin-top:14px;">The <code>trait-variant</code> crate can also generate both local and <code>Send</code>-bounded variants of an async trait automatically when a library supports both single-threaded and multi-threaded runtimes.</p>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What happens if you call an <code>async fn</code> in Rust and drop the returned value?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Nothing executes at all because Rust futures are lazy, and <code>#[must_use]</code> emits a warning.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What bug occurs if a custom <code>Future::poll</code> returns <code>Poll::Pending</code> without registering/calling <code>cx.waker()</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">The executor sleeps forever waiting for a wakeup notification that never arrives (hung task).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why does <code>poll</code> take <code>Pin&lt;&amp;mut Self&gt;</code> instead of <code>&amp;mut self</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Generated async state machines may store self-referential pointers across <code>.await</code>; pinning prevents relocating the future in memory.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why might generic code using <code>tokio::spawn</code> reject a plain <code>async fn</code> in a trait?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Plain <code>async fn</code> in a trait doesn't promise the returned future is <code>Send</code>; bound it with <code>impl Future&lt;...&gt; + Send</code> (or use <code>trait-variant</code>).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Memory Scale</div>
+        <div class="ex-q">How does the memory footprint of an async Rust task typically compare with an OS thread stack?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Both need 8 MB stacks.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Hundred bytes vs 2&ndash;8 MB.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Tasks use 10x more RAM.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Tasks reserve 1 MB each.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>OS threads typically allocate 2&ndash;8 MB stacks, whereas async tasks store only a compact state-machine enum (a few hundred bytes).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Laziness</div>
+        <div class="ex-q">In Rust, what happens when you call <code>fetch_data()</code> (an <code>async fn</code>) without <code>.await</code> or polling?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Nothing executes yet.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Starts on a thread pool.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Blocks the main thread.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Panics at runtime.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Rust futures are lazy; they do zero work until <code>.await</code>ed or polled by an executor.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Pinning</div>
+        <div class="ex-q">Why does <code>Future::poll</code> accept <code>self: Pin&lt;&amp;mut Self&gt;</code> rather than plain <code>&amp;mut self</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Allows moving across RAM.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Makes futures <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Enables garbage collection.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Keeps self-refs valid.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Async state machines can contain self-referential pointers across <code>.await</code>; pinning stops the future from moving between polls.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Waker Contract</div>
+        <div class="ex-q">Before returning <code>Poll::Pending</code> from a custom <code>Future::poll</code>, what must you arrange?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Call <code>thread::sleep</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Drop <code>Pin</code> manually.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Schedule <code>cx.waker()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Return <code>Err(Pending)</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Without waking <code>cx.waker()</code> when ready, the executor never knows to re-poll the task and it stalls forever.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Compiler Lowering</div>
+        <div class="ex-q">What does <code>rustc</code> compile an <code>async fn</code> into behind the scenes?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>A state-machine enum.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>A hidden OS thread.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>A JVM bytecode thunk.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>A boxed closure list.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Each <code>.await</code> becomes a variant/transition inside an anonymous state-machine enum holding surviving local variables.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Standard Library</div>
+        <div class="ex-q">Does Rust's standard library (<code>std</code>) ship with a built-in async runtime executor?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Yes, <code>std::async::run</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Yes, inside <code>std::thread</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Yes, Tokio is in <code>std</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>No, use crates like Tokio.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>std</code> provides the <code>Future</code>/<code>Poll</code>/<code>Waker</code> traits only; runtimes like Tokio provide the actual executor and I/O reactor.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Async Trait + Send</div>
+        <div class="ex-q">Why write <code>fn find_name(&amp;self, id: u64) -&gt; impl Future&lt;...&gt; + Send;</code> on a trait?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Allows skipping <code>.await</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Satisfies <code>tokio::spawn</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Replaces <code>Pin</code> entirely.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Makes traits <code>dyn</code>-safe.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Multi-threaded executors like <code>tokio::spawn</code> require spawned futures to be <code>Send</code>, which plain <code>async fn</code> in traits doesn't declare.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Native Async Traits</div>
+        <div class="ex-q">Which Rust release stabilized native <code>async fn</code> inside traits (without <code>async-trait</code>)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Rust 1.39</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Rust 1.63</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Rust 1.75</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Rust 1.82</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Rust 1.75 stabilized native <code>async fn</code> in traits (1.63 was <code>thread::scope</code>, 1.82 was <code>&amp;raw const</code> / <code>&amp;raw mut</code>).</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="04-shared-state-concurrency.html">&larr; Topic 5.4: Shared State</a>
+      <a href="index.html">Module 05 Hub (5/8 Live)</a>
+      <a href="index.html">Next: Topic 5.6 (Async Channels &amp; select!) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers see past async/await syntax to lazy Future state machines, Pin guarantees, Waker contracts, and Tokio Send bounds.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
