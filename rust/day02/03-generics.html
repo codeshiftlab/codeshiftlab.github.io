@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 2.3: Generics, Trait Bounds &amp; Dispatch &middot; Day 02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=2" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 02</a>
+        <span>&middot;</span>
+        <span>Topic 2.3</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 02 &middot; Topic 2.3 of 2.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Generics, Trait Bounds &amp; <span class="accent">Dynamic Dispatch</span></h1>
+      <p class="hero-intro">Unlike Java's type erasure and always-on vtable headers, Rust generics <strong>monomorphize</strong> to flat, unboxed native machine code while letting you opt into <strong>16-byte <code>dyn Trait</code> fat pointers</strong> whenever you need heterogeneous collections. Master bounds, <code>where</code> clauses, dyn-compatibility, JVM comparisons, and the <code>day2_generic_min</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Aquascope SVGs</span>
+        <span class="meta-pill">JVM Deep Dive</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day2_generic_min Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 2.3</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Generic Functions &amp; Monomorphization</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Trait Bounds, where &amp; Generic Structs</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>impl Trait vs. dyn Trait &amp; JVM Layout</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Dyn-Compatibility (Object Safety)</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Generic min (day2_generic_min)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Generic Functions &amp; Monomorphization</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 144" width="100%" role="img" aria-label="Comparison between Java type erasure collapsing List&lt;Integer&gt; and List&lt;String&gt; into raw List with boxed objects versus Rust monomorphization emitting flat Vec_i32 and Vec_String native code">
+          <rect x="8" y="8" width="664" height="128" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">JAVA TYPE ERASURE   VS.   RUST MONOMORPHIZATION</text>
+
+          <rect x="24" y="44" width="308" height="76" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="40" y="65" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">Java (erased at compile time)</text>
+          <text x="40" y="86" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#524d44">List&lt;Integer&gt;, List&lt;String&gt; -&gt; raw List</text>
+          <text x="40" y="104" font-family="Noto Sans, sans-serif" font-size="8.8" fill="#85450b">Runtime checkcast + boxed 16-24B elements</text>
+
+          <rect x="348" y="44" width="308" height="76" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="364" y="65" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Rust (specialized per type)</text>
+          <text x="364" y="86" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">pick_first_i32() &amp; pick_first_str()</text>
+          <text x="364" y="104" font-family="Noto Sans, sans-serif" font-size="8.8" fill="#185227">Unboxed flat memory + SIMD / inlining</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Monomorphized generic function</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn pick_first&lt;T&gt;(a: T, _b: T) -&gt; T {
+    a
+}
+
+fn main() {
+    let int_choice = pick_first(10, 20);       // compiles pick_first::&lt;i32&gt;
+    let str_choice = pick_first("foo", "bar"); // compiles pick_first::&lt;&amp;str&gt;
+    println!("{int_choice}, {str_choice}");
+}</code></pre>
+        <div class="code-output">10, foo</div>
+      </div>
+
+      <p><strong>Trade-off:</strong> Monomorphization gives <strong>zero runtime overhead</strong> and lets LLVM inline and auto-vectorize aggressively; the downside is slightly larger binaries ("code bloat") and longer compile times when instantiated with many types.</p>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Trait Bounds, <code>where</code> Clauses &amp; Generic Structs</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Inline bound vs. where clause</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::fmt::Display;
+
+fn print_dup&lt;T: Display + Clone&gt;(item: &amp;T) {
+    let c = item.clone();
+    println!("Dup: {c}");
+}
+
+fn is_greater&lt;T, U&gt;(a: &amp;T, b: &amp;U) -&gt; bool
+where
+    T: Display + PartialOrd&lt;U&gt;,
+    U: Display,
+{
+    a &gt; b
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Generic struct + specialized impl</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct Point&lt;T&gt; { x: T, y: T }
+
+impl&lt;T&gt; Point&lt;T&gt; {
+    fn new(x: T, y: T) -&gt; Self { Point { x, y } }
+}
+
+// Method exists ONLY on Point&lt;f64&gt;!
+impl Point&lt;f64&gt; {
+    fn dist(&amp;self) -&gt; f64 {
+        (self.x * self.x + self.y * self.y).sqrt()
+    }
+}</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Static vs. Dynamic Dispatch &amp; JVM Memory Layout</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> &amp;impl Draw (static) vs. Vec&lt;Box&lt;dyn Draw&gt;&gt; (dynamic)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">trait Draw { fn draw(&amp;self); }
+
+struct Button { label: String }
+impl Draw for Button {
+    fn draw(&amp;self) { println!("Drawing button: [{}]", self.label); }
+}
+
+struct Slider { value: u8 }
+impl Draw for Slider {
+    fn draw(&amp;self) { println!("Drawing slider: {}%", self.value); }
+}
+
+// Static dispatch: monomorphized per concrete widget type
+fn render_static(widget: &amp;impl Draw) { widget.draw(); }
+
+// Dynamic dispatch: mixed concrete types inside ONE Vec!
+fn render_screen(widgets: &amp;[Box&lt;dyn Draw&gt;]) {
+    for w in widgets { w.draw(); }
+}
+
+fn main() {
+    let btn = Button { label: String::from("Submit") };
+    let slider = Slider { value: 75 };
+    render_static(&amp;btn);
+    render_static(&amp;slider);
+
+    let screen: Vec&lt;Box&lt;dyn Draw&gt;&gt; = vec![Box::new(btn), Box::new(slider)];
+    render_screen(&amp;screen);
+}</code></pre>
+        <div class="code-output">Drawing button: [Submit]
+Drawing slider: 75%
+Drawing button: [Submit]
+Drawing slider: 75%</div>
+      </div>
+
+      <h3>Fat Pointer (<code>&amp;dyn Trait</code> / <code>Box&lt;dyn Trait&gt;</code>) vs. Java Object Header</h3>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 162" width="100%" role="img" aria-label="Memory layout comparison: Java heap object embeds 8-byte Mark Word plus 8-byte Klass pointer inside every object, whereas Rust keeps structs headerless and puts data pointer plus vtable pointer inside the 16-byte dyn Trait fat pointer">
+          <rect x="8" y="8" width="664" height="146" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="31" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">WHERE THE VTABLE LIVES: JAVA OBJECT HEADER VS. RUST FAT POINTER</text>
+
+          <rect x="24" y="44" width="268" height="94" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="40" y="65" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">Java Heap Object (every object!)</text>
+          <rect x="40" y="75" width="236" height="18" rx="3" fill="#ffffff" stroke="#e0b583"/><text x="158" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#85450b">Mark Word (8 B: GC, lock, hash)</text>
+          <rect x="40" y="95" width="236" height="18" rx="3" fill="#ffffff" stroke="#e0b583"/><text x="158" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#85450b">Klass Pointer (8 B -&gt; VTable)</text>
+          <rect x="40" y="115" width="236" height="18" rx="3" fill="#ffffff" stroke="#e0b583"/><text x="158" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#151412">Instance Fields...</text>
+
+          <rect x="308" y="44" width="348" height="94" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="324" y="65" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Rust &amp;dyn Draw (16 B fat pointer, opt-in!)</text>
+          <rect x="324" y="76" width="144" height="24" rx="4" fill="#ffffff" stroke="#5fa675"/><text x="396" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">data ptr (8 B)</text>
+          <rect x="324" y="104" width="144" height="24" rx="4" fill="#ffffff" stroke="#5fa675"/><text x="396" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">vtable ptr (8 B)</text>
+          <rect x="488" y="76" width="154" height="24" rx="4" fill="#eef2fb" stroke="#7d97cc"/><text x="565" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#1e3563">Raw struct (0 B hdr!)</text>
+          <rect x="488" y="104" width="154" height="24" rx="4" fill="#eef2fb" stroke="#7d97cc"/><text x="565" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#1e3563">drop, size/align, draw()</text>
+          <line x1="468" y1="88" x2="488" y2="88" stroke="#185227" stroke-width="1.6"/>
+          <line x1="468" y1="116" x2="488" y2="116" stroke="#2c4980" stroke-width="1.6"/>
+        </svg>
+      </div>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Dimension</th><th>Java Generics (JVM)</th><th>Rust Generics (LLVM)</th></tr>
+          <tr><td><strong>Compilation</strong></td><td>Erased to <code>Object</code> (or first bound)</td><td>Monomorphized per concrete type</td></tr>
+          <tr><td><strong>Primitives</strong></td><td>Boxed (<code>Integer</code>, <code>Double</code>)</td><td>First-class unboxed (<code>i32</code>, <code>f64</code>)</td></tr>
+          <tr><td><strong>Element Overhead</strong></td><td>16 to 24 B object header each</td><td><strong>0 bytes</strong>; flat contiguous array</td></tr>
+          <tr><td><strong>Cache Locality</strong></td><td>Pointer chasing across heap</td><td>Direct L1/L2 cache line streaming</td></tr>
+          <tr><td><strong>Inlining</strong></td><td>JIT speculative devirtualization</td><td>Direct static calls + LLVM SIMD</td></tr>
+          <tr><td><strong>Code Size</strong></td><td>Single bytecode representation</td><td>Duplicated per specialization</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Dyn-Compatibility (Object Safety Rules)</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>Bare <code>dyn Trait</code> is unsized (<code>!Sized</code>), so you always hold it behind a pointer (<code>&amp;dyn Trait</code> or <code>Box&lt;dyn Trait&gt;</code>). A trait can become a <code>dyn Trait</code> object only if its methods can dispatch through a fixed vtable:</p>
+      <ol>
+        <li><strong>No receiver-less static functions</strong>, unless opted out with <code>where Self: Sized</code> (e.g., <code>fn new() -&gt; Self where Self: Sized;</code>).</li>
+        <li><strong><code>Self</code> cannot appear in parameter or return types</strong> (aside from the receiver). That is why <code>PartialEq::eq(&amp;self, other: &amp;Self)</code> is <strong>not</strong> dyn-compatible!</li>
+        <li><strong>No generic method parameters</strong> (<code>fn foo&lt;U&gt;(&amp;self, x: U)</code> would need infinitely many vtable slots).</li>
+      </ol>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How does Rust's monomorphization differ from Java's type erasure?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Rust generates specialized native code for each concrete type (unboxed, zero runtime overhead); Java erases generics to <code>Object</code> with runtime casts and boxing.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>std::mem::size_of::&lt;&amp;dyn Draw&gt;()</code> 16 bytes on 64-bit?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It is a fat pointer carrying an 8-byte data pointer plus an 8-byte read-only vtable pointer (<code>drop_in_place</code>, size/align, method pointers).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why is <code>PartialEq</code> not dyn-compatible?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Its method signature <code>eq(&amp;self, other: &amp;Self)</code> uses <code>Self</code> in a parameter; two <code>dyn PartialEq</code> objects could have different concrete types.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> When should you use <code>Box&lt;dyn Trait&gt;</code> instead of <code>impl Trait</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">When you need a single heterogeneous collection (like <code>Vec&lt;Box&lt;dyn Draw&gt;&gt;</code>) holding different concrete structs implementing the same trait.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Generic <code>min</code> Function (<code>day2_generic_min</code>)</h2>
+        <span class="sec-num lab">Lab 2.3</span>
+      </div>
+      <p>Write a generic <code>min&lt;T&gt;(a: T, b: T) -&gt; T</code> returning the smaller value (or <code>a</code> if equal). Decide which ordering trait bound (<code>Ord</code> vs. <code>PartialOrd</code>) guarantees a total order!</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day2_generic_min</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub fn min&lt;T&gt;(a: T, b: T) -&gt; T {
+    todo!("Add trait bound and implement min")
+}
+
+fn main() {
+    assert_eq!(min(10, 20), 10);
+    assert_eq!(min("apple", "banana"), "apple");
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Constrain <code>T: Ord</code> for total ordering (note: <code>f32</code>/<code>f64</code> skip <code>Ord</code> because <code>NaN &lt;= NaN</code> is false!). Return <code>if a &lt;= b { a } else { b }</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day2_generic_min/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub fn min&lt;T: Ord&gt;(a: T, b: T) -&gt; T {
+    if a &lt;= b { a } else { b }
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Priority { level: u8, label: &amp;'static str }
+
+fn main() {
+    assert_eq!(min(10, 20), 10);
+    assert_eq!(min("rust", "c++"), "c++");
+    let hi = Priority { level: 1, label: "critical" };
+    let lo = Priority { level: 5, label: "background" };
+    assert_eq!(min(lo, hi), Priority { level: 1, label: "critical" });
+    println!("Generic min verified!");
+}</code></pre>
+          <div class="code-output">Generic min verified!</div>
+        </div>
+        <p style="font-size:0.89rem;"><strong>Why <code>Ord</code>, not <code>PartialOrd</code>?</strong> <code>f32</code> and <code>f64</code> implement <code>PartialOrd</code> only because IEEE-754 <code>NaN</code> has no total order (<code>NaN &lt;= NaN</code> is <code>false</code>). For floats, use <code>f64::min</code> or handle <code>a.partial_cmp(&amp;b)</code> explicitly!</p>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day2_generic_min</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Monomorphization</div>
+        <div class="ex-q">What is the main trade-off of Rust's monomorphization compared to Java's type erasure?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Requires runtime GC tracing.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Faster code; larger binary size.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Boxes all primitives on heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Slower calls via <code>checkcast</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Each concrete type gets specialized native code (zero overhead, great inlining/SIMD) at the cost of extra code size and compile time.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Specialized impl</div>
+        <div class="ex-q">Given <code>impl Point&lt;f64&gt; { fn dist(&amp;self) -&gt; f64 { ... } }</code>, can you call <code>p.dist()</code> on a <code>Point&lt;i32&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Yes; auto-casts <code>i32</code> to <code>f64</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Compiles, panics at runtime.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>No; exists only on <code>Point&lt;f64&gt;</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Yes, in release builds only.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>Inherent <code>impl Point&lt;f64&gt;</code> blocks attach methods exclusively to that concrete specialization.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Heterogeneous Vec</div>
+        <div class="ex-q">How do you store both <code>Button</code> and <code>Slider</code> (both implementing <code>Draw</code>) inside a single <code>Vec</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>Vec&lt;Box&lt;dyn Draw&gt;&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>Vec&lt;impl Draw&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>Vec&lt;dyn Draw&gt;</code> (bare)</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>Vec&lt;Draw&gt;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Bare <code>dyn Draw</code> is <code>!Sized</code>, and <code>impl Trait</code> resolves to one concrete type. <code>Box&lt;dyn Draw&gt;</code> gives every element a uniform 16-byte fat pointer.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Fat Pointer Layout</div>
+        <div class="ex-q">What two 8-byte pointers sit inside a 64-bit <code>&amp;dyn Draw</code> trait object?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Data ptr and capacity</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Mark word and GC age</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Data ptr and length</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Data ptr and vtable ptr</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Structs carry zero object header in Rust; the vtable pointer lives on the fat pointer only when you opt into <code>dyn Trait</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Struct Overhead</div>
+        <div class="ex-q">How large is <code>struct Pair { a: u32, b: u32 }</code> in Rust (no hidden object header or vtable)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>8</code> bytes</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>16</code> bytes</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>24</code> bytes</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>32</code> bytes</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Just <code>4 + 4 = 8</code> bytes flat in memory! Contrast with a Java object carrying an 8 B Mark Word + 8 B Klass pointer header.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Dyn-Compatibility</div>
+        <div class="ex-q">Which trait method violates dyn-compatibility (object safety) and prevents using <code>dyn MyTrait</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>fn area(&amp;self) -&gt; f64;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>fn map&lt;U&gt;(&amp;self, x: U);</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>fn reset(&amp;mut self);</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>fn new() -&gt; Self where Self: Sized;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>Generic method parameters cannot fit in a fixed vtable. Option D is explicitly allowed because <code>where Self: Sized</code> opts it out of vtable dispatch.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Ord vs. PartialOrd</div>
+        <div class="ex-q">Why does <code>f64</code> implement <code>PartialOrd</code> but <strong>not</strong> <code>Ord</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Floats are 8 bytes wide.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Floats live on the heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>IEEE-754 <code>NaN</code> lacks total order.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Ord</code> forbids negative numbers.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Because <code>NaN &lt;= NaN</code> and <code>NaN &gt;= NaN</code> are both false, floats cannot satisfy total ordering.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Derived Ord Tie-Breaker</div>
+        <div class="ex-q">In <code>day2_generic_min</code>, given <code>#[derive(PartialOrd, Ord)] struct Priority { level: u8, label: &amp;'static str }</code>, which is smaller: <code>(2, "alpha")</code> or <code>(2, "beta")</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Compile error (duplicate <code>level</code>)</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>(2, "beta")</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Undefined order</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>(2, "alpha")</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Derived <code>Ord</code> compares fields lexicographically in declaration order: <code>level</code> ties at <code>2</code>, then <code>"alpha" &lt; "beta"</code> wins!</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="02-methods-and-traits.html">&larr; Topic 2.2: Methods &amp; Traits</a>
+      <a href="index.html">Day 02 Hub</a>
+      <a href="index.html">Next: Topic 2.4 (Coming Next) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=2"></script>
+</body>
+</html>
