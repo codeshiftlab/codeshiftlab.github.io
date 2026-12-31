@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 4.4: Unsafe Rust Basics &amp; Safe FFI Wrappers &middot; Day 04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 04</a>
+        <span>&middot;</span>
+        <span>Topic 4.4</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 04 &middot; Topic 4.4 of 4.6 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Unsafe Rust &amp; <span class="accent">Safe FFI</span> Wrappers</h1>
+      <p class="hero-intro">The escape hatch that keeps the rest of Rust sound: unlocking the five <code>unsafe</code> operations without disabling the borrow checker, creating raw pointers safely with <code>&amp;raw const</code> / <code>&amp;raw mut</code> under Stacked Borrows, documenting <code># Safety</code> contracts, avoiding <code>static mut</code>, reading C <code>union</code> fields, and wrapping libc <code>abs</code> (with Edition 2024 <code>unsafe extern "C"</code>) inside <code>unsafe_ffi_wrapper</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">unsafe_ffi_wrapper (2/2) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 4.4</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>The 5 Unsafe Superpowers &amp; Boundaries</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Raw Pointers &amp; Stacked Borrows</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>unsafe fn, trait, static mut &amp; union</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>C FFI &amp; Edition 2024 unsafe extern</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>safe_abs (unsafe_ffi_wrapper)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. What Is Unsafe Rust?</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Writing <code>unsafe { ... }</code> does <strong>not</strong> turn off the borrow checker or type checker. It unlocks exactly <strong>five specific operations</strong> whose safety invariants the compiler cannot prove on its own, so you take responsibility for upholding them inside a tiny, audited boundary.</div>
+
+      <p>Hardware registers, OS system calls, and C libraries operate outside Rust's static guarantees. Standard types like <code>Vec&lt;T&gt;</code>, <code>String</code>, <code>Box&lt;T&gt;</code>, and <code>Mutex&lt;T&gt;</code> all use small pockets of <code>unsafe</code> internally while exposing a <strong>100% safe public API</strong> to every caller.</p>
+
+      <div class="svg-stepper" id="stepper-unsafe-caps">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: The 5 Unsafe Superpowers</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Pointers &amp; FFI</button>
+          <button type="button" class="stepper-btn" role="tab">2. Traits &amp; Memory</button>
+          <button type="button" class="stepper-btn" role="tab">3. Safe Boundary</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 186" width="100%" role="img" aria-label="Unsafe superpowers 1 and 2: dereferencing raw pointers and calling unsafe functions or C FFI symbols">
+              <rect x="6" y="6" width="408" height="174" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#8b2626">SUPERPOWERS 1 &amp; 2 (POINTERS &amp; CALLS)</text>
+              <rect x="20" y="60" width="380" height="50" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="34" y="81" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">1. Dereference raw pointers</text>
+              <text x="34" y="99" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#5c2828">*const T / *mut T  (creating them is safe)</text>
+              <rect x="20" y="118" width="380" height="50" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="34" y="139" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">2. Call unsafe fn or FFI symbol</text>
+              <text x="34" y="157" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#5c2828">get_unchecked(), libc abs(), syscalls</text>
+            </svg>
+            <div class="stepper-caption"><strong>Superpowers 1 &amp; 2:</strong> Creating raw pointers is safe; dereferencing them or calling an <code>unsafe fn</code> / C FFI symbol requires an <code>unsafe</code> block.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 220" width="100%" role="img" aria-label="Unsafe superpowers 3, 4, and 5: implementing unsafe traits, accessing static mut, and reading union fields">
+              <rect x="6" y="6" width="408" height="208" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#85450b">SUPERPOWERS 3, 4 &amp; 5 (CONTRACTS &amp; BITS)</text>
+              <rect x="20" y="58" width="380" height="44" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="34" y="77" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#85450b">3. Implement unsafe trait</text>
+              <text x="34" y="93" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#7c5222">Send, Sync, Zeroable (manual proof)</text>
+              <rect x="20" y="109" width="380" height="44" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="34" y="128" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#85450b">4. Read OR write static mut</text>
+              <text x="34" y="144" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#7c5222">Prefer Atomic*, Mutex, or OnceLock</text>
+              <rect x="20" y="160" width="380" height="44" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="34" y="179" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#85450b">5. Read union fields</text>
+              <text x="34" y="195" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#7c5222">Writing Copy / ManuallyDrop is safe</text>
+            </svg>
+            <div class="stepper-caption"><strong>Superpowers 3, 4 &amp; 5:</strong> Borrow checking, lifetimes, and type checking still apply to every surrounding line inside <code>unsafe { ... }</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 186" width="100%" role="img" aria-label="Safe abstraction boundary wrapping a tiny audited unsafe core behind a 100 percent safe public Rust API">
+              <rect x="6" y="6" width="408" height="174" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="24" y="20" width="372" height="146" rx="10" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#185227">100% SAFE PUBLIC API (CALLERS)</text>
+              <text x="210" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#2c6b3f">Vec&lt;T&gt; &#183; String &#183; Box&lt;T&gt; &#183; Mutex&lt;T&gt; &#183; safe_abs()</text>
+              <rect x="64" y="76" width="292" height="72" rx="8" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="99" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#8b2626">SMALL AUDITED unsafe CORE</text>
+              <text x="210" y="118" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5c2828">Checks preconditions first (e.g. != MIN)</text>
+              <text x="210" y="135" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5c2828">Documents proof in // SAFETY: comment</text>
+            </svg>
+            <div class="stepper-caption"><strong>Safe abstractions:</strong> Contain <code>unsafe</code> inside small private modules that enforce invariants on entry so no safe caller can trigger Undefined Behavior.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">5 Operations &amp; Encapsulation</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Note on safe Rust vs. Java:</strong> Java prevents raw pointer arithmetic but still allows null dereferences and unsynchronized data races. Safe Rust uses ownership and types to forbid both; <code>unsafe</code> isolates the rare spots that step outside those proofs.</div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Raw Pointers (<code>*const T</code> &amp; <code>*mut T</code>) &amp; Stacked Borrows</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Raw pointers behave like C pointers. <strong>Creating</strong> one is safe; <strong>dereferencing</strong> one requires <code>unsafe</code>. Since Rust 1.82+, prefer <code>&amp;raw const</code> and <code>&amp;raw mut</code> so you create raw pointers directly without forming intermediate <code>&amp;</code> or <code>&amp;mut</code> references.</p>
+
+      <div class="svg-stepper" id="stepper-raw-ptr">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Raw Pointers &amp; Aliasing Order</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. &amp;raw const</button>
+          <button type="button" class="stepper-btn" role="tab">2. &amp;raw mut</button>
+          <button type="button" class="stepper-btn" role="tab">3. Aliasing UB Trap</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Creating a read-only raw pointer r1 using &amp;raw const num and reading 42 inside unsafe">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.5"/>
+              <text x="210" y="40" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">STEP 1: READ-ONLY RAW POINTER (SAFE CREATE)</text>
+              <rect x="24" y="68" width="150" height="58" rx="7" fill="#232938"/>
+              <text x="99" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#a8e6b8">r1: *const i32</text>
+              <text x="99" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ffe1a8">&amp;raw const num</text>
+              <text x="208" y="102" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#2c4980">&#8594;</text>
+              <rect x="240" y="68" width="156" height="58" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.5"/>
+              <text x="318" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">let mut num = 42</text>
+              <text x="318" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#2c6b3f">unsafe { *r1 } == 42</text>
+              <text x="210" y="150" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5d584f">Borrow stack: [num] &#8594; [r1: read-only]</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 1:</strong> <code>&amp;raw const num</code> builds <code>r1</code> without creating a temporary <code>&amp;i32</code> reference. Reading <code>*r1</code> prints <code>42</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Creating a mutable raw pointer r2 after finishing all reads through r1, then writing 99">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.5"/>
+              <text x="210" y="40" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">STEP 2: FINISH r1, THEN WRITE VIA r2</text>
+              <rect x="24" y="68" width="150" height="58" rx="7" fill="#232938"/>
+              <text x="99" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#ffe1a8">r2: *mut i32</text>
+              <text x="99" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">&amp;raw mut num</text>
+              <text x="208" y="102" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#3b8855">&#8594;</text>
+              <rect x="240" y="68" width="156" height="58" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.5"/>
+              <text x="318" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">num = 99</text>
+              <text x="318" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#7c5222">unsafe { *r2 = 99 }</text>
+              <text x="210" y="150" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">r1 is never used again &#8594; Sound under Miri</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 2:</strong> Creating <code>r2: *mut i32</code> pops prior read-only tags, which is completely sound because we finished reading <code>*r1</code> beforehand.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Undefined Behavior trap: taking &amp;mut num after &amp;num invalidates r1 under Stacked Borrows">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="40" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">UB TRAP: INTERLEAVED &amp;num AND &amp;mut num</text>
+              <rect x="24" y="66" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="38" y="87" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#ffe1a8">let r1 = &amp;num as *const i32;      // tag R</text>
+              <text x="38" y="103" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#ff9e9e">let r2 = &amp;mut num as *mut i32;    // pops R!</text>
+              <text x="38" y="119" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#ff9e9e">unsafe { *r1 };  // UB: R was invalidated!</text>
+              <text x="210" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#8b2626">Miri Stacked Borrows flags dangling permission</text>
+            </svg>
+            <div class="stepper-caption"><strong>Why avoid back-to-back casts?</strong> Taking <code>&amp;mut num</code> asserts exclusive access and immediately invalidates <code>r1</code> derived from <code>&amp;num</code>. Reading <code>*r1</code> afterward is UB even on one thread.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Raw Pointers &amp; Miri Stacked Borrows</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Sequential raw pointers with &amp;raw const / &amp;raw mut (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let mut num = 42;
+
+    // Rust 1.82+: create raw pointers directly without temporary &amp; / &amp;mut refs.
+    let r1: *const i32 = &amp;raw const num;
+    unsafe {
+        println!("r1 points to: {}", *r1);
+    }
+
+    // Finish using `r1` before creating and writing via `r2`.
+    let r2: *mut i32 = &amp;raw mut num;
+    unsafe {
+        *r2 = 99;
+        println!("r2 modified value to: {}", *r2);
+    }
+}</code></pre>
+        <div class="code-output">r1 points to: 42
+r2 modified value to: 99</div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Safe Reference (<code>&amp;T</code>, <code>&amp;mut T</code>)</th>
+              <th>Raw Pointer (<code>*const T</code>, <code>*mut T</code>)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Nullability</strong></td><td>Never null.</td><td>Can be null (<code>std::ptr::null()</code>).</td></tr>
+            <tr><td><strong>Aliasing</strong></td><td>Strict shared-XOR-mutable rules.</td><td>Multiple <code>*mut T</code> may coexist, if accesses obey aliasing rules.</td></tr>
+            <tr><td><strong>Lifetime</strong></td><td>Statically verified by compiler.</td><td>No lifetime tracking; may dangle.</td></tr>
+            <tr><td><strong>Alignment</strong></td><td>Guaranteed aligned and initialized.</td><td>May be unaligned or point to uninitialized memory.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Other Unsafe Capabilities in Brief</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Beyond raw pointers, the remaining four capabilities each come with strict community conventions that make audits fast and predictable.</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> 3.1 unsafe fn + # Safety contract</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">/// Reads the element at `index` without bounds checking.
+///
+/// # Safety
+/// `index` must be strictly less than `slice.len()`.
+unsafe fn get_unchecked_copy(slice: &amp;[i32], index: usize) -&gt; i32 {
+    // Explicit inner `unsafe` keeps dangerous ops localized
+    unsafe { *slice.as_ptr().add(index) }
+}
+
+fn main() {
+    let xs = [10, 20, 30];
+    let val = unsafe { get_unchecked_copy(&amp;xs, 1) };
+    println!("xs[1] = {val}");
+}</code></pre>
+          <div class="code-output">xs[1] = 20</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> 3.2 unsafe trait (compiler cannot verify)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">/// # Safety
+/// Implementors must have no invalid bit patterns
+/// (all-zero bytes must be a valid value).
+unsafe trait Zeroable {}
+
+// Sound: 0u32 is all-zero bytes.
+unsafe impl Zeroable for u32 {}
+
+// Examples in std: `Send` and `Sync` are unsafe traits.</code></pre>
+        </div>
+      </div>
+
+      <div class="side-by-side" style="margin-top:16px;">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> 3.3 static mut (avoid in modern Rust)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">static mut COUNTER: u32 = 0;
+
+fn increment_unsafely() {
+    // Reading OR writing `static mut` is unsafe
+    // and race-prone across threads!
+    unsafe {
+        COUNTER += 1;
+        let current = COUNTER;
+        println!("COUNTER = {current}");
+    }
+}
+// Prefer: AtomicU32, Mutex&lt;u32&gt;, or OnceLock&lt;T&gt;</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> 3.4 union (primarily for C FFI)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[repr(C)]
+union IntOrFloat {
+    i: i32,
+    f: f32,
+}
+
+fn main() {
+    let mut u = IntOrFloat { i: 0x3f80_0000 };
+    u.i = 0x4000_0000; // Writing a Copy field is safe
+    let as_float = unsafe { u.f }; // Reading is unsafe
+    println!("Reinterpreted bits as float: {as_float}");
+}</code></pre>
+          <div class="code-output">Reinterpreted bits as float: 2</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Why is writing a <code>Copy</code> union field safe, while reading is <code>unsafe</code>?</strong> Overwriting <code>u.i</code> on a <code>Copy</code> (or <code>ManuallyDrop</code>) type cannot drop an invalid value. Reading <code>u.f</code> forces the compiler to trust you that those raw bytes form a valid <code>f32</code> because a <code>union</code> carries no runtime discriminant tag.</div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Calling External C Functions (FFI) &amp; Safe Wrappers</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>To call C library functions from Rust, declare their ABI signatures using platform-accurate C types from <code>std::ffi</code> (such as <code>c_int</code>) inside an <code>extern "C"</code> block, then immediately wrap the raw call in a safe Rust function that enforces every C precondition.</p>
+
+      <div class="callout-note"><strong>Rust Edition 2024 change:</strong> Older Edition 2021 crates write <code>extern "C" { ... }</code>. In <strong>Rust Edition 2024</strong>, external linkage blocks must be explicitly marked <strong><code>unsafe extern "C" { ... }</code></strong> so foreign ABI declarations stand out during audits.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Edition 2024 C FFI wrapper (verified rustc 1.100.0 --edition 2024)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::ffi::c_int;
+
+unsafe extern "C" {
+    fn abs(input: c_int) -&gt; c_int;
+}
+
+/// Safe wrapper around libc `abs` returning `None` when `n == i32::MIN`.
+///
+/// In C, `abs(INT_MIN)` triggers signed integer overflow (Undefined Behavior).
+/// Checking for `i32::MIN` first turns an unsafe C function into a sound API.
+pub fn safe_abs(n: i32) -&gt; Option&lt;u32&gt; {
+    if n == i32::MIN {
+        None
+    } else {
+        // SAFETY: `n != i32::MIN`, so `-n` fits in `c_int` (`i32`) without overflow.
+        let val = unsafe { abs(n) };
+        Some(val as u32)
+    }
+}
+
+fn main() {
+    println!("safe_abs(-50) = {:?}", safe_abs(-50));
+    println!("safe_abs(i32::MIN) = {:?}", safe_abs(i32::MIN));
+}</code></pre>
+        <div class="code-output">safe_abs(-50) = Some(50)
+safe_abs(i32::MIN) = None</div>
+      </div>
+
+      <p>Notice how <code>unsafe</code> is restricted to the single line calling <code>abs(n)</code>, backed by a <code>// SAFETY:</code> comment explaining why <code>n != i32::MIN</code> guarantees no overflow. When you are ready for soundness invariants, variance, <code>MaybeUninit</code>, <code>Pin</code>, and Miri, Module 07 (<em>Unsafe Deep Dive</em>) picks up right from here.</p>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Does <code>unsafe { ... }</code> disable Rust's borrow checker inside that block?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><strong>No.</strong> It only unlocks the five specific operations (raw-pointer deref, unsafe/FFI calls, unsafe trait impls, <code>static mut</code> access, and reading <code>union</code> fields). Lifetimes, moves, and borrowing rules still apply normally.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>&amp;raw const</code> / <code>&amp;raw mut</code> (Rust 1.82+) safer than <code>&amp;x as *const T</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It constructs the raw pointer directly without creating an intermediate <code>&amp;x</code> or <code>&amp;mut x</code> reference, avoiding accidental Stacked Borrows invalidation.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What should replace <code>static mut</code> in modern multi-threaded Rust?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Use <code>std::sync::atomic::Atomic*</code>, <code>Mutex&lt;T&gt;</code>, or <code>OnceLock&lt;T&gt;</code> so thread safety is checked at compile time with no <code>unsafe</code> blocks.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why must <code>safe_abs</code> reject <code>i32::MIN</code> before calling libc <code>abs</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">On two's-complement systems, <code>|INT_MIN|</code> cannot fit inside a signed <code>c_int</code>, so C's <code>abs(INT_MIN)</code> is signed integer overflow (Undefined Behavior).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: unsafe_ffi_wrapper -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Sound C Wrapper (<code>unsafe_ffi_wrapper</code>)</h2>
+        <span class="sec-num lab">Lab 4.4</span>
+      </div>
+      <p>The companion crate hardens <code>safe_abs(n: i32) -&gt; Option&lt;u32&gt;</code> even further for cross-platform safety: it converts <code>n</code> via <code>c_int::try_from(n).ok()?</code>, rejects <code>c_int::MIN</code>, calls C <code>abs(c_val)</code>, and converts the result back with <code>u32::try_from(res).ok()</code>. (The crate uses Edition 2021 <code>extern "C"</code>; Edition 2024 requires <code>unsafe extern "C"</code>.)</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Never assume <code>c_int</code> is always <code>i32</code> on every target platform. Use <code>c_int::try_from(n).ok()?</code> before checking <code>c_val == c_int::MIN</code>, and finish with <code>u32::try_from(res).ok()</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/unsafe_ffi_wrapper/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::ffi::c_int;
+
+extern "C" {
+    fn abs(n: c_int) -&gt; c_int;
+}
+
+/// Computes the absolute value of `n` using the C standard library `abs`,
+/// returning `None` if `n` cannot be represented as `c_int` or if `|n|`
+/// would overflow `c_int` (i.e., `c_int::MIN`).
+pub fn safe_abs(n: i32) -&gt; Option&lt;u32&gt; {
+    let c_val = c_int::try_from(n).ok()?;
+    if c_val == c_int::MIN {
+        return None;
+    }
+
+    // SAFETY: `c_val` is a valid `c_int` and we explicitly ruled out `c_int::MIN`,
+    // so C's `abs(c_val)` cannot trigger signed integer overflow UB and is
+    // guaranteed to return a non-negative `c_int`.
+    let res = unsafe { abs(c_val) };
+    u32::try_from(res).ok()
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; unsafe_ffi_wrapper (1 unit + 1 doc test)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p unsafe_ffi_wrapper</code></pre>
+          <div class="code-output">running 1 test
+test tests::test_safe_abs_boundary_cases ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+Doc-tests unsafe_ffi_wrapper:
+test unsafe_ffi_wrapper/src/lib.rs - safe_abs (line 26) ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Scope of unsafe</div>
+        <div class="ex-q">What does adding an <code>unsafe { ... }</code> block actually change for the code inside it?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Disables borrow checking.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Skips runtime panic checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Unlocks five ops only.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Allows skipping type checks.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p><code>unsafe</code> never disables the borrow checker or type checker; it unlocks exactly five operations whose invariants you verify manually.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Raw Pointers</div>
+        <div class="ex-q">Which operation on a raw pointer (<code>*const T</code> or <code>*mut T</code>) requires an <code>unsafe</code> block?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Dereferencing the pointer.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Creating with <code>&amp;raw const</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Comparing two pointers.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Returning <code>std::ptr::null()</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Creating, storing, and comparing raw pointers is completely safe; only dereferencing them requires <code>unsafe</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Stacked Borrows</div>
+        <div class="ex-q">Why is taking <code>&amp;num as *const i32</code> and then <code>&amp;mut num as *mut i32</code> before reading <code>*r1</code> UB?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Raw pointers are non-null.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>*const</code> cannot cast from ref.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Rust forbids two raw ptrs.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>&amp;mut num</code> invalidates <code>r1</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Under Stacked Borrows, forming <code>&amp;mut num</code> asserts exclusive access and immediately pops prior read-only tags derived from <code>&amp;num</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; unsafe fn Convention</div>
+        <div class="ex-q">When authoring an <code>unsafe fn</code> with caller preconditions, what documentation section is standard?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code># Performance</code> notes.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code># Safety</code> preconditions.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code># Panics</code> macro list.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code># Deprecated</code> notice.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Always document every invariant the caller must uphold under a <code># Safety</code> doc section, and keep an explicit inner <code>unsafe</code> block inside the body.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; unsafe trait</div>
+        <div class="ex-q">Why are traits like <code>Send</code>, <code>Sync</code>, and <code>Zeroable</code> marked <code>unsafe trait</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Invariants escape the checker.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>They forbid generic bounds.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>They allocate on the heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Only C code may call them.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>An <code>unsafe trait</code> signals that at least one invariant (like thread safety or all-zero bit validity) cannot be verified by the compiler alone.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; static mut</div>
+        <div class="ex-q">Which operations on a <code>static mut</code> global require an <code>unsafe</code> block?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Only writing from threads.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Declaring it inside a mod.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Both reading and writing.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Only passing it by value.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>Both reads and writes are <code>unsafe</code> because concurrent threads can cause data races. Prefer <code>Atomic*</code>, <code>Mutex&lt;T&gt;</code>, or <code>OnceLock&lt;T&gt;</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; union Access Rules</div>
+        <div class="ex-q">Given a <code>#[repr(C)] union IntOrFloat { i: i32, f: f32 }</code>, which operation is <code>unsafe</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Writing <code>u.i = 0x4000_0000</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Reading field <code>u.f</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Constructing <code>IntOrFloat</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Moving <code>u</code> into a function.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Writing a <code>Copy</code> or <code>ManuallyDrop</code> union field is safe, while reading any union field is <code>unsafe</code> because Rust tracks no active variant tag.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Safe C FFI Wrapper</div>
+        <div class="ex-q">In Rust Edition 2024, why does <code>unsafe_ffi_wrapper</code> reject <code>c_int::MIN</code> before calling libc <code>abs</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>C <code>abs</code> always returns <code>None</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>c_int::MIN</code> is always zero.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>extern "C"</code> forbids negatives.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>abs(INT_MIN)</code> overflows (UB).</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>|INT_MIN|</code> exceeds signed <code>c_int::MAX</code>, causing signed integer overflow UB in C. Also note Edition 2024 requires <code>unsafe extern "C" { ... }</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="03-error-handling.html">&larr; Topic 4.3: Error Handling</a>
+      <a href="index.html">Day 04 Hub (4/6 Live)</a>
+      <a href="index.html">Next: Topic 4.5 (Java Error Guide) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers isolate raw pointers, C FFI calls, and low-level contracts behind audited, panic-free safe Rust APIs.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

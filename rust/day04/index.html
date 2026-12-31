@@ -57,8 +57,8 @@
       <p class="hero-intro">Shipping real Rust crates instead of single-file snippets: module-boundary privacy vs. Java packages, Cargo workspaces and <code>resolver = "2"</code>, unit/integration/doc tests and Clippy, explicit <code>Result&lt;T, E&gt;</code> propagation vs. checked exceptions, zero-cost lazy iterators, and sound <code>unsafe</code> boundaries.</p>
       <div class="meta-pills">
         <span class="meta-pill">6 Deep Topics</span>
-        <span class="meta-pill">3 of 6 Live</span>
-        <span class="meta-pill accent">4 Companion Crates</span>
+        <span class="meta-pill">4 of 6 Live</span>
+        <span class="meta-pill accent">5 Companion Crates</span>
       </div>
     </div>
 
@@ -114,19 +114,27 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 4.4</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Unsafe Rust Basics &amp; Sound Boundaries</h2>
-        <p>The 5 unsafe superpowers, raw pointers, FFI, and encapsulating unsafe inside safe APIs.</p>
+        <h2><a href="04-unsafe-rust-basics.html">Unsafe Rust Basics &amp; Safe FFI Wrappers</a></h2>
+        <p>The 5 unsafe superpowers, &amp;raw const / &amp;raw mut and Stacked Borrows, # Safety contracts, unsafe trait, static mut vs. atomics, C union rules, Edition 2024 unsafe extern "C", and unsafe_ffi_wrapper (1 unit + 1 doc test).</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill accent">unsafe_ffi_wrapper (2/2)</span>
+          </div>
+          <a class="open-btn" href="04-unsafe-rust-basics.html">Read Topic 4.4 &rarr;</a>
+        </div>
       </article>
 
       <article class="topic-card planned">
         <div class="topic-top">
           <span class="topic-num">Topic 4.5</span>
-          <span class="status planned">Planned</span>
+          <span class="status next">Next Up</span>
         </div>
         <h2>Java-to-Rust Error Handling Guide</h2>
         <p>Translating checked/unchecked exceptions, try-with-resources, and stack traces to Result &amp; Drop.</p>
