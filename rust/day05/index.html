@@ -57,7 +57,7 @@
       <p class="hero-intro">Compile-time prevention of data races without giving up native speed: 1:1 OS threads vs. <code>thread::scope</code> stack borrowing, bounded/unbounded <code>mpsc</code> channels, <code>Send</code> and <code>Sync</code> marker traits, <code>Arc&lt;Mutex&lt;T&gt;&gt;</code> and deadlock avoidance, async/await futures, <code>select!</code> control flow, cancellation safety pitfalls, and mapping Java executors and virtual threads onto Rust.</p>
       <div class="meta-pills">
         <span class="meta-pill">8 Deep Topics</span>
-        <span class="meta-pill">5 of 8 Live</span>
+        <span class="meta-pill">7 of 8 Live</span>
         <span class="meta-pill accent">3 Companion Crates</span>
       </div>
     </div>
@@ -148,29 +148,44 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 5.6</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Async Channels, join! &amp; select!</h2>
-        <p>Coordinating concurrent tasks with tokio::sync channels, join!, and racing branches with select!.</p>
+        <h2><a href="06-async-channels-and-control-flow.html">Async Channels, join! &amp; select!</a></h2>
+        <p>tokio::sync channels (mpsc, oneshot, broadcast, watch), join! vs. spawn vs. JoinSet, timeout, fixing select! loop traps (else =&gt; break &amp; tokio::pin!), std vs. tokio Mutex, and #[tokio::test].</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill">4 Self-Checks</span>
+          </div>
+          <a class="open-btn" href="06-async-channels-and-control-flow.html">Read Topic 5.6 &rarr;</a>
+        </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 5.7</span>
-          <span class="status planned">Planned</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Async Pitfalls &amp; Cancellation Safety</h2>
-        <p>Blocking the executor, holding std::sync::Mutex across .await, and partial-work cancellation bugs.</p>
-        <div class="meta-pills"><span class="meta-pill accent">concurrency_async_chat</span></div>
+        <h2><a href="07-async-pitfalls-and-cancellation.html">Async Pitfalls, Pinning &amp; Cancellation Safety</a></h2>
+        <p>Blocking the executor (spawn_blocking), self-referential futures (Pin/Unpin, std::pin::pin! vs. Box::pin), cancellation-safe vs. unsafe ops (read_line split-reader fix), and concurrency_async_chat (2/2).</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill accent">concurrency_async_chat (2/2)</span>
+          </div>
+          <a class="open-btn" href="07-async-pitfalls-and-cancellation.html">Read Topic 5.7 &rarr;</a>
+        </div>
       </article>
 
       <article class="topic-card planned">
         <div class="topic-top">
           <span class="topic-num">Topic 5.8</span>
-          <span class="status planned">Planned</span>
+          <span class="status next">Next Up</span>
         </div>
         <h2>Java-to-Rust Concurrency Guide</h2>
         <p>Mapping ExecutorService, CompletableFuture, synchronized, and Project Loom virtual threads to Rust.</p>

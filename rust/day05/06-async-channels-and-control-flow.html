@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 5.6: Async Channels, join! &amp; select! &middot; Module 05</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 05</a>
+        <span>&middot;</span>
+        <span>Topic 5.6</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 05 &middot; Topic 5.6 of 5.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Async Channels, <code>join!</code> &amp; <span class="accent">select!</span></h1>
+      <p class="hero-intro">Coordinating concurrent Tokio tasks without subtle deadlocks or silent panics: choosing between <code>mpsc</code>, <code>oneshot</code>, <code>broadcast</code>, and <code>watch</code>; when to use <code>tokio::join!</code> vs. <code>tokio::spawn</code> vs. <code>JoinSet</code>; clean deadlines via <code>tokio::time::timeout</code>; fixing the two classic <code>select!</code> loop traps (<code>else =&gt; break</code> and <code>tokio::pin!</code>); picking <code>std::sync::Mutex</code> vs. <code>tokio::sync::Mutex</code>; and testing with <code>#[tokio::test]</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 5.6</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>tokio::sync Channels (4 Types)</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>join! vs. spawn vs. JoinSet</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>timeout &amp; Two select! Loop Traps</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>std vs. tokio Mutex &amp; #[tokio::test]</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Asynchronous Channel Types (<code>tokio::sync</code>)</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Never block an async executor thread waiting on <code>std::sync::mpsc::recv()</code>. Pick the right <strong><code>tokio::sync</code></strong> channel for your messaging topology so tasks yield cooperatively while waiting.</div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Channel</th><th>Cardinality</th><th>Typical Use Case</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>mpsc</code></td><td>Multi-producer, single-consumer</td><td>General async work queues.</td></tr>
+            <tr><td><code>oneshot</code></td><td>Single-producer, single-consumer</td><td>Sending one result back from a background task.</td></tr>
+            <tr><td><code>broadcast</code></td><td>Multi-producer, multi-consumer</td><td>Chat rooms / event buses (every subscriber gets all).</td></tr>
+            <tr><td><code>watch</code></td><td>Single-producer, multi-consumer</td><td>Config / state updates (latest value only).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> oneshot &amp; watch channels (external crate: tokio)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use tokio::sync::{oneshot, watch};
+
+#[tokio::main]
+async fn main() {
+    // 1. oneshot: send exactly one result back
+    let (resp_tx, resp_rx) = oneshot::channel();
+    tokio::spawn(async move {
+        let _ = resp_tx.send("computed-result");
+    });
+    println!("Oneshot got: {}", resp_rx.await.unwrap());
+
+    // 2. watch: latest configuration/state value
+    let (cfg_tx, mut cfg_rx) = watch::channel(100u16);
+    tokio::spawn(async move {
+        let _ = cfg_tx.send(200);
+    });
+    cfg_rx.changed().await.unwrap();
+    println!("Watch latest config: {}", *cfg_rx.borrow());
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Concurrency vs. Parallelism: <code>join!</code>, <code>spawn</code> &amp; <code>JoinSet</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-tokio-join">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: join! vs. spawn vs. JoinSet</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. join!</button>
+          <button type="button" class="stepper-btn" role="tab">2. spawn</button>
+          <button type="button" class="stepper-btn" role="tab">3. JoinSet</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="tokio::join! polls multiple futures concurrently inside a single task with no Send bound">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">tokio::join!(f1, f2)  [SAME TASK]</text>
+              <rect x="28" y="62" width="364" height="58" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">avatar (100ms) + posts (150ms) &#8594; ~150ms total</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c6b3f">Zero task alloc &#183; No Send bound needed!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Best for concurrent I/O inside one handler</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>tokio::join!</code>:</strong> Interleaves polling on the current task, cutting 250ms sequential I/O to ~150ms with zero heap task allocation.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="tokio::spawn schedules an independent task on the Tokio work-stealing pool requiring Send + 'static">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">tokio::spawn(f)  [MULTI-THREAD POOL]</text>
+              <rect x="28" y="62" width="364" height="58" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">True parallel execution across OS workers</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">Requires f: Send + 'static (task may hop cores)</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Returns JoinHandle&lt;T&gt; for awaiting result</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>tokio::spawn</code>:</strong> Allocates an independent task on Tokio's work-stealing pool for true multi-core parallelism.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="tokio::task::JoinSet manages a runtime-dynamic task collection and aborts remaining tasks on drop">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">tokio::task::JoinSet  [DYNAMIC SET]</text>
+              <rect x="28" y="62" width="364" height="58" rx="7" fill="#232938"/>
+              <text x="40" y="85" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#ffe1a8">for i in 0..n { set.spawn(async move { ... }); }</text>
+              <text x="40" y="105" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#a8e6b8">while let Some(res) = set.join_next().await {}</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">Dropping JoinSet aborts all remaining tasks!</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>JoinSet</code>:</strong> Ideal when task count is only known at runtime; results stream out in completion order and leftovers auto-abort on drop.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">join! vs. spawn vs. JoinSet</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> tokio::join! (~150ms, not 250ms)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use tokio::time::{sleep, Duration};
+
+async fn fetch_avatar() -&gt; &amp;'static str {
+    sleep(Duration::from_millis(100)).await; "avatar.png"
+}
+async fn fetch_posts() -&gt; Vec&lt;&amp;'static str&gt; {
+    sleep(Duration::from_millis(150)).await; vec!["Post 1", "Post 2"]
+}
+
+#[tokio::main]
+async fn main() {
+    let (avatar, posts) = tokio::join!(fetch_avatar(), fetch_posts());
+    println!("{avatar}, {posts:?}");
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Dynamic task fan-out with JoinSet</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use tokio::task::JoinSet;
+
+#[tokio::main]
+async fn main() {
+    let mut set = JoinSet::new();
+    for i in 0..5 {
+        set.spawn(async move { i * 10 });
+    }
+    while let Some(res) = set.join_next().await {
+        println!("Finished: {}", res.unwrap());
+    }
+}</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. <code>timeout</code> &amp; the Two Classic <code>select!</code> Loop Traps</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>For the common "race one future against a deadline" case, prefer <strong><code>tokio::time::timeout</code></strong> for clarity. When multiplexing multiple futures inside a loop with <strong><code>tokio::select!</code></strong>, watch out for two classic traps:</p>
+
+      <div class="svg-stepper" id="stepper-select-traps">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Two select! Loop Traps</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Closed Panic</button>
+          <button type="button" class="stepper-btn" role="tab">2. Resetting Timer</button>
+          <button type="button" class="stepper-btn" role="tab">3. Fixed Loop</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Disabled Some(msg) = rx.recv() branch causes select! to panic if else => break is missing">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">TRAP #1: ALL BRANCHES DISABLED</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5c2828">Some(msg) = rx.recv() &#8594; None when closed</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">No active branch left &#8594; RUNTIME PANIC!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Fix: always add `else =&gt; break`</text>
+            </svg>
+            <div class="stepper-caption"><strong>Trap #1:</strong> A pattern-guarded branch disables once it returns <code>None</code>. Without <code>else =&gt; break</code>, <code>select!</code> panics when all branches disable.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Creating sleep(1s) inside a select! loop resets the timer on every iteration so it never fires">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">TRAP #2: TIMER INSIDE loop { }</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">_ = sleep(1s) inside loop &#8594; fresh timer!</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7c5222">Msg every 500ms resets 1s &#8594; NEVER FIRES</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">Fix: create &amp; pin deadline OUTSIDE loop</text>
+            </svg>
+            <div class="stepper-caption"><strong>Trap #2:</strong> Reconstructing <code>sleep(...)</code> inside the loop discards elapsed progress on every message arrival.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Pinning deadline outside the loop with tokio::pin! and handling else =&gt; break prevents both bugs">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">FIXED: tokio::pin! + else =&gt; break</text>
+              <rect x="24" y="60" width="372" height="64" rx="7" fill="#232938"/>
+              <text x="36" y="80" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#ffe1a8">let deadline = sleep(Duration::from_millis(200));</text>
+              <text x="36" y="96" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#ffe1a8">tokio::pin!(deadline); // outside loop!</text>
+              <text x="36" y="112" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#a8e6b8">_ = &amp;mut deadline =&gt; break; else =&gt; break;</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Overall deadline fires on time; clean exit</text>
+            </svg>
+            <div class="stepper-caption"><strong>Safe loop:</strong> Selecting on <code>&amp;mut deadline</code> reuses the exact same pinned timer across iterations, and <code>else =&gt; break</code> handles closed channels cleanly.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">select! else &amp; tokio::pin!</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Clean deadline via timeout()</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use tokio::time::{sleep, timeout, Duration};
+
+let work = async {
+    sleep(Duration::from_millis(300)).await;
+    "done"
+};
+match timeout(Duration::from_millis(100), work).await {
+    Ok(val) =&gt; println!("Completed: {val}"),
+    Err(_) =&gt; println!("Operation timed out!"),
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-label"><span class="lang-pill">rust</span> Loop-safe select! with pin! &amp; else</div>
+          <pre><code data-lang="rust">let deadline = sleep(Duration::from_millis(200));
+tokio::pin!(deadline); // Reuse timer across loops
+
+loop {
+    tokio::select! {
+        Some(msg) = rx.recv() =&gt; println!("Got: {msg}"),
+        _ = &amp;mut deadline =&gt; {
+            println!("200ms deadline hit"); break;
+        }
+        else =&gt; {
+            println!("All senders closed"); break;
+        }
+    }
+}</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. <code>std::sync::Mutex</code> vs. <code>tokio::sync::Mutex</code> &amp; <code>#[tokio::test]</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="callout-note"><strong>Rule of thumb:</strong>
+        <br />&#8226; <strong>Prefer <code>std::sync::Mutex</code> by default</strong> for short, synchronous memory updates (inserting into a <code>HashMap</code>, bumping counters) as long as the guard drops <em>before</em> the next <code>.await</code>.
+        <br />&#8226; <strong>Use <code>tokio::sync::Mutex</code> only</strong> when you genuinely must hold the lock <strong>across an <code>.await</code></strong> (e.g., exclusive access to an async socket or file handle). It is <code>Send</code>-friendly and yields asynchronously, at extra runtime overhead.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Async unit tests with #[tokio::test]</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[cfg(test)]
+mod tests {
+    use tokio::sync::oneshot;
+
+    #[tokio::test]
+    async fn test_oneshot_handoff() {
+        let (tx, rx) = oneshot::channel();
+        tokio::spawn(async move { tx.send(42).unwrap(); });
+        assert_eq!(rx.await.unwrap(), 42);
+    }
+}</code></pre>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> When should you pick <code>watch</code> over <code>broadcast</code> in <code>tokio::sync</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Use <code>watch</code> when subscribers only care about the <strong>latest state/config value</strong>; use <code>broadcast</code> when every subscriber must receive every message in order.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why doesn't <code>tokio::join!</code> require its futures to be <code>Send</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Because <code>join!</code> polls all branches concurrently within the <strong>same single task</strong> instead of spawning them across worker threads.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What happens if a <code>tokio::select!</code> loop omits <code>else =&gt; break</code> and all channels close?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">All pattern-guarded branches become disabled, so <code>select!</code> panics at runtime.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> When should you actually pay the overhead of <code>tokio::sync::Mutex</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Only when the lock guard must stay held <strong>across an <code>.await</code> point</strong>; otherwise stick with <code>std::sync::Mutex</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Latest State Channel</div>
+        <div class="ex-q">Which <code>tokio::sync</code> channel fits config updates where subscribers only need the latest value?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>oneshot</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>mpsc</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>watch</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>broadcast</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p><code>watch</code> is single-producer, multi-consumer and lets subscribers inspect the newest value via <code>changed().await</code> and <code>borrow()</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Request-Response</div>
+        <div class="ex-q">Which channel sends exactly one computed result back from a spawned background task?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>oneshot</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>broadcast</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>watch</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>sync_channel</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>oneshot</code> is a lightweight single-producer, single-consumer channel built for one-off request-response handoffs.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; join! vs. spawn</div>
+        <div class="ex-q">How does <code>tokio::join!(f1, f2)</code> differ from calling <code>tokio::spawn</code> for each future?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>join!</code> runs sequentially.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>join!</code> requires <code>Send</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>spawn</code> shares one stack.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>join!</code> shares one task.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>tokio::join!</code> polls concurrently on the same task with no <code>Send</code> bound or allocation; <code>tokio::spawn</code> distributes across pool threads.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; JoinSet Drop</div>
+        <div class="ex-q">What happens to still-running tasks if their owning <code>tokio::task::JoinSet</code> is dropped early?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Run detached forever.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Aborted automatically.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Block until complete.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Panic the runtime.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>JoinSet</code> gives structured cancellation: dropping it automatically aborts every remaining task inside the set.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Single Deadline</div>
+        <div class="ex-q">What is the cleanest Tokio helper to race a single future against a fixed deadline?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>tokio::time::timeout</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>thread::sleep</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>JoinSet::new()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>watch::channel</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>timeout(duration, work).await</code> returns <code>Ok(val)</code> or <code>Err(Elapsed)</code> cleanly without manual <code>select!</code> boilerplate.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Closed Channel Panic</div>
+        <div class="ex-q">Why add <code>else =&gt; break</code> to a <code>loop { tokio::select! { Some(m) = rx.recv() =&gt; ... } }</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Faster polling speed.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Satisfies <code>Send</code> check.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Flushes queued items.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Avoids disable panic.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Once <code>rx.recv()</code> returns <code>None</code>, the guarded branch disables; with zero enabled branches, <code>select!</code> panics unless <code>else =&gt; break</code> handles it.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Timer Inside Loop</div>
+        <div class="ex-q">Why should a deadline <code>sleep(...)</code> be created and pinned with <code>tokio::pin!</code> <em>outside</em> a <code>select!</code> loop?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Prevents <code>Send</code> errors.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Stops timer resets.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Skips OS clock calls.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Makes <code>sleep</code> <code>Copy</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Constructing <code>sleep</code> inside the loop creates a brand-new timer on every iteration, so frequent messages keep resetting it indefinitely.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Async Mutex Choice</div>
+        <div class="ex-q">Which mutex should you default to for short synchronous updates that never cross an <code>.await</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>tokio::sync::Mutex</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>static mut</code> global</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>std::sync::Mutex</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>RefCell</code> in <code>Arc</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>std::sync::Mutex</code> has lower overhead and is preferred whenever the guard drops before the next <code>.await</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="05-async-basics.html">&larr; Topic 5.5: Async Basics</a>
+      <a href="index.html">Module 05 Hub (7/8 Live)</a>
+      <a href="07-async-pitfalls-and-cancellation.html">Next: Topic 5.7 (Async Pitfalls) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers coordinate async channels, fan out tasks with JoinSet, avoid select! loop panics and timer resets, and pick the right Mutex in Tokio.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 5.7: Async Pitfalls, Pinning &amp; Cancellation Safety &middot; Module 05</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 05</a>
+        <span>&middot;</span>
+        <span>Topic 5.7</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 05 &middot; Topic 5.7 of 5.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Async Pitfalls, <code>Pin</code> &amp; <span class="accent">Cancellation</span></h1>
+      <p class="hero-intro">The three failure modes unique to async Rust: starving worker threads with blocking sync calls (and offloading via <code>spawn_blocking</code>), preventing self-referential future moves with <code>Pin</code> / <code>Unpin</code> (<code>std::pin::pin!</code> vs. <code>Box::pin</code>), why <code>read_line</code> and <code>read_exact</code> lose bytes when cancelled inside <code>select!</code>, and recovering cleanly from <code>RecvError::Lagged</code> in <code>concurrency_async_chat</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">concurrency_async_chat (2/2) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 5.7</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Pitfall 1: Blocking the Executor</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Pitfall 2: Pinning &amp; Self-References</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Pitfall 3: Cancellation Safety</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>concurrency_async_chat (2/2)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Pitfall 1: Blocking the Executor</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> An async runtime runs thousands of tasks on a tiny OS pool (usually 1 thread per CPU core). Calling a blocking sync function (<code>std::thread::sleep</code>, <code>std::fs::read</code>, heavy CPU hashing) freezes that OS thread and starves every other task sharing it.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Cooperative timers &amp; spawn_blocking (external crate: tokio)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">// WRONG: freezes the entire Tokio worker thread!
+async fn bad_handler() {
+    std::thread::sleep(std::time::Duration::from_secs(5));
+}
+
+// CORRECT: yields cooperatively so other tasks run
+async fn good_handler() {
+    tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
+}
+
+// CORRECT: offload CPU-heavy or blocking sync I/O to dedicated pool
+async fn cpu_heavy_handler() -&gt; u64 {
+    tokio::task::spawn_blocking(|| compute_heavy_hashes())
+        .await
+        .unwrap()
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Pitfall 2: Pinning &amp; Self-Referential Futures</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Holding a reference to a local variable across an <code>.await</code> turns the generated future state machine into a <strong>self-referential struct</strong>. Moving it would dangle the internal pointer.</p>
+
+      <div class="svg-stepper" id="stepper-pin-selfref">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Why Self-Referential Futures Need Pin</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Self-Ref</button>
+          <button type="button" class="stepper-btn" role="tab">2. Move Bug</button>
+          <button type="button" class="stepper-btn" role="tab">3. pin! vs Box</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Future struct contains data array and slice pointer referencing data inside the same struct">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">FUTURE STATE MACHINE AT 0x1000</text>
+              <rect x="36" y="62" width="348" height="62" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="52" y="84" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">data:  [1, 2, 3]          (@ 0x1000)</text>
+              <text x="52" y="102" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#85450b">slice: ptr &#8594; 0x1000       (self-ref!)</text>
+              <text x="52" y="118" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#5d584f">state: WaitingOnAsyncIo</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c4980">Self-referential futures are !Unpin</text>
+            </svg>
+            <div class="stepper-caption"><strong>Self-reference:</strong> Because <code>slice</code> borrows <code>data</code> across <code>async_io().await</code>, both live inside the same future struct.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Moving the future to address 0x2000 leaves slice pointing to the old dead address 0x1000">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">IF MOVED TO 0x2000: DANGLING!</text>
+              <rect x="24" y="64" width="142" height="54" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-dasharray="4 3"/>
+              <text x="95" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">0x1000 (FREED)</text>
+              <text x="95" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">old memory!</text>
+              <text x="190" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#c96b6b">&#8592;</text>
+              <rect x="214" y="64" width="182" height="54" rx="7" fill="#ffffff" stroke="#c96b6b"/>
+              <text x="305" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5c2828">0x2000: data=[1,2,3]</text>
+              <text x="305" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">slice STILL = 0x1000!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Use-after-free unless address is pinned</text>
+            </svg>
+            <div class="stepper-caption"><strong>The move hazard:</strong> Relocating a self-referential enum leaves <code>slice</code> pointing at dead memory. <code>Pin&lt;P&gt;</code> forbids moving until drop.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="std::pin::pin! pins on the stack with zero allocation; Box::pin pins on the heap and returns a movable handle">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">HOW TO PIN IN PRACTICE</text>
+              <rect x="24" y="60" width="372" height="42" rx="6" fill="#ffffff" stroke="#3b8855"/>
+              <text x="36" y="78" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">std::pin::pin!(fut) / tokio::pin!(fut)</text>
+              <text x="36" y="94" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c6b3f">Stack-pinned (Rust 1.68+) &#183; zero heap alloc</text>
+              <rect x="24" y="109" width="372" height="42" rx="6" fill="#ffffff" stroke="#2c4980"/>
+              <text x="36" y="127" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#2c4980">Box::pin(fut)  &#8594;  Pin&lt;Box&lt;F&gt;&gt;</text>
+              <text x="36" y="143" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#5d584f">Heap-pinned &#183; movable handle for Vec/structs</text>
+            </svg>
+            <div class="stepper-caption"><strong>Pinning helpers:</strong> Use <code>std::pin::pin!</code> for zero-cost stack pinning in local loops, or <code>Box::pin</code> to store futures in structs, <code>Vec</code>s, or trait objects.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Pin, Unpin &amp; pin! vs. Box::pin</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Stack vs. heap pinning</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::future::Future;
+use std::pin::Pin;
+
+async fn pinning_examples() {
+    let pinned_stack: Pin&lt;&amp;mut _&gt; = std::pin::pin!(async { 42 });
+    assert_eq!(pinned_stack.await, 42);
+
+    let pinned_heap: Pin&lt;Box&lt;dyn Future&lt;Output = i32&gt; + Send&gt;&gt; = Box::pin(async { 99 });
+    assert_eq!(pinned_heap.await, 99);
+}</code></pre>
+      </div>
+      <p>Types that remain safe to relocate even when pinned implement the <strong><code>Unpin</code></strong> auto trait. Module 07 covers the formal contract of <code>Pin&lt;P&gt;</code>, <code>Unpin</code>, and <code>PhantomPinned</code> in depth.</p>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Pitfall 3: Cancellation Safety in <code>select!</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Whenever one branch of <code>tokio::select!</code> finishes, <strong>all losing branches are immediately cancelled by dropping their futures</strong>. An operation is <em>cancellation-unsafe</em> if dropping it midway loses partial progress or breaks stream framing.</p>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Operation</th><th>Safe?</th><th>Why</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>mpsc::Receiver::recv</code></td><td><strong>Yes</strong></td><td>Message stays queued if cancelled before arrival.</td></tr>
+            <tr><td><code>broadcast::Receiver::recv</code></td><td><strong>Yes</strong></td><td>Cursor advances only when a message is returned.</td></tr>
+            <tr><td><code>AsyncReadExt::read</code></td><td><strong>Yes</strong></td><td>Returns as soon as any bytes arrive; 0 consumed if cancelled early.</td></tr>
+            <tr><td><code>read_exact</code> / <code>read_to_end</code></td><td><strong>No</strong></td><td>Multi-poll read; cancelling drops already-read bytes!</td></tr>
+            <tr><td><code>AsyncBufReadExt::read_line</code></td><td><strong>No</strong></td><td>Buffers until <code>\n</code>; cancelling mid-line corrupts line framing!</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="svg-stepper" id="stepper-cancel-safe">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Fixing read_line Inside select!</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Unsafe Branch</button>
+          <button type="button" class="stepper-btn" role="tab">2. Split Reader</button>
+          <button type="button" class="stepper-btn" role="tab">3. Safe select!</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Calling read_line directly inside tokio::select! loses partial line bytes if another branch wins">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">BUG: read_line() INSIDE select!</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5c2828">Poll 1: reads "Hel" (waits for "lo\n")</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">Broadcast wins &#8594; drops future &#8594; "Hel" LOST!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Corrupted TCP stream framing!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Data loss:</strong> If another client broadcasts while <code>read_line</code> is halfway through a line, dropping the future discards the buffered prefix.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="socket.into_split() moves read_line into a dedicated reader task sending full lines over mpsc">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">FIX: DEDICATED READER TASK</text>
+              <rect x="24" y="64" width="154" height="54" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="101" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#85450b">reader task</text>
+              <text x="101" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">read_line() loop</text>
+              <text x="206" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#c07320">&#8594;</text>
+              <rect x="230" y="64" width="166" height="54" rx="7" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="313" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c4980">mpsc::channel(32)</text>
+              <text x="313" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#5d584f">full lines only</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">read_line is NEVER cancelled mid-line</text>
+            </svg>
+            <div class="stepper-caption"><strong>Decoupled I/O:</strong> <code>socket.into_split()</code> isolates <code>read_line</code> inside its own task, forwarding complete lines through an <code>mpsc::channel</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="select! now races only cancellation-safe mpsc::recv and broadcast::recv">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">SAFE tokio::select! LOOP</text>
+              <rect x="24" y="60" width="372" height="64" rx="7" fill="#232938"/>
+              <text x="36" y="81" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#a8e6b8">line_rx.recv()  // cancellation-safe!</text>
+              <text x="36" y="97" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#a8e6b8">rx.recv()       // cancellation-safe!</text>
+              <text x="36" y="113" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#ffe1a8">Err(Lagged(n))  // notify &amp; continue</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Zero dropped bytes &#183; clean shutdown</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rock-solid framing:</strong> Every branch inside <code>select!</code> is now cancellation-safe, and slow receivers recover cleanly from <code>RecvError::Lagged(n)</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Cancellation Safety &amp; Split Reader</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How do you run a heavy synchronous hash computation from inside an <code>async fn</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Offload it to Tokio's dedicated blocking thread pool using <code>tokio::task::spawn_blocking(|| ...).await.unwrap()</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What auto trait indicates a type is safe to move even when pinned?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>Unpin</code>. Most normal types implement <code>Unpin</code> automatically; self-referential async futures are <code>!Unpin</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why is <code>read_exact</code> cancellation-unsafe inside <code>tokio::select!</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">It reads across multiple polls; if another branch wins and drops it midway, the already-read bytes are lost.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why does <code>ChatHub::spawn_client</code> call <code>self.tx.subscribe()</code> <em>before</em> <code>tokio::spawn</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">So messages broadcast immediately after <code>spawn_client</code> returns are already queued for that client and never missed.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: concurrency_async_chat -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: <code>ChatHub</code> (<code>concurrency_async_chat</code>)</h2>
+        <span class="sec-num lab">Lab 5.7</span>
+      </div>
+      <p>The offline Tokio crate builds a multi-client broadcast hub using <code>broadcast</code>, <code>mpsc</code>, <code>oneshot</code> shutdown, self-echo filtering, <code>if outgoing_open</code> guarding (preventing the disabled-branch panic!), and <code>RecvError::Lagged(skipped)</code> recovery.</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Subscribe to <code>self.tx</code> before calling <code>tokio::spawn</code>, guard <code>outgoing_rx.recv()</code> with <code>if outgoing_open</code> so closing the sender flips the flag to <code>false</code>, filter out <code>msg.sender_id == client_id</code>, and count <code>Lagged(skipped)</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/concurrency_async_chat/src/lib.rs (excerpt)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let hub_tx = self.tx.clone();
+let mut broadcast_rx = self.tx.subscribe(); // Subscribe BEFORE spawn!
+
+tokio::spawn(async move {
+    let mut stats = ClientStats { delivered: 0, lagged: 0 };
+    let mut outgoing_open = true;
+    loop {
+        tokio::select! {
+            _ = &amp;mut shutdown_rx =&gt; break,
+            maybe_body = outgoing_rx.recv(), if outgoing_open =&gt; match maybe_body {
+                Some(body) =&gt; { let _ = hub_tx.send(ChatMessage { sender_id: client_id, body }); }
+                None =&gt; outgoing_open = false,
+            },
+            result = broadcast_rx.recv() =&gt; match result {
+                Ok(msg) if msg.sender_id != client_id =&gt; {
+                    if incoming_tx.send(msg).await.is_err() { break; }
+                    stats.delivered += 1;
+                }
+                Ok(_) =&gt; {} // Skip self-echo
+                Err(broadcast::error::RecvError::Lagged(n)) =&gt; stats.lagged += n as usize,
+                Err(broadcast::error::RecvError::Closed) =&gt; break,
+            }
+        }
+    }
+    stats
+})</code></pre>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; concurrency_async_chat (2/2 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p concurrency_async_chat</code></pre>
+          <div class="code-output">running 2 tests
+test tests::test_lagged_subscriber_recovers ... ok
+test tests::test_multi_client_broadcast_and_shutdown ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; CPU-Heavy Work</div>
+        <div class="ex-q">How should you execute a heavy synchronous computation inside a Tokio <code>async fn</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Call it directly inline.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>task::spawn_blocking</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Wrap in <code>Box::pin</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Add <code>tokio::sync::Mutex</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p><code>tokio::task::spawn_blocking</code> runs CPU-heavy or blocking sync code on a dedicated blocking pool so async workers stay responsive.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Executor Starvation</div>
+        <div class="ex-q">What happens when you call <code>std::thread::sleep</code> directly inside a Tokio task?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Freezes worker thread.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Yields cooperatively.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Converts to async sleep.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Fails to compile always.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Blocking an OS worker thread stalls every other async task scheduled on that thread; use <code>tokio::time::sleep(...).await</code> instead.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Pin Auto Trait</div>
+        <div class="ex-q">Which auto trait marks types that remain safe to move in memory even after being pinned?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>Sync</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>Copy</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Send</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>Unpin</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Self-referential async futures opt out (<code>!Unpin</code>), whereas ordinary types implement <code>Unpin</code> automatically.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Zero-Alloc Pinning</div>
+        <div class="ex-q">Which Rust 1.68+ macro pins a future on the current stack frame with zero heap allocation?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Box::pin!(fut)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Arc::pin(fut)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>std::pin::pin!(fut)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Pin::leak(fut)</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p><code>std::pin::pin!(fut)</code> yields a stack-pinned <code>Pin&lt;&amp;mut F&gt;</code> with zero allocation, ideal for local polling and <code>select!</code> loops.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Cancellation-Safe Op</div>
+        <div class="ex-q">Which Tokio operation IS cancellation-safe inside a <code>tokio::select!</code> branch?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>mpsc::Receiver::recv</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>AsyncReadExt::read_exact</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>AsyncReadExt::read_to_end</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>AsyncBufReadExt::read_line</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>If cancelled before a message arrives, <code>mpsc::Receiver::recv</code> leaves the queued item untouched (same for <code>broadcast::Receiver::recv</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Unsafe read_line</div>
+        <div class="ex-q">Why is calling <code>read_line</code> directly inside <code>tokio::select!</code> dangerous?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>It blocks all OS threads.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>It requires <code>unsafe</code> code.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>It returns <code>Option</code> only.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Loses partial bytes.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>If another branch wins mid-line, dropping the <code>read_line</code> future discards bytes already buffered before <code>\n</code>, corrupting stream framing.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Split Reader Fix</div>
+        <div class="ex-q">How does the broadcast TCP chat server keep <code>read_line</code> safe while using <code>tokio::select!</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Calls <code>read_exact</code> instead.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Reader task + <code>mpsc</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Wraps socket in <code>RefCell</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Disables cancel in Tokio.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>socket.into_split()</code> moves <code>read_line</code> into a dedicated task that sends finished lines to <code>select!</code> over a cancellation-safe <code>mpsc</code> channel.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Subscribe Timing</div>
+        <div class="ex-q">Why does <code>ChatHub::spawn_client</code> call <code>self.tx.subscribe()</code> <em>before</em> <code>tokio::spawn</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Required for <code>Unpin</code> check.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Avoids cloning <code>String</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Catches immediate msgs.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Prevents lock poisoning.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Subscribing synchronously before spawning guarantees messages broadcast right after <code>spawn_client</code> returns are never missed.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="06-async-channels-and-control-flow.html">&larr; Topic 5.6: Channels &amp; select!</a>
+      <a href="index.html">Module 05 Hub (7/8 Live)</a>
+      <a href="index.html">Next: Topic 5.8 (Java Concurrency Guide) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers spot async executor starvation, reason about self-referential pinning, and design cancellation-safe Tokio loops.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
