@@ -34,9 +34,9 @@
       <h1>Java vs. Rust <span class="accent">Concurrency</span></h1>
       <p class="hero-intro">Mapping Java's executors, <code>synchronized</code> monitors, <code>BlockingQueue</code>, <code>CompletableFuture</code>, and Java 21+ Virtual Threads onto Rust: why <code>Mutex&lt;i32&gt;</code> lives inline inside one <code>ArcInner</code> allocation, why <code>&amp;Mutex&lt;i32&gt;</code> fails <code>'static</code> bounds even though <code>Mutex&lt;i32&gt;</code> is <code>Send + Sync</code>, TOCTOU-free crawling with <code>guard.insert(url)</code>, recovering from poisoned mutexes without panicking on <code>join()</code>, and debugging with <code>RUST_LOG</code> + <code>flamegraph</code>.</p>
       <div class="meta-pills">
-        <span class="meta-pill">2 Steppers</span>
-        <span class="meta-pill">6 Diagrams</span>
-        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill">3 Steppers</span>
+        <span class="meta-pill">9 Diagrams</span>
+        <span class="meta-pill">6 Self-Checks</span>
         <span class="meta-pill accent">3 Module 05 Crates + 8 Qs</span>
       </div>
     </div>
@@ -183,6 +183,144 @@ fn main() {
         </table>
       </div>
       <div class="callout-note"><strong>Syntax tip for <code>tokio::spawn</code>:</strong> Pass an <code>async move { ... }</code> <em>block</em> (not an <code>async move || { ... }</code> closure), and <code>.await</code> the returned <code>JoinHandle</code>. Use <code>std::sync::Mutex</code> for short sync locks and <code>tokio::sync::Mutex</code> only when held across <code>.await</code>.</div>
+
+      <h3>3.1 Java Virtual Threads (Loom) vs. Rust/Tokio Under Real Load</h3>
+      <p>Virtual threads (Java 21 JEP 444) let teams keep imperative blocking-style JDBC/HTTP code while scaling to millions of fibers. Note a crucial version update: <strong>Java 24 (JEP 491)</strong> eliminated <code>synchronized</code> and <code>Object.wait()</code> carrier-thread pinning (only JNI and FFM native downcalls still pin). By contrast, Rust/Tokio never unmounts arbitrary OS blocking calls automatically: every blocking driver must stay off the async worker pool via <code>spawn_blocking</code> or native async I/O.</p>
+
+      <div class="svg-stepper" id="stepper-vt-vs-tokio">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Virtual Threads vs. Tokio in Production</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Normal I/O</button>
+          <button type="button" class="stepper-btn" role="tab">2. Blocking / Pin</button>
+          <button type="button" class="stepper-btn" role="tab">3. Cancel &amp; RAM</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="During normal I/O Java Virtual Threads unmount continuation stacks to the heap while Tokio returns Poll::Pending">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">NORMAL I/O: BOTH SCALE TO MILLIONS</text>
+              <rect x="24" y="62" width="176" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="112" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">Java Virtual Thread</text>
+              <text x="112" y="103" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">Unmounts stack to heap</text>
+              <rect x="220" y="62" width="176" height="58" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="308" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">Rust Future + Tokio</text>
+              <text x="308" y="103" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c6b3f">Yields Poll::Pending</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">Java: implicit yield &#183; Rust: explicit .await</text>
+            </svg>
+            <div class="stepper-caption"><strong>Happy path:</strong> Both run huge I/O fan-outs on a handful of OS carrier/worker threads. Rust marks every suspension point explicitly with <code>.await</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Java 24 JEP 491 fixes synchronized pinning while JNI and FFM still pin; Rust Tokio requires spawn_blocking for sync blocking">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">BLOCKING CALLS &amp; PINNING CAVEATS</text>
+              <rect x="24" y="62" width="176" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="112" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#85450b">Java 24 (JEP 491)</text>
+              <text x="112" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#185227">sync ok &#183; JNI/FFM pins</text>
+              <text x="112" y="113" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.4" fill="#7c5222">(Java 21: sync pinned)</text>
+              <rect x="220" y="62" width="176" height="58" rx="7" fill="#fdf0f0" stroke="#c96b6b"/>
+              <text x="308" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">Rust + Tokio</text>
+              <text x="308" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#8b2626">Sync I/O freezes worker</text>
+              <text x="308" y="113" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.4" fill="#5c2828">Use spawn_blocking()</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#5d584f">Java shines for legacy blocking JDBC/Spring</text>
+            </svg>
+            <div class="stepper-caption"><strong>Legacy drivers:</strong> Java Virtual Threads auto-unmount JDK blocking calls (and JEP 491 removed <code>synchronized</code> pinning in Java 24). Tokio requires async drivers or <code>spawn_blocking</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Rust drops futures for deterministic cancellation with zero GC while Java uses Thread.interrupt and GC-managed stacks">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">CANCELLATION &amp; TAIL LATENCY</text>
+              <rect x="24" y="62" width="176" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="112" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">Java Virtual Thread</text>
+              <text x="112" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#7c5222">Thread.interrupt() flag</text>
+              <text x="112" y="113" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#7c5222">GC-managed heap stacks</text>
+              <rect x="220" y="62" width="176" height="58" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="308" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Rust + Tokio</text>
+              <text x="308" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#2c6b3f">Drop = instant cancel</text>
+              <text x="308" y="113" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#2c6b3f">Zero GC pauses</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">Always throttle fan-out with Semaphore!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Predictable tails:</strong> Rust drops futures to cancel immediately with zero garbage collection pauses; Java makes massive blocking-codebase upgrades far cheaper.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Loom Virtual Threads vs. Tokio</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <h3>3.2 Production Concurrency Playbook (Java 21&ndash;24 &#8594; Rust)</h3>
+      <p>Spawning millions of virtual threads or Tokio tasks is cheap, which ironically creates new production outages (overloading databases, leaking trace IDs, forgetting graceful shutdown). Map these seven everyday engineering tools side-by-side:</p>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Production Need</th><th>Java (21&ndash;24)</th><th>Idiomatic Rust / Tokio</th><th>Watch Out For</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Rate limit / DB cap</strong></td><td><code>Semaphore</code></td><td><code>tokio::sync::Semaphore</code></td><td>Never fan out 100k unthrottled HTTP/DB calls</td></tr>
+            <tr><td><strong>Structured concurrency</strong></td><td><code>StructuredTaskScope</code></td><td><code>JoinSet</code> / <code>tokio::join!</code></td><td>Dropping <code>JoinSet</code> aborts unfinished siblings</td></tr>
+            <tr><td><strong>Trace / request context</strong></td><td><code>ThreadLocal</code> / <code>ScopedValue</code></td><td><code>tokio::task_local!</code> / <code>tracing::Span</code></td><td><strong>Never</strong> use <code>std::thread_local!</code> across <code>.await</code></td></tr>
+            <tr><td><strong>Concurrent cache / map</strong></td><td><code>ConcurrentHashMap</code></td><td><code>DashMap</code> or <code>RwLock&lt;HashMap&gt;</code></td><td>Do not hold a shard guard across <code>.await</code></td></tr>
+            <tr><td><strong>CPU-bound fan-out</strong></td><td><code>parallelStream</code> / <code>ForkJoinPool</code></td><td><code>rayon::par_iter()</code></td><td>Keep heavy CPU off Tokio's I/O workers</td></tr>
+            <tr><td><strong>Graceful shutdown</strong></td><td><code>ShutdownHook</code> + <code>awaitTermination</code></td><td><code>tokio::signal::ctrl_c()</code> + <code>watch</code> / <code>CancellationToken</code></td><td>Drain in-flight tasks before exiting</td></tr>
+            <tr><td><strong>Stage backpressure</strong></td><td><code>ArrayBlockingQueue(cap)</code></td><td><code>tokio::sync::mpsc::channel(cap)</code></td><td>Bounded <code>.send().await</code> suspends fast producers</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="side-by-side" style="margin-top:16px;">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Bounded fan-out with Semaphore + JoinSet (tokio)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::sync::Arc;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
+
+async fn fetch_bounded(urls: Vec&lt;String&gt;, max_in_flight: usize) {
+    let limit = Arc::new(Semaphore::new(max_in_flight));
+    let mut set = JoinSet::new();
+
+    for url in urls {
+        let permit = Arc::clone(&amp;limit).acquire_owned().await.unwrap();
+        set.spawn(async move {
+            let _permit = permit; // Released automatically on drop!
+            fetch_url(&amp;url).await
+        });
+    }
+    while let Some(res) = set.join_next().await {
+        let _ = res.unwrap();
+    }
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Trace context: Span.instrument vs. thread_local!</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">// WRONG in async Rust: task hops OS threads across .await,
+// so std::thread_local! reads ANOTHER request's trace ID!
+
+// RIGHT: attach structured span to the Future itself:
+use tracing::{info_span, Instrument};
+
+let span = info_span!("http_req", trace_id = %req_id);
+tokio::spawn(async move {
+    handle_request().await; // Span follows task across cores!
+}.instrument(span));
+
+// Or use `tokio::task_local!` for scoped async-local values.</code></pre>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Honest engineering takeaway (no hype):</strong> Virtual Threads are often the fastest, lowest-risk win when you already run a huge blocking JDBC/Spring service on Java 24+. Reach for Rust + Tokio when you need predictable p99 tail latency with zero GC pauses, minimal memory per connection, explicit cancellation safety, and compile-time <code>Send</code>/<code>Sync</code> guarantees.</div>
     </article>
 
     <!-- Section 4 -->
@@ -329,7 +467,7 @@ match mutex.lock() {
       </div>
 
       <div class="self-check">
-        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-title">Quick Self-Check (6, tap to reveal)</div>
         <div class="sc-item">
           <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why doesn't <code>Mutex&lt;i32&gt;</code> need <code>Arc</code> when used inside <code>thread::scope</code>?</span><span>+</span></button>
           <div class="sc-a" id="sc-1"><code>Mutex&lt;i32&gt;</code> is already <code>Send + Sync</code>; <code>Arc</code> is only needed to satisfy <code>thread::spawn</code>'s <code>'static</code> bound.</div>
@@ -345,6 +483,14 @@ match mutex.lock() {
         <div class="sc-item">
           <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Is <code>mpsc::Receiver&lt;i32&gt;</code> <code>Sync</code>?</span><span>+</span></button>
           <div class="sc-a" id="sc-4"><strong>No.</strong> It is <code>Send</code> (single consumer can move ownership to another thread), but <code>!Sync</code> (cannot be shared concurrently).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-5"><span><strong>5.</strong> What changed for Java Virtual Thread pinning in Java 24 (JEP 491)?</span><span>+</span></button>
+          <div class="sc-a" id="sc-5"><code>synchronized</code> blocks and <code>Object.wait()</code> no longer pin carrier OS threads: only native frames (JNI and FFM downcalls) still pin.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-6"><span><strong>6.</strong> Why is <code>std::thread_local!</code> dangerous for request trace IDs inside Tokio tasks?</span><span>+</span></button>
+          <div class="sc-a" id="sc-6">Tasks can hop between OS worker threads across <code>.await</code>, losing or mixing thread-local values. Use <code>tracing::Span</code> (<code>.instrument(span)</code>) or <code>tokio::task_local!</code> instead.</div>
         </div>
       </div>
     </article>
