@@ -148,12 +148,20 @@
     });
   });
 
-  // 6. Self-check toggles
+  // 6. Self-check toggles (upgrades trailing '+' to animated .sc-icon matching DDIA/Python/JVM)
   document.querySelectorAll(".sc-q").forEach(btn => {
+    const trailing = btn.lastElementChild;
+    if (trailing && trailing.tagName === "SPAN" && trailing.textContent.trim() === "+") {
+      trailing.textContent = "";
+      trailing.className = "sc-icon";
+      trailing.setAttribute("aria-hidden", "true");
+    }
+    btn.setAttribute("aria-expanded", "false");
     btn.addEventListener("click", () => {
       const target = document.getElementById(btn.dataset.sc);
       if (!target) return;
       const open = target.classList.toggle("open");
+      btn.classList.toggle("is-open", open);
       btn.setAttribute("aria-expanded", String(open));
     });
   });

@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 2.5: Standard Library Types &middot; Day 02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=3" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 02</a>
+        <span>&middot;</span>
+        <span>Topic 2.5</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 02 &middot; Topic 2.5 of 2.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Standard Library <span class="accent">Types</span></h1>
+      <p class="hero-intro">Everything you reach for daily in Rust's <code>std</code>: <code>Option&lt;T&gt;</code> (no null!), <code>Result&lt;T, E&gt;</code> + <code>?</code>, heap-backed <code>Vec&lt;T&gt;</code>, UTF-8 <code>String</code> vs. <code>&amp;str</code> with <code>Deref</code> coercion, <code>HashMap&lt;K, V&gt;</code> with the single-lookup <code>Entry</code> API, lazy <code>Iterator</code> pipelines, and the <code>day2_counter</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day2_counter Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 2.5</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Option&lt;T&gt; Combinators</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Result&lt;T, E&gt; &amp; the ? Operator</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Vec&lt;T&gt; Memory Layout &amp; Safe Get</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>String vs. &amp;str &amp; Deref Coercion</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>HashMap (SipHash) &amp; Entry API</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Lazy Iterators &amp; IntoIterator</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Frequency Counter (day2_counter)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. <code>Option&lt;T&gt;</code>: Eliminating Null</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <p>Values are never null in safe Rust. Optionality is modeled explicitly as <code>enum Option&lt;T&gt; { None, Some(T) }</code>. Prefer safe combinators over <code>.unwrap()</code> (which panics on <code>None</code>):</p>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> unwrap_or, map &amp; and_then (flat_map)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let username: Option&lt;&amp;str&gt; = Some("karthik");
+
+    // 1. unwrap_or: fallback default if None
+    let display_name = username.unwrap_or("Anonymous");
+
+    // 2. map: transform inner value if Some
+    let len = username.map(|name| name.len());
+
+    // 3. and_then: chain operations that return Option
+    let parsed: Option&lt;i32&gt; = Some("42").and_then(|s| s.parse().ok());
+
+    println!("Display: {display_name}, Len: {len:?}, Parsed: {parsed:?}");
+}</code></pre>
+        <div class="code-output">Display: karthik, Len: Some(7), Parsed: Some(42)</div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. <code>Result&lt;T, E&gt;</code>: Recoverable Errors &amp; <code>?</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Operations that can fail return <code>enum Result&lt;T, E&gt; { Ok(T), Err(E) }</code>. The <code>?</code> (try) operator unwraps <code>Ok(v)</code> or returns <code>Err(e)</code> immediately from the enclosing function:</p>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Propagating io::Error cleanly with `?`</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::fs::File;
+use std::io::{self, Read};
+
+fn read_username_from_file(path: &amp;str) -&gt; Result&lt;String, io::Error&gt; {
+    let mut file = File::open(path)?;
+    let mut username = String::new();
+    file.read_to_string(&amp;mut username)?;
+    Ok(username)
+}
+
+fn main() {
+    match read_username_from_file("/nonexistent/username.txt") {
+        Ok(name) =&gt; println!("User: {name}"),
+        Err(e)   =&gt; println!("Handled error: {}", e.kind()),
+    }
+}</code></pre>
+        <div class="code-output">Handled error: entity not found</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Dynamic Arrays: <code>Vec&lt;T&gt;</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 128" width="100%" role="img" aria-label="Vec&lt;i32&gt; stack header (24 bytes: ptr, len=3, cap=4) pointing to contiguous heap buffer [10, 20, 30, spare]">
+          <rect x="8" y="8" width="664" height="112" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="30" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">Vec&lt;i32&gt;: 24-BYTE STACK HEADER -&gt; CONTIGUOUS HEAP BUFFER</text>
+
+          <rect x="26" y="42" width="184" height="64" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.5"/>
+          <text x="42" y="61" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">ptr: 8 B  -&gt; heap[0]</text>
+          <text x="42" y="79" font-family="JetBrains Mono, monospace" font-size="9" fill="#1e3563">len: 8 B  =  3 items</text>
+          <text x="42" y="97" font-family="JetBrains Mono, monospace" font-size="9" fill="#1e3563">cap: 8 B  =  4 slots</text>
+
+          <line x1="210" y1="58" x2="294" y2="74" stroke="#2c4980" stroke-width="1.8"/><polygon points="290,70 298,75 289,78" fill="#2c4980"/>
+
+          <text x="298" y="50" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#524d44">Heap allocation (grows ~2x when full):</text>
+          <rect x="298" y="58" width="84" height="40" fill="#eaf5ed" stroke="#5fa675"/><text x="340" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#185227">10</text>
+          <rect x="382" y="58" width="84" height="40" fill="#eaf5ed" stroke="#5fa675"/><text x="424" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#185227">20</text>
+          <rect x="466" y="58" width="84" height="40" fill="#eaf5ed" stroke="#5fa675"/><text x="508" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#185227">30</text>
+          <rect x="550" y="58" width="104" height="40" fill="#f3f1ec" stroke="#b9b09f" stroke-dasharray="4 3"/><text x="602" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#5d584f">spare cap</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> push, pop, indexing vs. safe .get()</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let mut numbers = vec![1, 2, 3];
+    numbers.push(4);
+    numbers.push(5);
+    let last = numbers.pop();      // Some(5) - amortized O(1)
+    let second = numbers[1];       // 2 (panics if out of bounds!)
+    let missing = numbers.get(10); // None (never panics!)
+
+    println!("Popped: {last:?}, second: {second}, missing: {missing:?}");
+}</code></pre>
+        <div class="code-output">Popped: Some(5), second: 2, missing: None</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. <code>String</code> vs. <code>&amp;str</code> &amp; <code>Deref</code> Coercion</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>Under the hood, <code>String</code> is a wrapper around <code>Vec&lt;u8&gt;</code> guaranteeing valid UTF-8. Because <code>String</code> implements <strong><code>Deref&lt;Target = str&gt;</code></strong>, passing <code>&amp;String</code> to a function expecting <code>&amp;str</code> coerces automatically with zero runtime cost!</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 128" width="100%" role="img" aria-label="String (24 B: ptr, len=9, cap=16) owning heap UTF-8 bytes Rust space crab emoji, and &amp;str (16 B: ptr, len=9) borrowing the same UTF-8 bytes">
+          <rect x="8" y="8" width="664" height="112" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="30" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">String (24 B) &amp; &amp;str (16 B)  SHARING THE SAME UTF-8 HEAP BYTES</text>
+
+          <rect x="24" y="42" width="194" height="32" rx="5" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="121" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.7" font-weight="700" fill="#185227">String [ptr | len=9 | cap=16]</text>
+          <rect x="24" y="80" width="194" height="28" rx="5" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="121" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.7" font-weight="700" fill="#1e3563">&amp;str   [ptr | len=9] (coerced!)</text>
+
+          <line x1="218" y1="58" x2="294" y2="66" stroke="#185227" stroke-width="1.6"/>
+          <line x1="218" y1="94" x2="294" y2="78" stroke="#2c4980" stroke-width="1.6"/>
+
+          <rect x="294" y="50" width="360" height="44" rx="6" fill="#ffffff" stroke="#c8c1b2"/>
+          <text x="474" y="69" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#151412">[ 'R' | 'u' | 's' | 't' | ' ' | crab (4 B UTF-8) ]</text>
+          <text x="474" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5d584f">.len() = 9 bytes   |   .chars().count() = 6 chars</text>
+        </svg>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> UTF-8 bytes, push_str &amp; format!</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn main() {
+    let mut s = String::from("Rust");
+    s.push(' ');
+    s.push('🦀');
+    println!("bytes={}, chars={}", s.len(), s.chars().count());
+    println!("raw u8 count={}", s.bytes().count()); // `.bytes()` yields raw u8; `s[0]` is a compile error!
+    let banner = format!("Hello, {s}!");
+    println!("{banner}");
+}</code></pre>
+          <div class="code-output">bytes=9, chars=6
+raw u8 count=9
+Hello, Rust 🦀!</div>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Deref&lt;Target = str&gt; coercion</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn print_len(text: &amp;str) {
+    println!("'{text}' = {} B", text.len());
+}
+
+fn main() {
+    let owned = String::from("rustacean");
+    print_len(&amp;owned); // &amp;String -&gt; &amp;str!
+    print_len("rust"); // &amp;str directly
+}</code></pre>
+          <div class="code-output">'rustacean' = 9 B
+'rust' = 4 B</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. <code>HashMap&lt;K, V&gt;</code> (SipHash) &amp; The <code>Entry</code> API</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <p><code>HashMap</code> uses collision-resistant <strong>SipHash 1-3</strong> by default. Its <code>.entry(k).or_insert(default)</code> API performs <strong>one single hash lookup</strong> (returning <code>&amp;mut V</code>), avoiding Java's classic double lookup (<code>containsKey</code> + <code>get</code> + <code>put</code>)!</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Insert, safe .get() &amp; single-lookup Entry API</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::collections::HashMap;
+
+fn main() {
+    let mut scores = HashMap::new();
+    scores.insert("Blue", 10);
+    scores.entry("Yellow").or_insert(50);
+
+    if let Some(&amp;blue) = scores.get("Blue") {
+        println!("Blue team: {blue}");
+    }
+
+    let text = "hello world hello rust";
+    let mut counts = HashMap::new();
+    for word in text.split_whitespace() {
+        let count = counts.entry(word).or_insert(0);
+        *count += 1;
+    }
+    println!("hello={}, world={}, rust={}", counts["hello"], counts["world"], counts["rust"]);
+}</code></pre>
+        <div class="code-output">Blue team: 10
+hello=2, world=1, rust=1</div>
+      </div>
+    </article>
+
+    <!-- Section 6 -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. Lazy Iterators &amp; <code>IntoIterator</code></h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+      <p>Rust iterators are <strong>lazy</strong>: adapters like <code>.filter()</code> and <code>.map()</code> do zero work until a terminal consumer (<code>.sum()</code>, <code>.collect()</code>, <code>.fold()</code>) pulls items via <code>Iterator::next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;</code>. Writing <code>for item in col</code> calls <code>IntoIterator::into_iter(col)</code> automatically.</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 94" width="100%" role="img" aria-label="Lazy iterator pipeline: numbers.iter() feeds filter (even: 2, 4, 6) into map (square: 4, 16, 36) into terminal consumer sum() returning 56">
+          <rect x="8" y="8" width="664" height="78" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <rect x="22" y="24" width="136" height="46" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="90" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">.iter()</text>
+          <text x="90" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#524d44">1,2,3,4,5,6</text>
+          <line x1="158" y1="47" x2="180" y2="47" stroke="#5d584f" stroke-width="1.6"/>
+          <rect x="180" y="24" width="142" height="46" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="251" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">.filter(even)</text>
+          <text x="251" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#85450b">lazy: 2, 4, 6</text>
+          <line x1="322" y1="47" x2="344" y2="47" stroke="#5d584f" stroke-width="1.6"/>
+          <rect x="344" y="24" width="142" height="46" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="415" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">.map(|x| x*x)</text>
+          <text x="415" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#85450b">lazy: 4, 16, 36</text>
+          <line x1="486" y1="47" x2="508" y2="47" stroke="#185227" stroke-width="1.6"/>
+          <rect x="508" y="24" width="148" height="46" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="582" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">.sum() (consume)</text>
+          <text x="582" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">-&gt; 56</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> filter, map, sum, collect, enumerate, zip &amp; fold</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let numbers = vec![1, 2, 3, 4, 5, 6];
+
+    let sum_even_sq: i32 = numbers.iter().filter(|&amp;&amp;x| x % 2 == 0).map(|&amp;x| x * x).sum();
+    let doubled: Vec&lt;i32&gt; = numbers.iter().map(|&amp;x| x * 2).collect();
+    let indexed: Vec&lt;_&gt; = doubled.iter().take(2).enumerate().collect();
+    let names = ["Alice", "Bob"];
+    let scores = [95, 88];
+    let paired: Vec&lt;_&gt; = names.iter().zip(scores.iter()).collect();
+    let product = numbers.iter().fold(1, |acc, &amp;x| acc * x);
+
+    println!("sum={sum_even_sq}, indexed={indexed:?}, paired={paired:?}, product={product}");
+}</code></pre>
+        <div class="code-output">sum=56, indexed=[(0, 2), (1, 4)], paired=[("Alice", 95), ("Bob", 88)], product=720</div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Method</th><th>Yields</th><th>Transfers Ownership?</th><th>Collection Usable After?</th></tr>
+          <tr><td><code>.iter()</code></td><td><code>&amp;T</code></td><td>No</td><td>Yes (read-only)</td></tr>
+          <tr><td><code>.iter_mut()</code></td><td><code>&amp;mut T</code></td><td>No</td><td>Yes (mutated in place)</td></tr>
+          <tr><td><code>.into_iter()</code></td><td><code>T</code></td><td>Yes</td><td>No (consumed/moved)</td></tr>
+        </table>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How do you safely index a <code>Vec&lt;T&gt;</code> without panicking on out-of-bounds?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Call <code>vec.get(idx)</code>, which returns <code>Option&lt;&amp;T&gt;</code> (<code>None</code> when out of bounds).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why does passing <code>&amp;String</code> to <code>fn f(s: &amp;str)</code> compile with zero overhead?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>String</code> implements <code>Deref&lt;Target = str&gt;</code>, so Rust automatically coerces <code>&amp;String</code> to <code>&amp;str</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why is <code>map.entry(k).or_insert(0)</code> better than <code>contains_key</code> + <code>insert</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">It performs <strong>one</strong> hash lookup instead of two or three, returning <code>&amp;mut V</code> for immediate in-place updates.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Difference between <code>.iter()</code>, <code>.iter_mut()</code>, and <code>.into_iter()</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>.iter()</code> yields <code>&amp;T</code> (borrows), <code>.iter_mut()</code> yields <code>&amp;mut T</code> (mutates), and <code>.into_iter()</code> yields owned <code>T</code> (consumes the collection).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Frequency Counter (<code>day2_counter</code>)</h2>
+        <span class="sec-num lab">Lab 2.5</span>
+      </div>
+      <p>Write a generic <code>count_frequencies&lt;T, I&gt;(items: I) -&gt; HashMap&lt;T, usize&gt;</code> accepting any iterable collection (<code>I: IntoIterator&lt;Item = T&gt;</code>) and counting occurrences with the single-lookup <code>Entry</code> API!</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day2_counter</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::collections::HashMap;
+use std::hash::Hash;
+
+pub fn count_frequencies&lt;T, I&gt;(items: I) -&gt; HashMap&lt;T, usize&gt;
+where
+    T: Eq + Hash,
+    I: IntoIterator&lt;Item = T&gt;,
+{
+    todo!("Count items using HashMap::entry")
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Create <code>let mut map = HashMap::new();</code>, loop <code>for item in items</code>, and increment with <code>*map.entry(item).or_insert(0) += 1;</code>!</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day2_counter/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::collections::HashMap;
+use std::hash::Hash;
+
+pub fn count_frequencies&lt;T, I&gt;(items: I) -&gt; HashMap&lt;T, usize&gt;
+where
+    T: Eq + Hash,
+    I: IntoIterator&lt;Item = T&gt;,
+{
+    let mut map = HashMap::new();
+    for item in items {
+        *map.entry(item).or_insert(0) += 1;
+    }
+    map
+}</code></pre>
+          <div class="code-output">apple =&gt; Some(3), banana =&gt; Some(2), cherry =&gt; Some(1), durian =&gt; None</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day2_counter</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Option Combinators</div>
+        <div class="ex-q">What does <code>Some("42").and_then(|s| s.parse::&lt;i32&gt;().ok())</code> return?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Some(Some(42))</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>Some(42)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Ok(42)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>None</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p><code>and_then</code> flattens nested <code>Option</code> values (like <code>flatMap</code> in Java <code>Optional</code>), returning <code>Some(42)</code> instead of <code>Some(Some(42))</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Vec Indexing</div>
+        <div class="ex-q">What does <code>vec![1, 2, 3].get(10)</code> return?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>None</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>Some(&amp;0)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Panics at runtime</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Compile error</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>vec[10]</code> panics; <code>vec.get(10)</code> safely returns <code>None</code> (<code>Option&lt;&amp;T&gt;</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Deref Coercion</div>
+        <div class="ex-q">Which trait lets <code>&amp;String</code> automatically coerce to <code>&amp;str</code> at function call sites?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Copy</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Display</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>Deref</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>IntoIterator</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (C)</strong></p><p>Because <code>String: Deref&lt;Target = str&gt;</code>, parameters accepting <code>&amp;str</code> accept literals, slices, and <code>&amp;String</code> with zero allocation.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Entry API</div>
+        <div class="ex-q">What does <code>map.entry(word).or_insert(0)</code> return?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>Option&lt;&amp;V&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Owned copy <code>V</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>bool</code> (inserted?)</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>&amp;mut V</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Returning <code>&amp;mut V</code> lets you immediately mutate the counter via <code>*count += 1</code> without hashing the key a second time.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Iterator Laziness</div>
+        <div class="ex-q">How much work does <code>let it = [1, 2, 3].iter().map(|x| x * 2);</code> perform by itself?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Zero work (lazy)</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Allocates a new <code>Vec</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Mutates array in place</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Spawns a rayon thread</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Adapters like <code>map</code> and <code>filter</code> are completely lazy until a consumer (<code>collect</code>, <code>sum</code>, <code>fold</code>, or a <code>for</code> loop) drives <code>.next()</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Iteration Forms</div>
+        <div class="ex-q">Which iteration method moves/consumes the collection so it can no longer be used afterward?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>.iter()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>.into_iter()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>.iter_mut()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>.enumerate()</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p><code>.into_iter()</code> transfers ownership of each element <code>T</code> out of the collection, consuming it.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; HashMap Security</div>
+        <div class="ex-q">Which hashing algorithm does Rust's default <code>HashMap</code> use to resist HashDoS collisions?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>MD5</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>CRC32</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>SipHash 1-3</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>FNV-1a</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Rust chooses randomized <strong>SipHash 1-3</strong> by default to prevent hash-flooding DoS attacks (while allowing faster custom hashers like <code>FxHashMap</code> when keys are trusted).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Counter Bounds</div>
+        <div class="ex-q">In <code>day2_counter</code>, why does <code>count_frequencies</code> bound <code>T: Eq + Hash</code> and <code>I: IntoIterator&lt;Item = T&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>So keys can print with <code>{}</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>So keys sort with <code>Ord</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>So items implement <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Map keys + any iterable input.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>HashMap</code> requires keys to implement <code>Eq + Hash</code>, and <code>IntoIterator</code> lets callers pass <code>Vec</code>, arrays, sets, or iterator chains directly.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="04-closures.html">&larr; Topic 2.4: Closures</a>
+      <a href="index.html">Day 02 Hub</a>
+      <a href="index.html">Next: Topic 2.6 (Coming Next) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=3"></script>
+</body>
+</html>
