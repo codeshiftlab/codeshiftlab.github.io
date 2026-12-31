@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 4.1: Packages, Crates &amp; Modules &middot; Day 04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 04</a>
+        <span>&middot;</span>
+        <span>Topic 4.1</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 04 &middot; Topic 4.1 of 4.6 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Packages, Crates &amp; <span class="accent">Modules</span></h1>
+      <p class="hero-intro">Structuring multi-file Rust code without Java's one-class-per-file boilerplate: Package vs. Crate vs. Module boundaries, modern <code>foo.rs</code> vs. legacy <code>mod.rs</code>, module-level privacy (plus the <code>pub enum</code> and <code>pub trait</code> exceptions), <code>crate::</code> / <code>super::</code> / <code>self::</code> paths, <code>pub use</code> re-exports, Cargo workspaces with <code>resolver = "2"</code>, and the <code>day4_gui_modules</code> library.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day4_gui_modules (4/4) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 4.1</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Packages, Crates &amp; Modules</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Filesystem Layout &amp; mod.rs</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Visibility &amp; Privacy Exceptions</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Paths (crate/super/self) &amp; pub use</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Cargo.toml, lib+bin &amp; Workspaces</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>GUI Modules (day4_gui_modules)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Terminology: Packages, Crates &amp; Modules</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Think of a <strong>Package</strong> as the Maven/Gradle project (<code>Cargo.toml</code>), a <strong>Crate</strong> as the compiled JAR or executable (<code>src/lib.rs</code> or <code>src/main.rs</code>), and a <strong>Module</strong> as the namespace and privacy wall inside it.</div>
+
+      <div class="svg-stepper" id="stepper-layers">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: 3 Organization Layers</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Package</button>
+          <button type="button" class="stepper-btn" role="tab">2. Crate</button>
+          <button type="button" class="stepper-btn" role="tab">3. Module</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Package layer defined by Cargo.toml containing at most one library crate and any number of binary crates">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="158" rx="9" fill="#eef2fb" stroke="#2c4980" stroke-width="2.2"/>
+              <text x="36" y="45" font-family="JetBrains Mono, monospace" font-size="11.2" font-weight="700" fill="#1e3563">PACKAGE (Cargo.toml)</text>
+              <text x="36" y="65" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#46587b">At most 1 library crate (src/lib.rs)</text>
+              <text x="36" y="81" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#46587b">Any # of bins (src/main.rs, src/bin/*.rs)</text>
+
+              <rect x="36" y="96" width="348" height="66" rx="7" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="210" y="125" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#8b8478">Contains Crates &#8594; Modules</text>
+              <text x="210" y="143" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b8478">Built &amp; published together via Cargo</text>
+            </svg>
+            <div class="stepper-caption"><strong>Package:</strong> Defined by <code>Cargo.toml</code>. Holds at most one library crate and zero or more binary crates.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Crate layer: smallest compilation unit producing a reusable library or executable binary">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="158" rx="9" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.3"/>
+              <text x="36" y="42" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8b8478">Package (Cargo.toml)</text>
+
+              <rect x="34" y="54" width="352" height="110" rx="8" fill="#fbf4e9" stroke="#c07320" stroke-width="2.2"/>
+              <text x="50" y="79" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#85450b">CRATE (Compilation Unit)</text>
+              <text x="50" y="99" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">Smallest unit `rustc` compiles</text>
+              <text x="50" y="116" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#7c5222">Root: src/lib.rs  OR  src/main.rs</text>
+              <text x="50" y="142" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#85450b">Outputs: .rlib (library) or executable</text>
+            </svg>
+            <div class="stepper-caption"><strong>Crate:</strong> The smallest compilation unit <code>rustc</code> builds. Putting core logic in <code>src/lib.rs</code> unlocks integration tests and doc-tests!</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Module layer: namespace tree inside a crate controlling item privacy and encapsulation">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="158" rx="9" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.3"/>
+              <text x="36" y="40" font-family="JetBrains Mono, monospace" font-size="9" fill="#8b8478">Package &#8594; Crate (src/lib.rs)</text>
+
+              <rect x="34" y="52" width="352" height="114" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="2.2"/>
+              <text x="50" y="76" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#185227">MODULE (Privacy Boundary)</text>
+              <text x="50" y="96" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">Tree: mod network { pub mod client; }</text>
+              <text x="50" y="114" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">All items private by default!</text>
+              <text x="50" y="140" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">Sibling items share private access</text>
+            </svg>
+            <div class="stepper-caption"><strong>Module:</strong> Privacy lives at the <em>module</em> boundary (not per-type like Java classes), so sibling items in the same module can read each other's private fields.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Package &#8594; Crate &#8594; Module</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2: Filesystem Layout & Visibility Exceptions -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Module Filesystem &amp; Privacy Exceptions</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Since Rust 2018, the idiomatic layout pairs <code>src/network.rs</code> with a sibling <code>src/network/</code> directory instead of older <code>src/network/mod.rs</code> (avoiding a dozen editor tabs all named <code>mod.rs</code>!). Both styles compile, though having <strong>both</strong> for the same module is a compile error.</p>
+
+      <div class="svg-stepper" id="stepper-fs">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Layout &amp; Privacy Rules</span>
+          <span class="stepper-counter">Step 1 / 2</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Modern Layout</button>
+          <button type="button" class="stepper-btn" role="tab">2. Privacy Exceptions</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Modern Rust 2018+ module layout mapping src/network.rs and src/network/client.rs and server.rs directly to crate::network paths">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="158" rx="8" fill="#232938"/>
+              <text x="36" y="45" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#ffe1a8">my_project/src/</text>
+              <text x="36" y="70" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#e6ecf7">main.rs          (declares: mod network;)</text>
+              <text x="36" y="94" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#a8e6b8">network.rs       (pub mod client; server;)</text>
+              <text x="36" y="118" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#8eb0ff">network/</text>
+              <text x="54" y="140" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#e6ecf7">client.rs      (crate::network::client)</text>
+              <text x="54" y="160" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#e6ecf7">server.rs      (crate::network::server)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Modern layout:</strong> Prefer <code>src/network.rs</code> + <code>src/network/</code>. Never create both <code>network.rs</code> and <code>network/mod.rs</code> at the same time!</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Visibility exceptions: pub enum makes all variants public and pub trait makes items public, while pub struct fields remain private by default">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+
+              <rect x="20" y="20" width="380" height="46" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="34" y="40" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#185227">pub enum Status { Ok, Err }</text>
+              <text x="34" y="56" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">ALL variants automatically public!</text>
+
+              <rect x="20" y="76" width="380" height="46" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="34" y="96" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#1e3563">pub trait Widget { fn render(&amp;self); }</text>
+              <text x="34" y="112" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#46587b">ALL trait items automatically public!</text>
+
+              <rect x="20" y="132" width="380" height="48" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="34" y="152" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#85450b">pub struct Button { label: String }</text>
+              <text x="34" y="169" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">Fields stay PRIVATE unless marked pub!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Encapsulation:</strong> Keeping <code>struct</code> fields private forces callers through constructors (like <code>Button::new</code>) where invariants are enforced.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Files &amp; privacy rules</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3: Visibility Modifiers -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Visibility Modifiers</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Modifier</th><th>Who Can Access It?</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><em>(none)</em></td><td>Current module <strong>and all descendant submodules</strong></td></tr>
+            <tr><td><code>pub</code></td><td>Everywhere (external crates and all modules)</td></tr>
+            <tr><td><code>pub(crate)</code></td><td>Anywhere inside the <strong>current crate</strong> (hidden externally)</td></tr>
+            <tr><td><code>pub(super)</code></td><td>Parent module (and its descendants)</td></tr>
+            <tr><td><code>pub(in path)</code></td><td>Specific ancestor module <code>path</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified visibility scopes (rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">mod outer {
+    pub(crate) fn internal_helper() {
+        println!("Visible anywhere in this crate!");
+    }
+    fn outer_secret() -&gt; i32 { 42 }
+
+    pub mod inner {
+        pub(super) fn parent_only() {
+            println!("Only outer (and inner) can call me!");
+        }
+        pub mod deeply_nested {
+            pub fn read_outer_secret() -&gt; i32 {
+                super::super::outer_secret() // descendants read ancestor privates!
+            }
+        }
+        pub fn public_api() { parent_only(); }
+    }
+}
+
+fn main() {
+    outer::internal_helper();
+    outer::inner::public_api();
+    println!("secret from deeply_nested: {}", outer::inner::deeply_nested::read_outer_secret());
+}</code></pre>
+        <div class="code-output">Visible anywhere in this crate!
+Only outer (and inner) can call me!
+secret from deeply_nested: 42</div>
+      </div>
+    </article>
+
+    <!-- Section 4: Paths & pub use -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Paths (<code>crate::</code>, <code>super::</code>, <code>self::</code>) &amp; <code>pub use</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="terms-strip">
+        <div class="term-pill"><strong><code>crate::</code></strong> starts at the crate root (<code>src/lib.rs</code> or <code>src/main.rs</code>).</div>
+        <div class="term-pill"><strong><code>super::</code></strong> climbs to the parent module (like <code>..</code> in paths; ideal in <code>mod tests</code>).</div>
+        <div class="term-pill"><strong><code>self::</code></strong> anchors to the current module (e.g. <code>use std::io::{self, Read};</code>).</div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified self:: &amp; crate:: paths</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">mod network {
+    mod helpers {
+        pub(super) fn validate_addr(addr: &amp;str) -&gt; bool { !addr.is_empty() }
+    }
+    pub fn connect(addr: &amp;str) {
+        if self::helpers::validate_addr(addr) {
+            println!("Connecting to {addr}");
+        }
+    }
+}
+
+fn main() {
+    use crate::network::connect;
+    connect("127.0.0.1:8080");
+}</code></pre>
+        <div class="code-output">Connecting to 127.0.0.1:8080</div>
+      </div>
+
+      <p><strong>Re-exporting with <code>pub use</code>:</strong> Keep internal files cleanly organized while exposing a flat, ergonomic public API (e.g., <code>pub use widgets::{Button, Label};</code> lets callers write <code>use day4_gui_modules::{Button, Window};</code> instead of drilling into submodules).</p>
+    </article>
+
+    <!-- Section 5: Cargo.toml, lib+bin & Workspaces -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. <code>Cargo.toml</code>, <code>lib+bin</code> Packages &amp; Workspaces</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">toml</span> Package manifest (dependencies vs dev-deps)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="toml">[package]
+name = "web_service"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0"
+shared_models = { path = "../shared_models" }
+
+[dev-dependencies]
+# Compiled ONLY for tests, benches &amp; examples
+tempfile = "3.10"</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">toml</span> Virtual Cargo workspace root</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="toml">[workspace]
+resolver = "2" # MUST set explicitly on virtual root!
+members = [
+    "crates/core_lib",
+    "crates/cli_app",
+]
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0"</code></pre>
+        </div>
+      </div>
+
+      <div class="terms-strip">
+        <div class="term-pill"><strong><code>lib.rs</code> + <code>main.rs</code>:</strong> Core logic in <code>lib.rs</code>, thin CLI in <code>main.rs</code> calling <code>web_service::run()</code>; unlocks integration tests &amp; doc-tests!</div>
+        <div class="term-pill"><strong><code>resolver = "2"</code>:</strong> Prevents dev/build feature leakage into normal builds. Required explicitly on virtual <code>[workspace]</code> manifests.</div>
+        <div class="term-pill"><strong>Shared lockfile:</strong> One <code>Cargo.lock</code> &amp; <code>target/</code> at the workspace root; run one crate via <code>cargo test -p &lt;crate&gt;</code>.</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How many library crates vs. binary crates can one Cargo package hold?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">At most <strong>1 library crate</strong> (<code>src/lib.rs</code>), and <strong>any number of binary crates</strong> (<code>src/main.rs</code>, <code>src/bin/*.rs</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why are <code>pub enum</code> variants different from <code>pub struct</code> fields?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Making an <code>enum</code> <code>pub</code> automatically exposes <strong>all variants</strong>, whereas <code>pub struct</code> fields remain <strong>private</strong> unless individually marked <code>pub</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why can <code>#[cfg(test)] mod tests { use super::*; }</code> call private helper functions?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Because child/descendant submodules in Rust are allowed to access private items inside their ancestor modules!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why must you write <code>resolver = "2"</code> on a virtual <code>[workspace]</code> manifest?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Virtual workspaces lack a <code>[package] edition</code>, so Cargo defaults to resolver v1 unless you set <code>resolver = "2"</code> explicitly (preventing dev/build feature leakage).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: day4_gui_modules -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Modular GUI Library (<code>day4_gui_modules</code>)</h2>
+        <span class="sec-num lab">Lab 4.1</span>
+      </div>
+      <p>Organize a multi-file widget library across <code>src/lib.rs</code>, <code>src/widgets.rs</code>, and <code>src/window.rs</code> with private struct fields, constructors, and flat <code>pub use</code> re-exports.</p>
+
+      <div class="svg-wrap" id="fig-gui">
+        <svg viewBox="0 0 420 184" width="100%" role="img" aria-label="day4_gui_modules layout: src/lib.rs defines pub trait Widget and re-exports Button, Label from widgets.rs and Window from window.rs">
+          <rect x="6" y="6" width="408" height="172" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <rect x="20" y="20" width="380" height="58" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+          <text x="210" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">src/lib.rs (pub trait Widget)</text>
+          <text x="210" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#46587b">pub use widgets::{Button, Label}; window::Window;</text>
+
+          <line x1="115" y1="78" x2="115" y2="104" stroke="#2c4980" stroke-width="1.8"/>
+          <line x1="305" y1="78" x2="305" y2="104" stroke="#2c4980" stroke-width="1.8"/>
+
+          <rect x="20" y="106" width="182" height="58" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+          <text x="111" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">src/widgets.rs</text>
+          <text x="111" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">Button, Label (priv fields)</text>
+
+          <rect x="218" y="106" width="182" height="58" rx="8" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+          <text x="309" y="128" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">src/window.rs</text>
+          <text x="309" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#7c5222">Window (Vec&lt;Box&lt;dyn Widget&gt;&gt;)</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Crate root excerpt &middot; exercises/day4_gui_modules/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub mod widgets;
+pub mod window;
+
+pub use widgets::{Button, Label};
+pub use window::Window;
+
+pub trait Widget {
+    fn render(&amp;self) -&gt; String;
+    fn draw(&amp;self) { println!("{}", self.render()); }
+}</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day4_gui_modules (3 unit + 1 doc test)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day4_gui_modules</code></pre>
+        <div class="code-output">running 3 tests
+test tests::test_button_and_label_encapsulation ... ok
+test tests::test_reexports_match_submodule_types ... ok
+test tests::test_window_empty_and_populated_render ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+Doc-tests day4_gui_modules: 1 passed; 0 failed</div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Package Structure</div>
+        <div class="ex-q">How many library and binary crates can a single Cargo package contain?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Many libs; at most 1 bin.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Exactly 1 lib and 1 bin.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Max 1 lib; many bins.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Unlimited libs and bins.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>A Cargo package holds at most one library crate (<code>src/lib.rs</code>) and any number of binary crates (<code>src/main.rs</code>, <code>src/bin/*.rs</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; mod.rs Rule</div>
+        <div class="ex-q">What happens if both <code>src/network.rs</code> and <code>src/network/mod.rs</code> exist for the same module?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Compile error (ambiguous).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>network.rs</code> wins silently.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Both files merge together.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>mod.rs</code> runs tests only.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Both styles compile individually, but defining both for the same module is rejected as ambiguous.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Descendant Privacy</div>
+        <div class="ex-q">Why can <code>outer::inner::deeply_nested::read_outer_secret()</code> call private <code>outer::outer_secret()</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>super::super</code> bypasses pub.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Functions returning i32 are pub.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Everything in main.rs is pub.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Descendants see parent items.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Items without a visibility keyword are accessible to the current module and all of its descendant submodules.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Enum vs. Struct Privacy</div>
+        <div class="ex-q">When you declare both <code>pub enum Color { Red, Blue }</code> and <code>pub struct Point { x: i32 }</code>, what is public?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Neither variants nor <code>x</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Variants public; <code>x</code> private.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Both variants and <code>x</code> public.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Variants private; <code>x</code> public.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>pub enum</code> exposes all variants automatically; <code>pub struct</code> keeps fields private unless individually marked <code>pub</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Path Prefixes</div>
+        <div class="ex-q">What do the <code>super::</code> and <code>crate::</code> path prefixes refer to?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Parent mod; crate root.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Base class; std prelude.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Current mod; Cargo.toml.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Child mod; workspace dir.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>super::</code> climbs one module up (like <code>..</code>), while <code>crate::</code> anchors at <code>src/lib.rs</code> or <code>src/main.rs</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Re-Exports</div>
+        <div class="ex-q">Why does <code>day4_gui_modules/src/lib.rs</code> write <code>pub use widgets::{Button, Label};</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Exposes private struct fields.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Copies files into crate root.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Flattens public imports.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Skips compiling widgets.rs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>Re-exporting keeps internal submodules neatly separated while letting callers write clean imports like <code>use day4_gui_modules::Button;</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Dev Dependencies</div>
+        <div class="ex-q">When are crates listed under <code>[dev-dependencies]</code> in <code>Cargo.toml</code> compiled?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>In all downstream apps too.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Tests, benches, examples.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Only in <code>--release</code> builds.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Only inside build.rs scripts.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>[dev-dependencies]</code> (like <code>tempfile</code>) are never linked into library artifacts shipped to downstream dependents.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Workspace Resolver</div>
+        <div class="ex-q">Why should a virtual <code>[workspace]</code> root <code>Cargo.toml</code> set <code>resolver = "2"</code> explicitly?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Enables multiple lib crates.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Auto-publishes to crates.io.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Disables Cargo.lock creation.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Stops dev/build feature leaks.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Without a root <code>[package] edition</code>, virtual workspaces default to resolver v1; setting <code>resolver = "2"</code> keeps dev/build features isolated.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="../day03/07-java-developers-visual-guide.html">&larr; Day 03: Visual Guide</a>
+      <a href="index.html">Day 04 Hub (1/6 Live)</a>
+      <a href="index.html">Next: Topic 4.2 (Testing &amp; Clippy) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers organize real Rust crates with strict module encapsulation, flat re-exports, and clean Cargo workspaces.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
