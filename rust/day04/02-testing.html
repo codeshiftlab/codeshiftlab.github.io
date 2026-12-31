@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 4.2: Testing, Doc-Tests, Clippy &amp; Tracing &middot; Day 04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 04</a>
+        <span>&middot;</span>
+        <span>Topic 4.2</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 04 &middot; Topic 4.2 of 4.6 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Testing, Clippy &amp; <span class="accent">Tracing</span></h1>
+      <p class="hero-intro">Zero external test runners required: co-located <code>#[cfg(test)]</code> unit tests that reach private helpers, black-box <code>tests/</code> suites (and the <code>tests/common/mod.rs</code> rule), executable doc-tests (<code># </code> hidden lines, <code>no_run</code>, <code>compile_fail</code>), outer <code>#[...]</code> vs. inner <code>#![...]</code> lint attributes, <code>cargo clippy --all-targets -- -D warnings</code>, structured <code>tracing</code> spans, and the <code>day4_luhn_algorithm</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day4_luhn_algorithm (4/4) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 4.2</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>3 Built-In Test Layers</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Unit Tests &amp; cargo test Flags</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Integration &amp; Doc-Tests</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Clippy, Attributes &amp; tracing</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Luhn Validator (day4_luhn_algorithm)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Three Built-In Test Layers in Cargo</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike Java (JUnit + Maven Surefire + Mockito), Cargo ships unit testing, black-box integration testing, and executable documentation tests right out of the box with <code>cargo test</code>.</div>
+
+      <div class="svg-stepper" id="stepper-tests">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: 3 Test Layers</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Unit Tests</button>
+          <button type="button" class="stepper-btn" role="tab">2. Integration</button>
+          <button type="button" class="stepper-btn" role="tab">3. Doc-Tests</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 186" width="100%" role="img" aria-label="Unit tests live inside src files under #[cfg(test)] mod tests, can access private helpers via use super::*, and are stripped from production builds">
+              <rect x="6" y="6" width="408" height="174" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1e3563">UNIT TESTS (src/*.rs)</text>
+
+              <rect x="20" y="68" width="380" height="96" rx="7" fill="#232938"/>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#ffe1a8">#[cfg(test)]</text>
+              <text x="36" y="112" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#e6ecf7">mod tests { use super::*; ... }</text>
+              <text x="36" y="135" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">- Sees private items in parent mod</text>
+              <text x="36" y="152" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">- Omitted from prod builds!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Unit tests:</strong> Fast, co-located white-box tests. <code>#[cfg(test)]</code> strips them and <code>[dev-dependencies]</code> completely from release binaries.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 186" width="100%" role="img" aria-label="Integration tests live in tests/ as separate external crates, test only pub API of src/lib.rs, and place shared helpers in tests/common/mod.rs">
+              <rect x="6" y="6" width="408" height="174" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#85450b">INTEGRATION TESTS (tests/*.rs)</text>
+
+              <rect x="20" y="68" width="380" height="96" rx="7" fill="#232938"/>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#8eb0ff">tests/common/mod.rs  (helper, NOT suite)</text>
+              <text x="36" y="112" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#e6ecf7">tests/api_test.rs    (separate crate)</text>
+              <text x="36" y="135" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ffe1a8">- Requires src/lib.rs (not bin-only!)</text>
+              <text x="36" y="152" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ffe1a8">- Public API only (black-box test)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Integration tests:</strong> Put shared helpers in <code>tests/common/mod.rs</code> so Cargo does not treat <code>common.rs</code> as an empty test binary.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 186" width="100%" role="img" aria-label="Doc-tests compile and execute code blocks inside /// doc comments on cargo test, supporting hidden # lines, no_run, compile_fail, and should_panic">
+              <rect x="6" y="6" width="408" height="174" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#185227">DOC-TESTS (/// and //! comments)</text>
+
+              <rect x="20" y="68" width="380" height="96" rx="7" fill="#232938"/>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#a8e6b8"># line        (runs, hidden in HTML)</text>
+              <text x="36" y="112" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#8eb0ff">no_run        (compiles only)</text>
+              <text x="36" y="132" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#ffd1d1">compile_fail  (must NOT compile)</text>
+              <text x="36" y="152" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#ffe1a8">should_panic  (must panic!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Doc-tests:</strong> Your API examples can never go stale because <code>cargo test</code> compiles and runs them on every library crate!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Unit &#8594; Integration &#8594; Doc-Tests</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2: Unit Tests & cargo test Flags -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Unit Tests &amp; Filtering with <code>cargo test</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified unit tests (rustc --test)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn internal_add(a: i32, b: i32) -&gt; i32 { a + b }
+pub fn add(a: i32, b: i32) -&gt; i32 { internal_add(a, b) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_add() {
+        assert_eq!(add(2, 3), 5);
+        assert_eq!(internal_add(1, 1), 2);
+    }
+
+    #[test]
+    #[should_panic(expected = "divide by zero")]
+    fn test_panic() { panic!("divide by zero"); }
+
+    #[test]
+    fn test_returning_result() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+        let parsed: i32 = "42".parse()?;
+        assert_eq!(parsed, 42);
+        Ok(())
+    }
+}</code></pre>
+          <div class="code-output">running 3 tests
+test tests::test_add ... ok
+test tests::test_returning_result ... ok
+test tests::test_panic - should panic ... ok
+test result: ok. 3 passed; 0 failed</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Flags before vs. after `--`</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash"># Before -- goes to Cargo; after -- goes to test binary
+cargo test luhn
+cargo test test_valid_numbers -- --nocapture
+cargo test -- --ignored
+cargo test -- --test-threads=1</code></pre>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Important combo rule:</strong> Returning <code>Result&lt;(), E&gt;</code> lets you use <code>?</code> cleanly inside tests, but Rust forbids combining a <code>Result</code>-returning test with <code>#[should_panic]</code>.</div>
+    </article>
+
+    <!-- Section 3: Integration & Doc-Tests -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Integration Tests &amp; Doc-Test Hidden Setup</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> tests/common/mod.rs + tests/integration_test.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">// tests/common/mod.rs
+pub fn setup_fixture() -&gt; i32 { 10 }
+
+// tests/integration_test.rs
+mod common;
+use my_project::add;
+
+#[test]
+fn test_external_add() {
+    let base = common::setup_fixture();
+    assert_eq!(add(base, 20), 30);
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Hidden `# ` lines inside a doctest</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">/// ```
+/// # use std::io;
+/// # fn main() -&gt; io::Result&lt;()&gt; {
+/// let len = "hello".len();
+/// assert_eq!(len, 5);
+/// # Ok(())
+/// # }
+/// ```</code></pre>
+        </div>
+      </div>
+      <p>Lines prefixed with <code># </code> compile and run under <code>cargo test</code> while staying hidden in rendered <code>cargo doc</code> HTML, keeping examples clean without losing type-checking!</p>
+    </article>
+
+    <!-- Section 4: Clippy, Attributes & tracing -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Clippy, Outer vs. Inner Attributes &amp; <code>tracing</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-attrs">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: #![...] vs. #[...]</span>
+          <span class="stepper-counter">Step 1 / 2</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Inner #![...]</button>
+          <button type="button" class="stepper-btn" role="tab">2. Outer #[...]</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 144" width="100%" role="img" aria-label="Inner attribute #![...] applies to the enclosing crate or module, usually placed at the top of src/lib.rs">
+              <rect x="6" y="6" width="408" height="132" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="44" rx="6" fill="#232938"/>
+              <text x="34" y="46" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#ffe1a8">#![deny(clippy::all)]  // WITH `!`</text>
+              <rect x="20" y="76" width="380" height="46" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">Applies to ENCLOSING crate/module</text>
+              <text x="210" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#7c5222">Top of src/lib.rs or src/main.rs</text>
+            </svg>
+            <div class="stepper-caption"><strong>Inner (<code>#!</code>):</strong> Configures lints crate-wide (e.g., <code>#![warn(missing_docs)]</code>). In CI, run <code>cargo clippy --all-targets -- -D warnings</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 144" width="100%" role="img" aria-label="Outer attribute #[...] applies only to the single item immediately following it">
+              <rect x="6" y="6" width="408" height="132" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="44" rx="6" fill="#232938"/>
+              <text x="34" y="46" font-family="JetBrains Mono, monospace" font-size="10" fill="#a8e6b8">#[allow(unused_variables)] // NO `!`</text>
+              <rect x="20" y="76" width="380" height="46" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">Applies to FOLLOWING item only</text>
+              <text x="210" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">Single fn, struct, mod, or block</text>
+            </svg>
+            <div class="stepper-caption"><strong>Outer (<code>#</code>):</strong> Scopes silences narrowly to one function (like <code>legacy_helper</code>) instead of muting the whole crate.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Crate-wide vs. single-item</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <p><strong>Structured Logging:</strong> Libraries emit events via <strong><code>log</code></strong> (lightweight facade paired with <code>env_logger</code>) or <strong><code>tracing</code></strong> (modern standard with structured key-value fields, async spans, and <code>#[instrument(skip(payload))]</code>). Only the top-level binary initializes <code>tracing_subscriber::fmt::init()</code> once in <code>main()</code> (controlled by <code>RUST_LOG</code>).</p>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why put shared integration helpers in <code>tests/common/mod.rs</code> instead of <code>tests/common.rs</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Cargo compiles every <code>.rs</code> file directly in <code>tests/</code> as its own test crate (printing <code>running 0 tests</code>). Using <code>tests/common/mod.rs</code> marks it as a helper module instead.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Can you put <code>#[should_panic]</code> on a test returning <code>Result&lt;(), E&gt;</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">No! Rust forbids combining <code>#[should_panic]</code> with a <code>Result</code> return type on the same test function.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What does prefixing a doctest line with <code># </code> do?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">The line still compiles and executes during <code>cargo test</code>, while staying hidden from the rendered HTML documentation!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Which crate should initialize <code>tracing_subscriber</code>: a library or the binary?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Only the top-level <strong>binary</strong> inside <code>main()</code>. Libraries depend only on <code>log</code> or <code>tracing</code> so callers choose the output format and filter.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: day4_luhn_algorithm -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Luhn Validator (<code>day4_luhn_algorithm</code>)</h2>
+        <span class="sec-num lab">Lab 4.2</span>
+      </div>
+      <p>Implement <code>luhn_validate(code: &amp;str) -&gt; bool</code> ignoring whitespace, rejecting non-digits and inputs with length <code>&le; 1</code>, doubling every second digit from the right (subtracting 9 if <code>&gt; 9</code>), and checking <code>sum % 10 == 0</code>.</p>
+
+      <div class="svg-wrap" id="fig-luhn">
+        <svg viewBox="0 0 420 156" width="100%" role="img" aria-label="Luhn trace on 046 454 286: right-to-left doubling turns 8 into 16 minus 9 equals 7, total sum equals 50, 50 mod 10 equals 0 valid">
+          <rect x="6" y="6" width="408" height="144" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="210" y="29" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#2c4980">LUHN TRACE: "046 454 286" (RIGHT &#8594; LEFT)</text>
+
+          <rect x="20" y="42" width="380" height="32" rx="6" fill="#232938"/>
+          <text x="210" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" fill="#e6ecf7">Digits: 0  4  6  4  5  4  2  8  6</text>
+
+          <rect x="20" y="82" width="380" height="30" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="210" y="101" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#85450b">Mapped: 0  8  6  8  5  8  2  7  6</text>
+
+          <rect x="20" y="118" width="380" height="24" rx="5" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="210" y="134" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="700" fill="#185227">Sum = 50  |  50 % 10 == 0  &#8594;  true!</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day4_luhn_algorithm (3 unit + 1 doc test)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day4_luhn_algorithm</code></pre>
+        <div class="code-output">running 3 tests
+test tests::test_invalid_characters ... ok
+test tests::test_invalid_numbers ... ok
+test tests::test_valid_numbers ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+Doc-tests day4_luhn_algorithm: 1 passed; 0 failed</div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; #[cfg(test)]</div>
+        <div class="ex-q">What does placing <code>#[cfg(test)]</code> on <code>mod tests</code> guarantee?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Runs tests on every build.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Omitted from prod builds.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Blocks private fn access.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Forces single thread mode.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p><code>#[cfg(test)]</code> compiles unit tests and <code>[dev-dependencies]</code> strictly during <code>cargo test</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Test Signatures</div>
+        <div class="ex-q">Which rule applies to a test function returning <code>Result&lt;(), E&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Cannot use <code>?</code> inside it.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Runs only in doc-tests.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Must return <code>Err</code> to pass.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Forbids <code>#[should_panic]</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (D)</strong></p><p>Returning <code>Result</code> enables <code>?</code> cleanly, but cannot be combined with <code>#[should_panic]</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; cargo test Separator</div>
+        <div class="ex-q">In <code>cargo test luhn -- --nocapture</code>, where does <code>--nocapture</code> go?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Compiled test binary.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Cargo manifest parser.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Clippy lint engine.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>LLVM linker backend.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Arguments before <code>--</code> go to Cargo; arguments after <code>--</code> (like <code>--nocapture</code>, <code>--ignored</code>, <code>--test-threads=1</code>) go to the test binary.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Shared Test Helpers</div>
+        <div class="ex-q">Why place shared integration helpers at <code>tests/common/mod.rs</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Grants private item access.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Auto-runs benchmarks too.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Skips empty test suite.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Compiles as a static lib.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>A file directly in <code>tests/common.rs</code> is compiled as its own test crate and prints <code>running 0 tests</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Library Crate Requirement</div>
+        <div class="ex-q">Why can't integration tests in <code>tests/</code> import functions from a binary-only crate (<code>src/main.rs</code> only)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Requires <code>src/lib.rs</code> crate.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>main.rs</code> bans <code>pub</code> items.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Cargo deletes <code>tests/</code> dir.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Needs nightly Rust flag.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Both integration tests and doc-tests import from a library crate (<code>src/lib.rs</code>), which is why keeping <code>main.rs</code> thin is standard practice.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Doc-Test Attributes</div>
+        <div class="ex-q">What does a <code>```compile_fail</code> code block inside a doc comment verify?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Compiles; skips executing.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Snippet fails to compile.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Snippet panics at runtime.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Hides lines from rustdoc.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p><code>compile_fail</code> asserts that invalid usage (like violating a borrow or typestate rule) is rejected by <code>rustc</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Inner vs. Outer Attributes</div>
+        <div class="ex-q">How does <code>#![deny(clippy::all)]</code> differ from <code>#[allow(unused_variables)]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Only works on unit tests.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Applies to next item only.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Ignored by cargo clippy.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Hits enclosing crate/mod.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (D)</strong></p><p>The <code>!</code> in <code>#![...]</code> makes it an inner attribute targeting the enclosing crate or module; <code>#[...]</code> targets the following item.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Luhn Edge Case</div>
+        <div class="ex-q">What does <code>luhn_validate("0")</code> return in <code>day4_luhn_algorithm</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>true</code> (0 % 10 == 0).</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Panics on short input.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>false</code> (length &lt;= 1).</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Err("too short")</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>After stripping whitespace, valid Luhn inputs must have more than 1 digit, so <code>"0"</code> returns <code>false</code> while <code>"00"</code> returns <code>true</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-modules-and-packages.html">&larr; Topic 4.1: Modules &amp; Crates</a>
+      <a href="index.html">Day 04 Hub (2/6 Live)</a>
+      <a href="03-error-handling.html">Next: Topic 4.3: Error Handling &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers replace ad-hoc test runners and stale docs with Cargo unit tests, black-box integration suites, executable doc-tests, and strict Clippy lints.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

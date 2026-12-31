@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 4.3: Error Handling (Result, ?, thiserror &amp; anyhow) &middot; Day 04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 04</a>
+        <span>&middot;</span>
+        <span>Topic 4.3</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 04 &middot; Topic 4.3 of 4.6 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Error Handling: <code>Result</code>, <code>?</code> &amp; <span class="accent">anyhow</span></h1>
+      <p class="hero-intro">No hidden exceptions: separating unrecoverable <code>panic!</code> (unwind vs. <code>panic = "abort"</code>) from recoverable <code>Result&lt;T, E&gt;</code> values, chaining conversions with <code>?</code> and <code>From</code>, implementing <code>Display</code> / <code>Error::source()</code> manually, picking between <code>Box&lt;dyn Error&gt;</code>, <code>thiserror</code> (libraries), and <code>anyhow</code> (apps), and turning panics into typed errors in <code>day4_result_error_handling</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day4_result_error_handling (6/6) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 4.3</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Panics, .expect() &amp; Unwind vs. Abort</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Result&lt;T, E&gt;, ? &amp; Box&lt;dyn Error&gt;</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Manual Display, Error &amp; From</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Box vs. thiserror vs. anyhow</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>ParseError (day4_result_error_handling)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Unrecoverable Errors: Panics, Unwind &amp; Abort</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Reserve <code>panic!</code> for <strong>bugs and violated invariants</strong> (tests, prototypes, or proven constants). Always prefer <code>.expect("why safe")</code> over bare <code>.unwrap()</code> to document the proof.</div>
+
+      <div class="svg-stepper" id="stepper-err-kind">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Panic vs. Result</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Unwind</button>
+          <button type="button" class="stepper-btn" role="tab">2. Abort</button>
+          <button type="button" class="stepper-btn" role="tab">3. Result + ?</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 162" width="100%" role="img" aria-label="Default panic behavior unwinds the call stack and executes Drop destructors on every frame">
+              <rect x="6" y="6" width="408" height="150" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#85450b">PANIC: STACK UNWIND (DEFAULT)</text>
+              <rect x="20" y="68" width="380" height="72" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#7c5222">Walks up stack frames one by one</text>
+              <text x="36" y="110" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#7c5222">Runs Drop destructors on every local</text>
+              <text x="36" y="128" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">Clean shutdown; larger binary code</text>
+            </svg>
+            <div class="stepper-caption"><strong>Unwind (default):</strong> Walks back up the stack running <code>Drop</code> on every frame so locks and temp files still clean up cleanly.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 162" width="100%" role="img" aria-label="Configuring panic = abort terminates the process immediately without unwinding, shrinking binary size">
+              <rect x="6" y="6" width="408" height="150" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8b2626">PANIC = "ABORT" (RELEASE OPT)</text>
+              <rect x="20" y="68" width="380" height="72" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#5c2828">Terminates process immediately</text>
+              <text x="36" y="110" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#5c2828">Skips unwinding &amp; Drop cleanup</text>
+              <text x="36" y="128" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#8b2626">Smaller binary (embedded / kernels)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Abort:</strong> Setting <code>panic = "abort"</code> under <code>[profile.release]</code> skips unwind tables for smaller binaries and immediate termination.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 162" width="100%" role="img" aria-label="Recoverable errors return Result&lt;T, E&gt; and use ? to unwrap Ok(val) or return Err(From::from(err)) early">
+              <rect x="6" y="6" width="408" height="150" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#185227">RECOVERABLE: Result&lt;T, E&gt; + ?</text>
+              <rect x="20" y="68" width="380" height="72" rx="7" fill="#232938"/>
+              <text x="36" y="94" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#a8e6b8">Ok(val)  &#8594; unwraps `val` inline</text>
+              <text x="36" y="118" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#ffe1a8">Err(e)   &#8594; return Err(From::from(e))</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>Result</code> + <code>?</code>:</strong> Ordinary typed values with zero hidden control flow. Callers can inspect, retry, or propagate cleanly.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Unwind vs. Abort vs. Result</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Recoverable Errors: <code>Result&lt;T, E&gt;</code>, <code>?</code> &amp; <code>Box&lt;dyn Error&gt;</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Single error type with `?`</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::fs::File;
+use std::io::{self, Read};
+
+fn load_config(path: &amp;str) -&gt; Result&lt;String, io::Error&gt; {
+    let mut file = File::open(path)?;
+    let mut content = String::new();
+    file.read_to_string(&amp;mut content)?;
+    Ok(content)
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Multiple std errors via Box&lt;dyn Error&gt;</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::error::Error;
+use std::fs;
+
+fn read_port(path: &amp;str) -&gt; Result&lt;u16, Box&lt;dyn Error&gt;&gt; {
+    let text = fs::read_to_string(path)?; // io::Error
+    let port: u16 = text.trim().parse()?; // ParseIntError
+    Ok(port)
+}</code></pre>
+        </div>
+      </div>
+      <div class="callout-note"><strong>Limitation of <code>Box&lt;dyn Error&gt;</code>:</strong> It is <em>not</em> <code>Send + Sync</code> (use <code>Box&lt;dyn Error + Send + Sync&gt;</code> for async/threads) and lacks <code>.context(...)</code> helpers. Larger applications reach for <code>anyhow</code>.</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Manual <code>Display</code>, <code>Error::source()</code> &amp; <code>From</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Understanding what helper crates generate makes custom errors completely transparent: <code>Debug</code> + user-facing <code>Display</code> + <code>std::error::Error</code> (chaining via <code>source()</code>) + <code>From</code> for <code>?</code>:</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified ManualConfigError (rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::error::Error;
+use std::fmt;
+use std::io;
+
+#[derive(Debug)]
+pub enum ManualConfigError {
+    Io(io::Error),
+    MissingPort,
+}
+
+impl fmt::Display for ManualConfigError {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        match self {
+            ManualConfigError::Io(err) =&gt; write!(f, "I/O failure: {err}"),
+            ManualConfigError::MissingPort =&gt; write!(f, "configuration is missing 'port'"),
+        }
+    }
+}
+
+impl Error for ManualConfigError {
+    fn source(&amp;self) -&gt; Option&lt;&amp;(dyn Error + 'static)&gt; {
+        match self {
+            ManualConfigError::Io(err) =&gt; Some(err),
+            ManualConfigError::MissingPort =&gt; None,
+        }
+    }
+}
+
+impl From&lt;io::Error&gt; for ManualConfigError {
+    fn from(err: io::Error) -&gt; Self { ManualConfigError::Io(err) }
+}
+
+fn main() {
+    let e1 = ManualConfigError::MissingPort;
+    let e2: ManualConfigError = io::Error::new(io::ErrorKind::NotFound, "no file").into();
+    println!("e1: {e1} (source={:?})", e1.source().is_some());
+    println!("e2: {e2} (source={:?})", e2.source().is_some());
+}</code></pre>
+        <div class="code-output">e1: configuration is missing 'port' (source=false)
+e2: I/O failure: no file (source=true)</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Choosing Between <code>Box&lt;dyn Error&gt;</code>, <code>thiserror</code> &amp; <code>anyhow</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-crates">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Picking the Right Tool</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Box&lt;dyn Error&gt;</button>
+          <button type="button" class="stepper-btn" role="tab">2. thiserror (Libs)</button>
+          <button type="button" class="stepper-btn" role="tab">3. anyhow (Apps)</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 156" width="100%" role="img" aria-label="Box&lt;dyn Error&gt;: built into std with zero dependencies, best for tiny scripts and tests, lacks Send+Sync and .context()">
+              <rect x="6" y="6" width="408" height="144" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1e3563">Box&lt;dyn Error&gt; (STD, 0 DEPS)</text>
+              <rect x="20" y="68" width="380" height="68" rx="7" fill="#ffffff" stroke="#7d97cc"/>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#1e3563">+ Great for tiny scripts, main(), tests</text>
+              <text x="36" y="110" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8b2626">- Not Send + Sync by default</text>
+              <text x="36" y="126" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8b2626">- No .context() or bail! helpers</text>
+            </svg>
+            <div class="stepper-caption"><strong>Std fallback:</strong> Ideal when you want zero external crates in a quick prototype or unit test.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 156" width="100%" role="img" aria-label="thiserror 2.0 generates Display, Error, source(), and From implementations for structured library error enums with zero runtime overhead">
+              <rect x="6" y="6" width="408" height="144" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#185227">thiserror = "2.0" (LIBRARIES)</text>
+              <rect x="20" y="68" width="380" height="68" rx="7" fill="#ffffff" stroke="#5fa675"/>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">+ Callers match on typed enum variants</text>
+              <text x="36" y="110" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">+ Generates Display, Error, #[from]</text>
+              <text x="36" y="126" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">+ Zero runtime overhead!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Library rule:</strong> Expose structured enums derived with <code>#[derive(Error, Debug)]</code> so downstream callers can match exhaustively.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 156" width="100%" role="img" aria-label="anyhow 1.0 provides Send+Sync+static anyhow::Result&lt;T&gt; with .context() and bail! for binaries and CLIs">
+              <rect x="6" y="6" width="408" height="144" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#85450b">anyhow = "1.0" (APPS &amp; CLIs)</text>
+              <rect x="20" y="68" width="380" height="68" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">+ anyhow::Result&lt;T&gt; (Send+Sync+'static)</text>
+              <text x="36" y="110" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">+ .context("human message") chaining</text>
+              <text x="36" y="126" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">+ bail!("...") for early returns</text>
+            </svg>
+            <div class="stepper-caption"><strong>App rule:</strong> Binaries and CLIs rarely match internal variants; they log rich contextual chains with <code>anyhow::Result&lt;T&gt;</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">External crate examples below</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> External crate: thiserror</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use thiserror::Error;
+
+#[derive(Error, Debug)]
+pub enum DatabaseError {
+    #[error("Failed to connect to {host}:{port}")]
+    ConnectionFailed { host: String, port: u16 },
+    #[error("Record not found for id {0}")]
+    NotFound(u64),
+    #[error("Underlying I/O error: {0}")]
+    Io(#[from] std::io::Error), // From + source()!
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> External crate: anyhow</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use anyhow::{bail, Context, Result};
+
+fn run_app(port: u16) -&gt; Result&lt;()&gt; {
+    if port == 0 {
+        bail!("Invalid port {port}: must be non-zero");
+    }
+    let cfg = std::fs::read_to_string("config.json")
+        .context("Failed to read config.json")?;
+    println!("Loaded: {cfg}");
+    Ok(())
+}</code></pre>
+        </div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why prefer <code>.expect("reason")</code> over bare <code>.unwrap()</code> when you know a call cannot fail?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">It documents the invariant directly at the call site and gives a clear message if a future refactor ever breaks that assumption.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What happens to <code>Drop</code> destructors when <code>panic = "abort"</code> is enabled?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">They do <strong>not</strong> run. The OS terminates the process immediately without stack unwinding.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What does <code>#[from]</code> generate inside a <code>thiserror</code> enum variant?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Both <code>impl From&lt;InnerErr&gt; for MyErr</code> (so <code>?</code> converts automatically) and <code>Error::source()</code> returning <code>Some(inner)</code>!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> When should you pick <code>thiserror</code> vs. <code>anyhow</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Use <code>thiserror</code> in <strong>libraries</strong> (structured enums callers can match); use <code>anyhow</code> in <strong>binaries/CLIs</strong> (ergonomic error chains with <code>.context(...)</code>).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: day4_result_error_handling -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Typed <code>ParseError</code> (<code>day4_result_error_handling</code>)</h2>
+        <span class="sec-num lab">Lab 4.3</span>
+      </div>
+      <p>Replace three fragile <code>.unwrap()</code> panics in <code>parse_key_value</code> with a typed <code>ParseError</code> enum (<code>MissingEquals</code>, <code>EmptyKey</code>, <code>InvalidNumber</code>) implementing <code>Display</code> and <code>Error</code>, trimming whitespace on both sides.</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Use <code>input.split_once('=').ok_or(ParseError::MissingEquals)?</code>, trim both parts, reject <code>key.is_empty()</code> with <code>Err(ParseError::EmptyKey)</code>, and map parse failures with <code>.map_err(|_| ParseError::InvalidNumber)?</code>!</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day4_result_error_handling/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::error::Error;
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParseError { MissingEquals, EmptyKey, InvalidNumber }
+
+impl fmt::Display for ParseError {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        match self {
+            ParseError::MissingEquals =&gt; write!(f, "missing '=' delimiter"),
+            ParseError::EmptyKey =&gt; write!(f, "key cannot be empty"),
+            ParseError::InvalidNumber =&gt; write!(f, "value is not a valid i32 integer"),
+        }
+    }
+}
+impl Error for ParseError {}
+
+pub fn parse_key_value(input: &amp;str) -&gt; Result&lt;(&amp;str, i32), ParseError&gt; {
+    let (raw_key, raw_val) = input.split_once('=').ok_or(ParseError::MissingEquals)?;
+    let key = raw_key.trim();
+    if key.is_empty() { return Err(ParseError::EmptyKey); }
+    let val = raw_val.trim().parse::&lt;i32&gt;().map_err(|_| ParseError::InvalidNumber)?;
+    Ok((key, val))
+}
+
+fn main() {
+    for s in ["timeout = 30", "  offset=-42  ", "no_eq", "= 5", "port = abc"] {
+        println!("{s:?} -&gt; {:?}", parse_key_value(s));
+    }
+}</code></pre>
+          <div class="code-output">"timeout = 30" -&gt; Ok(("timeout", 30))
+"  offset=-42  " -&gt; Ok(("offset", -42))
+"no_eq" -&gt; Err(MissingEquals)
+"= 5" -&gt; Err(EmptyKey)
+"port = abc" -&gt; Err(InvalidNumber)</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day4_result_error_handling (5 unit + 1 doc test)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day4_result_error_handling</code></pre>
+          <div class="code-output">running 5 tests
+test tests::test_valid_entries ... ok
+test tests::test_empty_key ... ok
+test tests::test_error_trait_and_display ... ok
+test tests::test_missing_equals ... ok
+test tests::test_invalid_numbers ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+Doc-tests day4_result_error_handling: 1 passed; 0 failed</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; .expect vs. .unwrap</div>
+        <div class="ex-q">When handling a proven invariant (like parsing hardcoded <code>"127.0.0.1"</code>), why prefer <code>.expect("...")</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Suppresses panics safely.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Returns an <code>Option</code> value.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Documents the invariant.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Runs faster in release.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p><code>.expect("reason")</code> explains why failure is believed impossible and prints that message if the assumption ever breaks.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Unwind vs. Abort</div>
+        <div class="ex-q">What is the effect of setting <code>panic = "abort"</code> under <code>[profile.release]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>No unwind; smaller bin.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Runs Drop twice faster.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Converts panics to Err.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Catches panics in main.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Aborting terminates immediately without unwinding or running <code>Drop</code>, reducing binary size for embedded and kernel builds.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; The ? Operator</div>
+        <div class="ex-q">When <code>file_op()?</code> hits an <code>Err(e)</code> inside a function returning <code>Result&lt;T, MyError&gt;</code>, what runs?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Throws unchecked exception.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Panics with <code>e</code> message.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Calls <code>e.clone()</code> inline.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>return Err(From::from(e))</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>?</code> automatically invokes <code>From::from(e)</code> to convert the inner error into the caller's error type before returning early.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Box&lt;dyn Error&gt; Limit</div>
+        <div class="ex-q">What is a key limitation of plain <code>Box&lt;dyn std::error::Error&gt;</code> in async/multi-threaded code?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Rejects <code>io::Error</code> types.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Not <code>Send + Sync</code> by default.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Cannot use <code>?</code> operator.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Lacks <code>Display</code> formatting.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Plain <code>Box&lt;dyn Error&gt;</code> omits <code>Send + Sync</code> and lacks <code>.context(...)</code>, which is why apps often prefer <code>anyhow::Error</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Error::source()</div>
+        <div class="ex-q">What does implementing <code>Error::source(&amp;self)</code> return for a wrapped error variant?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>The underlying cause ref.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>The `.rs` source line no.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>A cloned String message.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>The caller's function ptr.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>source()</code> returns <code>Option&lt;&amp;(dyn Error + 'static)&gt;</code>, enabling error-chain walking in logs and reporters.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Crate Pairing</div>
+        <div class="ex-q">What is the idiomatic split between <code>thiserror</code> and <code>anyhow</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>anyhow</code> libs; <code>thiserror</code> apps.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Only use one per workspace.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>thiserror</code> libs; <code>anyhow</code> apps.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Both replace <code>Result&lt;T, E&gt;</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>Libraries use <code>thiserror</code> for structured matchable enums; binaries/CLIs use <code>anyhow</code> for contextual error chains.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; thiserror #[from]</div>
+        <div class="ex-q">What does adding <code>#[from]</code> to <code>Io(#[from] std::io::Error)</code> generate automatically?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Clone</code> and <code>PartialEq</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>From</code> and <code>Error::source()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Default</code> and <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Async retry wrapper code.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>#[from]</code> implements <code>From&lt;std::io::Error&gt;</code> for <code>?</code> propagation and wires up <code>Error::source()</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; ParseError Validation</div>
+        <div class="ex-q">What does <code>parse_key_value("   = 5")</code> return in <code>day4_result_error_handling</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>Ok(("", 5))</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>Err(MissingEquals)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Err(InvalidNumber)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>Err(EmptyKey)</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>After trimming <code>"   "</code> to <code>""</code>, <code>key.is_empty()</code> triggers and returns <code>Err(ParseError::EmptyKey)</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="02-testing.html">&larr; Topic 4.2: Testing &amp; Clippy</a>
+      <a href="index.html">Day 04 Hub (3/6 Live)</a>
+      <a href="index.html">Next: Topic 4.4 (Unsafe Basics) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers replace hidden exceptions and bare unwraps with typed Result enums, From chains, and contextual error reporting.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
