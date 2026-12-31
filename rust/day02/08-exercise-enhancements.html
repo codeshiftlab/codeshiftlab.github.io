@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 2.8: Exercise Deep-Dives, Typestate Order &amp; Variance Labs &middot; Day 02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=3" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 02</a>
+        <span>&middot;</span>
+        <span>Topic 2.8</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 02 &middot; Topic 2.8 of 2.8 &middot; Day 02 Finale &amp; 2 Companion Labs</div>
+      <h1>Exercise Deep-Dives &amp; <span class="accent">Typestate Labs</span></h1>
+      <p class="hero-intro">The capstone of Day 02: Java-to-Rust comparisons and trap catches across 6 cross-curriculum exercises (Fibonacci, Expression AST, FilteredLogger, ROT13, Luhn, Consuming Builder), the fluent <code>Calculator</code> conversion, and verified walkthroughs of both final Day 02 Cargo crates (<code>day2_typestate_order</code> and <code>day2_variance_and_generics</code>).</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">7 Verified Rust Runs</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">2 Cargo Labs (10/10 Tests) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 2.8</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Fibonacci &amp; u32 Overflow (Day 1 Recap)</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Expression AST &amp; FilteredLogger (Day 2)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>ROT13 Buffer Slice Trap (Day 2)</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Luhn &amp; Consuming Builder (Days 3&ndash;4)</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>5 Java-to-Rust Patterns &amp; Calculator</span></a>
+        <a class="toc-item" href="#lab-order"><span class="toc-sec amber">Lab A</span><span>day2_typestate_order (5/5 Tests)</span></a>
+        <a class="toc-item" href="#lab-var"><span class="toc-sec amber">Lab B</span><span>day2_variance_and_generics (5/5 Tests)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Fibonacci Sequence &amp; <code>u32</code> Overflow (Day 1 Recap)</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Two classic Java-to-Rust trips appear immediately in <code>fib(n)</code>: forgetting <code>mut</code> (Rust bindings are immutable by default) and forgetting the <code>n &lt; 2</code> base case.</div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Mutable by default</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">public static long fib(int n) {
+    if (n &lt; 2) return n;
+    long prev = 0;
+    long curr = 1;
+    for (int i = 2; i &lt;= n; i++) {
+        long next = prev + curr;
+        prev = curr;
+        curr = next;
+    }
+    return curr;
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Explicit mut + verified overflow boundary</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn fib(n: u32) -&gt; u32 {
+    if n &lt; 2 { return n; }
+    let mut prev = 0;
+    let mut curr = 1;
+    for _ in 2..=n {
+        let next = prev + curr;
+        prev = curr;
+        curr = next;
+    }
+    curr
+}
+
+fn main() {
+    println!("fib(0)={}, fib(1)={}, fib(10)={}, fib(20)={}, fib(47)={}",
+        fib(0), fib(1), fib(10), fib(20), fib(47));
+    println!("u32::MAX={}, F(48) wrap={}", u32::MAX, fib(46).wrapping_add(fib(47)));
+}</code></pre>
+          <div class="code-output">fib(0)=0, fib(1)=1, fib(10)=55, fib(20)=6765, fib(47)=2971215073
+u32::MAX=4294967295, F(48) wrap=512559680</div>
+        </div>
+      </div>
+
+      <div class="callout-warn"><strong>Debug vs. release overflow:</strong> <code>F(47) = 2,971,215,073</code> fits in <code>u32</code>, while <code>F(48) = 4,807,526,976</code> overflows! In debug builds (including <code>cargo test</code>), Rust panics with <code>attempt to add with overflow</code>. In <code>--release</code> builds, two's-complement wraps silently to <code>512,559,680</code> unless you opt into <code>.checked_add()</code>.</div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Expression AST &amp; <code>FilteredLogger</code> (Day 2 Deep-Dives)</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p><strong>Expression Evaluation AST:</strong> Rather than creating a separate wrapper struct for every binary operator (Java habit), put operands directly inside inline <code>enum</code> variants. Notice also how <code>Expression::Div</code> evaluates <code>right</code> <strong>once</strong> before checking for zero so work or side effects are never duplicated. (The companion crate <code>day2_expression_eval</code> factors operators into <code>Expression::Op</code> and returns <code>Result&lt;i64, String&gt;</code> instead of panicking.)</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Closed enum AST (no vtable!)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, Clone)]
+enum Expression {
+    Number(i32),
+    Add(Box&lt;Expression&gt;, Box&lt;Expression&gt;),
+    Sub(Box&lt;Expression&gt;, Box&lt;Expression&gt;),
+    Mul(Box&lt;Expression&gt;, Box&lt;Expression&gt;),
+    Div(Box&lt;Expression&gt;, Box&lt;Expression&gt;),
+}
+
+impl Expression {
+    fn evaluate(&amp;self) -&gt; i32 {
+        match self {
+            Expression::Number(n) =&gt; *n,
+            Expression::Add(l, r) =&gt; l.evaluate() + r.evaluate(),
+            Expression::Sub(l, r) =&gt; l.evaluate() - r.evaluate(),
+            Expression::Mul(l, r) =&gt; l.evaluate() * r.evaluate(),
+            Expression::Div(l, r) =&gt; {
+                let rhs = r.evaluate();
+                if rhs == 0 { panic!("Division by zero"); }
+                l.evaluate() / rhs
+            }
+        }
+    }
+}
+
+fn main() {
+    let expr = Expression::Sub(
+        Box::new(Expression::Number(10)),
+        Box::new(Expression::Mul(
+            Box::new(Expression::Number(2)),
+            Box::new(Expression::Number(3)),
+        )),
+    );
+    println!("10 - (2 * 3) = {}", expr.evaluate());
+}</code></pre>
+          <div class="code-output">10 - (2 * 3) = 4</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Mixed dispatch: static L + dynamic Fn</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">trait Logger { fn log(&amp;self, message: &amp;str); }
+struct ConsoleLogger;
+impl Logger for ConsoleLogger {
+    fn log(&amp;self, message: &amp;str) { println!("[CONSOLE] {message}"); }
+}
+
+struct FilteredLogger&lt;L: Logger&gt; {
+    logger: L,
+    filter: Box&lt;dyn Fn(&amp;str) -&gt; bool&gt;,
+}
+impl&lt;L: Logger&gt; FilteredLogger&lt;L&gt; {
+    fn new(logger: L, filter: impl Fn(&amp;str) -&gt; bool + 'static) -&gt; Self {
+        FilteredLogger { logger, filter: Box::new(filter) }
+    }
+}
+impl&lt;L: Logger&gt; Logger for FilteredLogger&lt;L&gt; {
+    fn log(&amp;self, message: &amp;str) {
+        if (self.filter)(message) { self.logger.log(message); }
+    }
+}
+
+fn main() {
+    let debug_logger = FilteredLogger::new(ConsoleLogger, |msg| msg.contains("[DEBUG]"));
+    debug_logger.log("[DEBUG] Starting application");
+    debug_logger.log("[TRACE] Ignored");
+}</code></pre>
+          <div class="code-output">[CONSOLE] [DEBUG] Starting application</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Why mix static + dynamic dispatch?</strong> In <code>FilteredLogger&lt;L&gt;</code>, <code>L: Logger</code> is <strong>statically dispatched</strong> (monomorphized per logger like <code>ConsoleLogger</code> or <code>FileLogger</code>), while <code>Box&lt;dyn Fn(&amp;str) -&gt; bool&gt;</code> is <strong>dynamically dispatched</strong> so the struct avoids a second generic type parameter for the closure. If you want zero-cost static dispatch for the filter too, add <code>F: Fn(&amp;str) -&gt; bool</code> (just as <code>day2_logger_trait::VerbosityFilter&lt;L&gt;</code> skips <code>Box&lt;dyn ...&gt;</code> altogether).</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. ROT13 Streaming Decoder &amp; the Buffer Slice Trap</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Java decorates streams with class inheritance (<code>extends FilterInputStream</code>). Rust implements <code>std::io::Read</code> directly on a generic wrapper <code>Rot13Reader&lt;R: Read&gt;</code>:</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Rot13Reader&lt;R: Read&gt; + critical &amp;buffer[..bytes_read] slice</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::io::{self, Read};
+
+struct Rot13Reader&lt;R: Read&gt; { inner: R }
+impl&lt;R: Read&gt; Rot13Reader&lt;R&gt; {
+    fn new(reader: R) -&gt; Self { Rot13Reader { inner: reader } }
+}
+impl&lt;R: Read&gt; Read for Rot13Reader&lt;R&gt; {
+    fn read(&amp;mut self, buf: &amp;mut [u8]) -&gt; io::Result&lt;usize&gt; {
+        let bytes_read = self.inner.read(buf)?;
+        for byte in &amp;mut buf[..bytes_read] { *byte = rot13(*byte); }
+        Ok(bytes_read)
+    }
+}
+fn rot13(byte: u8) -&gt; u8 {
+    match byte {
+        b'A'..=b'Z' =&gt; b'A' + ((byte - b'A' + 13) % 26),
+        b'a'..=b'z' =&gt; b'a' + ((byte - b'a' + 13) % 26),
+        _ =&gt; byte,
+    }
+}
+
+fn main() -&gt; io::Result&lt;()&gt; {
+    let encoded = b"Uryyb Jbeyq";
+    let mut reader = Rot13Reader::new(&amp;encoded[..]);
+    let mut buffer = [0u8; 100];
+    let bytes_read = reader.read(&amp;mut buffer)?;
+    let decoded = String::from_utf8_lossy(&amp;buffer[..bytes_read]);
+    println!("bytes_read={bytes_read}, decoded={decoded:?}");
+    Ok(())
+}</code></pre>
+        <div class="code-output">bytes_read=11, decoded="Hello World"</div>
+      </div>
+      <div class="callout-warn"><strong>Trap to remember:</strong> Passing the whole <code>&amp;buffer</code> instead of <code>&amp;buffer[..bytes_read]</code> leaves <strong>89 trailing <code>\0</code> NUL bytes</strong> inside your decoded string and breaks <code>assert_eq!(decoded, "Hello World")</code>!</div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Previews: Luhn Algorithm (Day 4) &amp; Consuming Builder (Day 3)</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 128" width="100%" role="img" aria-label="Consuming builder vs Java builder: Java User.Builder stays mutable and reusable after build(); Rust UserBuilder::build(self) takes ownership by value, moves String fields with zero clones, and invalidates the builder at compile time">
+          <rect x="8" y="8" width="664" height="112" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="24" y="30" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#2c4980">JAVA REUSABLE BUILDER   VS.   RUST CONSUMING BUILDER</text>
+
+          <rect x="24" y="42" width="302" height="64" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.3"/>
+          <text x="38" y="61" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#8b2626">Java: builder.build()</text>
+          <text x="38" y="79" font-family="Noto Sans, sans-serif" font-size="8.4" fill="#5c2828">Builder stays alive after build().</text>
+          <text x="38" y="95" font-family="Noto Sans, sans-serif" font-size="8.4" fill="#5c2828">Missing fields throw IllegalStateException.</text>
+
+          <rect x="354" y="42" width="302" height="64" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="368" y="61" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">Rust: build(self) -&gt; Result&lt;User, String&gt;</text>
+          <text x="368" y="79" font-family="Noto Sans, sans-serif" font-size="8.4" fill="#185227">Moves String fields directly (0 clones!).</text>
+          <text x="368" y="95" font-family="Noto Sans, sans-serif" font-size="8.4" fill="#185227">Old builder invalidated at compile time.</text>
+        </svg>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Luhn with Option short-circuiting (Day 4 preview)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub fn luhn_validate(code: &amp;str) -&gt; bool {
+    let digits: Vec&lt;u32&gt; = match code
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .map(|c| c.to_digit(10))
+        .collect::&lt;Option&lt;Vec&lt;u32&gt;&gt;&gt;()
+    {
+        Some(d) =&gt; d,
+        None =&gt; return false,
+    };
+    if digits.len() &lt;= 1 { return false; }
+    let mut sum = 0;
+    for (i, &amp;digit) in digits.iter().rev().enumerate() {
+        if i % 2 == 1 {
+            let doubled = digit * 2;
+            sum += if doubled &gt; 9 { doubled - 9 } else { doubled };
+        } else {
+            sum += digit;
+        }
+    }
+    sum % 10 == 0
+}
+
+fn main() {
+    for s in ["046 454 286", "49927398716", "49927398717", "055a 444 285", "0"] {
+        println!("{s:?} -&gt; {}", luhn_validate(s));
+    }
+}</code></pre>
+          <div class="code-output">"046 454 286" -&gt; true
+"49927398716" -&gt; true
+"49927398717" -&gt; false
+"055a 444 285" -&gt; false
+"0" -&gt; false</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Consuming UserBuilder (Day 3 preview)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, PartialEq)]
+struct User { name: String, email: String, age: u32 }
+struct UserBuilder { name: Option&lt;String&gt;, email: Option&lt;String&gt;, age: Option&lt;u32&gt; }
+
+impl UserBuilder {
+    fn new() -&gt; Self { UserBuilder { name: None, email: None, age: None } }
+    fn name(mut self, name: String) -&gt; Self { self.name = Some(name); self }
+    fn email(mut self, email: String) -&gt; Self { self.email = Some(email); self }
+    fn age(mut self, age: u32) -&gt; Self { self.age = Some(age); self }
+    fn build(self) -&gt; Result&lt;User, String&gt; {
+        let name = self.name.ok_or("Name is required")?;
+        let email = self.email.ok_or("Email is required")?;
+        let age = self.age.unwrap_or(0);
+        Ok(User { name, email, age })
+    }
+}
+
+fn main() {
+    let user = UserBuilder::new()
+        .name("Alice".to_string())
+        .email("alice@example.com".to_string())
+        .age(30)
+        .build()
+        .expect("Invalid user");
+    println!("{user:?}");
+}</code></pre>
+          <div class="code-output">User { name: "Alice", email: "alice@example.com", age: 30 }</div>
+        </div>
+      </div>
+
+      <p>Notice how <code>.collect::&lt;Option&lt;Vec&lt;u32&gt;&gt;&gt;()</code> replaces Java's manual <code>Character.getNumericValue() == -1</code> check by aborting cleanly on the first non-digit. And compare this runtime-checked <code>UserBuilder</code> with Topic 2.7's compile-time typestate <code>UserBuilder&lt;HasName, HasEmail&gt;</code>!</p>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. 5 Core Java-to-Rust Patterns &amp; Fluent <code>Calculator</code></h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Pattern</th><th>Java</th><th>Rust</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Mutability</strong></td><td><code>var x = 10; x = 20;</code> / <code>final var</code></td><td><code>let mut x = 10;</code> / <code>let x = 10;</code></td></tr>
+            <tr><td><strong>References &amp; Moves</strong></td><td><code>obj1 = obj2;</code> (both valid)</td><td><code>let y = x;</code> (<code>x</code> moved unless <code>Copy</code>)</td></tr>
+            <tr><td><strong>Interfaces vs. Traits</strong></td><td><code>class A implements Logger</code></td><td><code>impl Logger for A</code></td></tr>
+            <tr><td><strong>Error Handling</strong></td><td><code>throw</code> / <code>try-catch</code></td><td><code>Result&lt;T, E&gt;</code> + <code>match</code> or <code>?</code></td></tr>
+            <tr><td><strong>Reuse</strong></td><td><code>class A extends B</code></td><td>Composition: <code>struct A { b: B }</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Fluent Calculator (mutates `this`)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">public class Calculator {
+    private double value = 0;
+    public Calculator add(double x) { this.value += x; return this; }
+    public Calculator multiply(double x) { this.value *= x; return this; }
+    public double getValue() { return this.value; }
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Consuming fluent Calculator (`mut self -&gt; Self`)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct Calculator { value: f64 }
+impl Calculator {
+    fn new() -&gt; Self { Calculator { value: 0.0 } }
+    fn add(mut self, x: f64) -&gt; Self { self.value += x; self }
+    fn multiply(mut self, x: f64) -&gt; Self { self.value *= x; self }
+    fn value(&amp;self) -&gt; f64 { self.value }
+}
+
+fn main() {
+    let result = Calculator::new().add(5.0).multiply(3.0).value();
+    println!("Calculator result = {result}");
+}</code></pre>
+          <div class="code-output">Calculator result = 15</div>
+        </div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What happens when <code>fib(48)</code> runs in debug mode vs. <code>--release</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Debug mode panics with <code>attempt to add with overflow</code>; release mode wraps silently to <code>512559680</code> unless using <code>.checked_add()</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why does <code>Expression::Div</code> store <code>let rhs = r.evaluate();</code> in a variable first?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">So the right subtree is evaluated only <strong>once</strong> before checking <code>rhs == 0</code> and dividing.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why does <code>day2_typestate_order::Order&lt;State&gt;</code> need NO <code>PhantomData&lt;State&gt;</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Because it directly stores <code>pub state_data: State</code>, holding 0-byte ZSTs (<code>Draft</code>, <code>Placed</code>, <code>Delivered</code>) or real payloads (<code>Paid</code>, <code>Shipped</code>, <code>Cancelled</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> In <code>day2_variance_and_generics</code>, why is <code>size_of::&lt;&amp;dyn Formatter&gt;()</code> 16 bytes even though <code>UpperCaseFormatter</code> is 0 bytes?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">A trait-object reference is a fat pointer: 8-byte data pointer + 8-byte vtable pointer = 16 bytes on 64-bit platforms.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab A: day2_typestate_order -->
+    <article class="section-card" id="lab-order">
+      <div class="section-head">
+        <h2>Lab A: E-Commerce Typestate Machine (<code>day2_typestate_order</code>)</h2>
+        <span class="sec-num lab">Lab A</span>
+      </div>
+      <p>Instead of a Java <code>OrderState</code> enum + runtime <code>IllegalStateException</code>, <code>Order&lt;State&gt;</code> encodes the lifecycle directly in the type parameter <code>State</code> (storing <code>state_data: State</code> directly, so <strong>no <code>PhantomData</code> is needed</strong>!). States <code>Draft</code>, <code>Placed</code>, and <code>Delivered</code> are 0-byte ZSTs; <code>Paid</code>, <code>Shipped</code>, and <code>Cancelled</code> carry their exact state payloads.</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 180" width="100%" role="img" aria-label="day2_typestate_order state machine: Draft (0B) transitions via place() to Placed (0B), via pay() to Paid (payment_id), via ship() to Shipped (tracking_number), via deliver() to Delivered (0B). Placed::cancel() and Paid::refund_and_cancel() transition to Cancelled (reason). Shipped has NO cancel() method.">
+          <rect x="8" y="8" width="664" height="164" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="24" y="29" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#2c4980">day2_typestate_order: COMPILE-TIME E-COMMERCE LIFECYCLE</text>
+
+          <!-- Happy path nodes -->
+          <rect x="22" y="46" width="106" height="48" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="75" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">Draft</text>
+          <text x="75" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#46587b">ZST (0 B)</text>
+
+          <line x1="128" y1="70" x2="152" y2="70" stroke="#2c4980" stroke-width="1.5"/><polygon points="148,66 155,70 148,74" fill="#2c4980"/>
+          <text x="140" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#2c4980">place</text>
+
+          <rect x="156" y="46" width="106" height="48" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="209" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">Placed</text>
+          <text x="209" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#46587b">ZST (0 B)</text>
+
+          <line x1="262" y1="70" x2="286" y2="70" stroke="#2c4980" stroke-width="1.5"/><polygon points="282,66 289,70 282,74" fill="#2c4980"/>
+          <text x="274" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#2c4980">pay</text>
+
+          <rect x="290" y="46" width="110" height="48" rx="6" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="345" y="65" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">Paid</text>
+          <text x="345" y="80" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7" fill="#7c5222">{ payment_id }</text>
+
+          <line x1="400" y1="70" x2="424" y2="70" stroke="#1f6b33" stroke-width="1.5"/><polygon points="420,66 427,70 420,74" fill="#1f6b33"/>
+          <text x="412" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#1f6b33">ship</text>
+
+          <rect x="428" y="46" width="116" height="48" rx="6" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="486" y="65" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">Shipped</text>
+          <text x="486" y="80" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.7" fill="#7c5222">{ tracking_number }</text>
+
+          <line x1="544" y1="70" x2="564" y2="70" stroke="#1f6b33" stroke-width="1.5"/><polygon points="560,66 567,70 560,74" fill="#1f6b33"/>
+          <text x="554" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#1f6b33">deliver</text>
+
+          <rect x="568" y="46" width="90" height="48" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="613" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#185227">Delivered</text>
+          <text x="613" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#185227">ZST (0 B)</text>
+
+          <!-- Cancel paths -->
+          <line x1="209" y1="94" x2="209" y2="122" stroke="#b54444" stroke-width="1.3"/>
+          <line x1="209" y1="122" x2="232" y2="122" stroke="#b54444" stroke-width="1.3"/>
+          <line x1="345" y1="94" x2="345" y2="122" stroke="#b54444" stroke-width="1.3"/>
+          <line x1="345" y1="122" x2="322" y2="122" stroke="#b54444" stroke-width="1.3"/>
+          <text x="172" y="114" font-family="JetBrains Mono, monospace" font-size="6.8" fill="#8b2626">cancel()</text>
+          <text x="387" y="114" font-family="JetBrains Mono, monospace" font-size="6.8" fill="#8b2626">refund_and_cancel()</text>
+
+          <rect x="233" y="109" width="88" height="34" rx="6" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.3"/>
+          <text x="277" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="#8b2626">Cancelled</text>
+          <text x="277" y="136" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.6" fill="#8b2626">{ reason }</text>
+
+          <!-- Shipped NO cancel badge -->
+          <rect x="444" y="111" width="184" height="30" rx="5" fill="#fdf0f0" stroke="#c96b6b" stroke-dasharray="3,2"/>
+          <text x="536" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" font-weight="700" fill="#8b2626">NO cancel() on Shipped!</text>
+
+          <text x="24" y="160" font-family="Noto Sans, sans-serif" font-size="8.2" fill="#524d44">Empty draft recovery: place(self) -&gt; Result&lt;Order&lt;Placed&gt;, (Self, &amp;'static str)&gt; hands ownership back on error!</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day2_typestate_order (5/5 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day2_typestate_order</code></pre>
+        <div class="code-output">running 5 tests
+test tests::test_empty_draft_cannot_be_placed ... ok
+test tests::test_happy_path_lifecycle ... ok
+test tests::test_zero_runtime_overhead_proof ... ok
+test tests::test_paid_order_refund_and_cancel ... ok
+test tests::test_placed_order_cancellation ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn amber" data-reveal="lab-order-code" data-label-show="Inspect Key Rust Implementation" data-label-hide="Hide Implementation">Inspect Key Rust Implementation</button>
+      </div>
+      <div class="reveal-panel" id="lab-order-code">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Excerpt &middot; exercises/day2_typestate_order/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub struct Order&lt;State&gt; {
+    pub id: u64,
+    pub customer_id: u64,
+    pub items: Vec&lt;OrderItem&gt;,
+    pub state_data: State, // 0B for Draft/Placed/Delivered; real payload for Paid/Shipped/Cancelled!
+}
+
+impl Order&lt;Draft&gt; {
+    // Returns ownership of Self on error so the caller can add an item and retry!
+    pub fn place(self) -&gt; Result&lt;Order&lt;Placed&gt;, (Self, &amp;'static str)&gt; {
+        if self.items.is_empty() {
+            Err((self, "Cannot place an empty order"))
+        } else {
+            Ok(Order { id: self.id, customer_id: self.customer_id, items: self.items, state_data: Placed })
+        }
+    }
+}</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab B: day2_variance_and_generics -->
+    <article class="section-card" id="lab-var">
+      <div class="section-head">
+        <h2>Lab B: Newtypes, Fat Pointers, Niches &amp; Variance (<code>day2_variance_and_generics</code>)</h2>
+        <span class="sec-num lab">Lab B</span>
+      </div>
+      <p>Unit tests prove zero-cost currency newtypes (<code>UsdCents</code> / <code>EurCents</code>), 16-byte <code>&amp;dyn Formatter</code> fat pointers vs. 0-byte concrete formatters, niche optimization, and <code>CovariantWrapper</code> vs. <code>InvariantWrapper</code>:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 124" width="100%" role="img" aria-label="day2_variance_and_generics memory layout proofs: UsdCents(i64) is 8 bytes; &amp;dyn Formatter is a 16-byte fat pointer (data_ptr + vtable_ptr) for a 0-byte UpperCaseFormatter; Option&lt;&amp;i32&gt; is 8 bytes while Option&lt;u64&gt; is 16 bytes">
+          <rect x="8" y="8" width="664" height="108" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="24" y="29" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#2c4980">VERIFIED 64-BIT MEMORY LAYOUTS (day2_variance_and_generics)</text>
+
+          <rect x="24" y="42" width="144" height="58" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.3"/>
+          <text x="96" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#1e3563">UsdCents(i64)</text>
+          <text x="96" y="77" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#46587b">8 bytes (= i64)</text>
+          <text x="96" y="92" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="7.4" fill="#1e3563">Blocks + EurCents</text>
+
+          <rect x="180" y="42" width="236" height="58" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.3"/>
+          <text x="298" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#85450b">&amp;dyn Formatter (16 bytes)</text>
+          <rect x="192" y="68" width="102" height="22" rx="4" fill="#ffffff" stroke="#d99a56"/>
+          <text x="243" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.4" fill="#85450b">data_ptr (8B)</text>
+          <rect x="302" y="68" width="102" height="22" rx="4" fill="#ffffff" stroke="#d99a56"/>
+          <text x="353" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.4" fill="#85450b">vtable_ptr (8B)</text>
+
+          <rect x="428" y="42" width="228" height="58" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="542" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#185227">Niche + Variance Proof</text>
+          <text x="542" y="77" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#185227">Option&lt;&amp;i32&gt;: 8B | Option&lt;u64&gt;: 16B</text>
+          <text x="542" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.3" fill="#185227">InvariantWrapper: 0B (rejects subtyping)</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day2_variance_and_generics (5/5 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day2_variance_and_generics</code></pre>
+        <div class="code-output">running 5 tests
+test tests::test_niche_filling_optimization ... ok
+test tests::test_newtype_zero_runtime_overhead ... ok
+test tests::test_lifetime_covariance ... ok
+test tests::test_fat_pointer_dynamic_dispatch_layout ... ok
+test tests::test_lifetime_invariance ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+      </div>
+
+      <div class="callout-note"><strong>All 8 Day 02 Companion Crates:</strong> <code>day2_expression_eval</code>, <code>day2_logger_trait</code>, <code>day2_generic_min</code>, <code>day2_log_filter</code>, <code>day2_counter</code>, <code>day2_rot13</code>, <code>day2_typestate_order</code>, and <code>day2_variance_and_generics</code>. Run them anytime with <code>cargo test --manifest-path exercises/Cargo.toml -p &lt;crate&gt;</code>!</div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Fibonacci Overflow</div>
+        <div class="ex-q">What happens when <code>fib(48)</code> executes using <code>u32</code> addition in a debug build vs. a <code>--release</code> build?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Auto-promotes to <code>u64</code> in both.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Debug panic; release wraps.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Clamps at <code>u32::MAX</code> in both.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Panics in both build modes.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p><code>F(48)</code> exceeds <code>u32::MAX</code>. Debug builds check overflow and panic; release builds wrap two's-complement to <code>512559680</code> unless you use <code>checked_add()</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Expression AST Division</div>
+        <div class="ex-q">In <code>Expression::Div(l, r)</code>, why bind <code>let rhs = r.evaluate();</code> before checking for zero?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Required syntax for <code>if</code> checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Unboxes <code>r</code> into stack memory.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Converts <code>i32</code> into <code>f64</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Evaluates <code>r</code> once only.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (D)</strong></p><p>Binding <code>rhs</code> avoids recursively evaluating the entire right subtree twice (once for the zero check, once for division).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; FilteredLogger Dispatch</div>
+        <div class="ex-q">In <code>struct FilteredLogger&lt;L: Logger&gt; { logger: L, filter: Box&lt;dyn Fn(&amp;str) -&gt; bool&gt; }</code>, how are calls dispatched?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>L</code> static; <code>filter</code> dynamic.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Both static via monomorphization.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>L</code> dynamic; <code>filter</code> static.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Both dynamic via vtables.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Generic parameter <code>L: Logger</code> is monomorphized statically, whereas <code>Box&lt;dyn Fn&gt;</code> uses dynamic vtable dispatch so no second type parameter is required.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; ROT13 Buffer Slice</div>
+        <div class="ex-q">After reading 11 bytes into <code>let mut buffer = [0u8; 100];</code>, why must you decode <code>&amp;buffer[..bytes_read]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>from_utf8_lossy</code> rejects 100 bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Rot13Reader</code> panics past index 11.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Skips 89 trailing <code>\0</code> NUL bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Avoids cloning the 100-byte array.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Unwritten slots stay zero-initialized; slicing to <code>..bytes_read</code> ensures the decoded string is exactly <code>"Hello World"</code> without 89 trailing NULs.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Luhn Option Collect</div>
+        <div class="ex-q">What does <code>.map(|c| c.to_digit(10)).collect::&lt;Option&lt;Vec&lt;u32&gt;&gt;&gt;()</code> do on <code>"055a"</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Short-circuits and returns <code>None</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Skips <code>'a'</code> and returns <code>[0,5,5]</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Maps <code>'a'</code> to <code>-1</code> inside the vec.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Panics on invalid base-10 digit.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Collecting an iterator of <code>Option&lt;T&gt;</code> into <code>Option&lt;Vec&lt;T&gt;&gt;</code> stops immediately and yields <code>None</code> on the first <code>None</code> item.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Consuming Builder</div>
+        <div class="ex-q">What advantage does <code>fn build(self) -&gt; Result&lt;User, String&gt;</code> have over Java's <code>public User build()</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Lets callers reuse the builder.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Allows omitting required fields.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Runs validation at compile time.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Moves fields; blocks builder reuse.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Taking <code>self</code> by value transfers <code>String</code> fields directly into <code>User</code> with zero cloning and invalidates the builder afterward.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Typestate Error Recovery</div>
+        <div class="ex-q">Why does <code>Order&lt;Draft&gt;::place(self)</code> return <code>Result&lt;Order&lt;Placed&gt;, (Self, &amp;'static str)&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>To clone the order automatically.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>To return draft ownership on error.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Because <code>Result</code> forbids <code>&amp;str</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>To transition directly to <code>Cancelled</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Because <code>place(self)</code> moves the draft in, packing <code>self</code> inside <code>Err((self, msg))</code> lets the caller recover the draft, add an item, and retry.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Direct State Data</div>
+        <div class="ex-q">Why doesn't <code>day2_typestate_order::Order&lt;State&gt;</code> require a <code>PhantomData&lt;State&gt;</code> field?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>ZSTs disable type-parameter checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Edition 2024 auto-inserts markers.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Stores <code>state_data: State</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>It boxes <code>State</code> inside a <code>Vec</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>PhantomData&lt;T&gt;</code> is only needed when a generic parameter does not appear in any field. Here <code>state_data: State</code> holds the ZST or payload directly.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="07-deep-dive-types-java-developers.html">&larr; Topic 2.7: Type Mastery</a>
+      <a href="index.html">Day 02 Hub (8/8 Complete!)</a>
+      <a href="../index.html">All Modules (Day 03 Next!) &rarr;</a>
+    </nav>
+
+    <p class="disc">Day 02 Complete! Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=3"></script>
+</body>
+</html>
