@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 3.7: Visual Ownership &amp; Borrowing Guide &middot; Day 03</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 03</a>
+        <span>&middot;</span>
+        <span>Topic 3.7</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="01-memory-management.html">&larr; Topic 3.1</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 03 &middot; Topic 3.7 (Visual Companion to 3.1) &middot; Interactive Aquascope</div>
+      <h1>Visual Ownership &amp; <span class="accent">Borrowing Guide</span></h1>
+      <p class="hero-intro">Step-by-step mobile-first memory diagrams built for Java developers: GC vs. LIFO drop, Move vs. Clone, shared/exclusive Borrowing + NLL, iterator invalidation, lifetime intersections, 3 trace exercises, debugging checklist, and idiomatic patterns. Tap any step button or tap any diagram to zoom fullscreen.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Interactive Steppers</span>
+        <span class="meta-pill">12 Mobile SVG Frames</span>
+        <span class="meta-pill">3 Trace Puzzles</span>
+        <span class="meta-pill accent">Companion to 3.1 + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 3.7</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Java GC vs. Rust Ownership Map</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Moves vs. Clones (4-Step Stepper)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Borrowing &amp; NLL (4-Step Stepper)</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Iterator Invalidation &amp; Use-After-Free</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Lifetimes &amp; StrRef Visualized</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Misconceptions &amp; 3 Trace Puzzles</span></a>
+        <a class="toc-item" href="#sec-7"><span class="toc-sec">&sect;7</span><span>Debugging Checklist &amp; Patterns</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1: Java GC vs Rust Ownership -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Memory Models: Java GC vs. Rust Ownership</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> In Java, variables are <em>shared pointers</em> and a background GC sweeps unreachable heap objects later. In Rust, variables <em>own</em> values directly and clean up in exact reverse (LIFO) order at scope exit.</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 420 388" width="100%" role="img" aria-label="Portrait comparison of Java GC memory model (ref1 and ref2 alias String hello, world awaits GC) versus Rust ownership (s1 moved, s2 owns hello, ref1 borrows s2, LIFO drop order)">
+          <rect x="6" y="6" width="408" height="376" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+
+          <!-- Top: Java -->
+          <rect x="18" y="18" width="384" height="162" rx="9" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+          <text x="32" y="39" font-family="JetBrains Mono, monospace" font-size="11.2" font-weight="700" fill="#8b2626">JAVA: GARBAGE-COLLECTED</text>
+
+          <rect x="32" y="52" width="110" height="32" rx="5" fill="#ffffff" stroke="#c96b6b"/>
+          <text x="87" y="72" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#5c2828">ref1</text>
+
+          <rect x="32" y="92" width="110" height="32" rx="5" fill="#ffffff" stroke="#c96b6b"/>
+          <text x="87" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#5c2828">ref2</text>
+
+          <rect x="32" y="132" width="110" height="32" rx="5" fill="#f6e7e7" stroke="#c96b6b" stroke-dasharray="3,2"/>
+          <text x="87" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8b2626">ref3: null</text>
+
+          <path d="M 142 68 L 196 68" stroke="#8b2626" stroke-width="1.8"/>
+          <path d="M 142 108 L 172 108 L 172 78 L 196 78" stroke="#8b2626" stroke-width="1.8" fill="none"/>
+          <polygon points="192,64 200,68 192,72" fill="#8b2626"/>
+          <polygon points="192,74 200,78 192,82" fill="#8b2626"/>
+
+          <rect x="202" y="52" width="184" height="44" rx="6" fill="#ffffff" stroke="#c96b6b"/>
+          <text x="294" y="71" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#5c2828">String "hello"</text>
+          <text x="294" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">reachable (2 aliases)</text>
+
+          <rect x="202" y="106" width="184" height="58" rx="6" fill="#ffffff" stroke="#b54444" stroke-dasharray="4,3"/>
+          <text x="294" y="126" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8b2626">String "world"</text>
+          <text x="294" y="142" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#8b2626">unreachable &#8594; awaits GC</text>
+          <text x="294" y="156" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">[GC pauses &amp; traces]</text>
+
+          <!-- Bottom: Rust -->
+          <rect x="18" y="194" width="384" height="176" rx="9" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+          <text x="32" y="215" font-family="JetBrains Mono, monospace" font-size="11.2" font-weight="700" fill="#185227">RUST: SINGLE OWNER + LIFO DROP</text>
+
+          <rect x="32" y="226" width="142" height="28" rx="5" fill="#e5e1d8" stroke="#9e978a" stroke-dasharray="3,2"/>
+          <text x="103" y="244" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#6b655c">s1 (MOVED / DEAD)</text>
+
+          <rect x="32" y="262" width="142" height="38" rx="5" fill="#ffffff" stroke="#3b8855" stroke-width="1.6"/>
+          <text x="103" y="278" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#185227">s2: String (24 B)</text>
+          <text x="103" y="293" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#524d44">ptr | len:5 | cap:5</text>
+
+          <rect x="32" y="310" width="142" height="28" rx="5" fill="#eef2fb" stroke="#2c4980" stroke-width="1.4"/>
+          <text x="103" y="328" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#1e3563">ref1: &amp;s2 (borrow)</text>
+          <path d="M 103 310 L 103 303" stroke="#2c4980" stroke-width="1.9"/>
+          <polygon points="99,305 103,299 107,305" fill="#2c4980"/>
+
+          <line x1="174" y1="281" x2="206" y2="281" stroke="#3b8855" stroke-width="2"/>
+          <polygon points="202,277 210,281 202,285" fill="#3b8855"/>
+
+          <rect x="212" y="256" width="174" height="50" rx="6" fill="#ffffff" stroke="#3b8855" stroke-width="1.5"/>
+          <text x="299" y="277" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="700" fill="#185227">"hello" (Heap)</text>
+          <text x="299" y="294" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">[h][e][l][l][o]</text>
+
+          <rect x="32" y="344" width="354" height="20" rx="4" fill="#d8eedf"/>
+          <text x="209" y="358" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#185227">LIFO Drop: 1. ref1 drops   2. s2 frees heap</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+    </article>
+
+    <!-- Section 2: Moves vs Clones Interactive Stepper -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Ownership Moves vs. Deep Clones</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>In Java, <code>String s2 = s1;</code> copies the reference so both variables point at the same object. In Rust, assigning a heap-owning type <strong>moves</strong> the 24-byte stack handle and invalidates <code>s1</code>. Call <code>.clone()</code> only when you truly want a second heap buffer.</p>
+
+      <div class="svg-stepper" id="stepper-move">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: Move vs. Clone</span>
+          <span class="stepper-counter">Step 1 / 4</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Allocate</button>
+          <button type="button" class="stepper-btn" role="tab">2. Move</button>
+          <button type="button" class="stepper-btn" role="tab">3. Clone</button>
+          <button type="button" class="stepper-btn" role="tab">4. LIFO Drop</button>
+        </div>
+        <div class="stepper-frame">
+          <!-- Step 1 -->
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 210" width="100%" role="img" aria-label="Step 1: let s1 = String::from(hello) allocates buffer at 0x1000 owned by s1">
+              <rect x="6" y="6" width="408" height="198" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="11" fill="#e6ecf7">let s1 = String::from("hello");</text>
+
+              <rect x="20" y="66" width="176" height="84" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="32" y="85" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1e3563">s1  [R] [O]</text>
+              <text x="32" y="106" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#46587b">ptr: 0x1000</text>
+              <text x="32" y="122" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#46587b">len: 5, cap: 5</text>
+              <text x="32" y="140" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#1e3563">Valid sole owner</text>
+
+              <line x1="196" y1="104" x2="232" y2="104" stroke="#c07320" stroke-width="2.2"/>
+              <polygon points="228,99 236,104 228,109" fill="#c07320"/>
+
+              <rect x="238" y="72" width="162" height="72" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="319" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">HEAP @ 0x1000</text>
+              <text x="319" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700" fill="#85450b">"hello"</text>
+              <text x="319" y="133" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">1 heap allocation</text>
+
+              <text x="210" y="182" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#5d584f">Permissions: [R] Read   [W] Write   [O] Own</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 1 (Allocate):</strong> <code>s1</code> owns the 24B stack handle and holds Read + Own permissions over Heap buffer <code>0x1000</code>.</div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 236" width="100%" role="img" aria-label="Step 2: let s2 = s1 moves ownership to s2, invalidating s1 with zero heap copy">
+              <rect x="6" y="6" width="408" height="224" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="11" fill="#e6ecf7">let s2 = s1;   // MOVE (no heap copy!)</text>
+
+              <rect x="20" y="64" width="176" height="50" rx="7" fill="#e5e1d8" stroke="#b54444" stroke-dasharray="4,3" stroke-width="1.5"/>
+              <text x="32" y="85" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#8b2626">s1  [X] [X]</text>
+              <text x="32" y="103" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8b2626">MOVED / INVALIDATED!</text>
+
+              <rect x="20" y="126" width="176" height="72" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="2"/>
+              <text x="32" y="145" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#185227">s2  [R] [O]</text>
+              <text x="32" y="164" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#185227">ptr: 0x1000</text>
+              <text x="32" y="180" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#185227">len: 5, cap: 5</text>
+
+              <path d="M 196 162 L 232 132" stroke="#3b8855" stroke-width="2.2" fill="none"/>
+              <polygon points="227,130 236,129 233,138" fill="#3b8855"/>
+
+              <rect x="238" y="88" width="162" height="76" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="319" y="110" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">HEAP @ 0x1000</text>
+              <text x="319" y="132" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700" fill="#85450b">"hello"</text>
+              <text x="319" y="151" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">Still 1 buffer!</text>
+
+              <text x="210" y="216" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#8b2626">println!("{s1}") &#8594; COMPILE ERROR (moved!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 2 (Move):</strong> Only the 24-byte stack handle is copied. <code>s1</code> loses all permissions so <code>0x1000</code> can never be double-freed.</div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 250" width="100%" role="img" aria-label="Step 3: let s3 = s2.clone() creates a second independent heap buffer at 0x2000">
+              <rect x="6" y="6" width="408" height="238" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="11" fill="#e6ecf7">let s3 = s2.clone();  // DEEP COPY</text>
+
+              <rect x="20" y="64" width="170" height="68" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="32" y="83" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#185227">s2  [R] [O]</text>
+              <text x="32" y="102" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#185227">ptr: 0x1000</text>
+              <text x="32" y="118" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Independent owner</text>
+
+              <rect x="20" y="148" width="170" height="68" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="32" y="167" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1e3563">s3  [R] [O]</text>
+              <text x="32" y="186" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#1e3563">ptr: 0x2000</text>
+              <text x="32" y="202" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#1e3563">Independent owner</text>
+
+              <line x1="190" y1="98" x2="232" y2="98" stroke="#3b8855" stroke-width="2"/>
+              <polygon points="228,94 236,98 228,102" fill="#3b8855"/>
+              <line x1="190" y1="182" x2="232" y2="182" stroke="#2c4980" stroke-width="2"/>
+              <polygon points="228,178 236,182 228,186" fill="#2c4980"/>
+
+              <rect x="238" y="66" width="162" height="64" rx="7" fill="#fbf4e9" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="319" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#185227">HEAP @ 0x1000</text>
+              <text x="319" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#85450b">"hello"</text>
+
+              <rect x="238" y="150" width="162" height="64" rx="7" fill="#fbf4e9" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="319" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#1e3563">HEAP @ 0x2000</text>
+              <text x="319" y="196" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#85450b">"hello"</text>
+
+              <text x="210" y="233" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#5d584f">s2.as_ptr() == s3.as_ptr()  &#8594;  false</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 3 (Clone):</strong> Explicit <code>.clone()</code> allocates a brand-new heap buffer (<code>0x2000</code>). Both <code>s2</code> and <code>s3</code> remain completely valid.</div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 210" width="100%" role="img" aria-label="Step 4: End of scope drops s3 (frees 0x2000) then s2 (frees 0x1000) in LIFO order; s1 is skipped">
+              <rect x="6" y="6" width="408" height="198" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="11" fill="#e6ecf7">}  // scope exit: deterministic LIFO drop</text>
+
+              <rect x="20" y="64" width="380" height="36" rx="6" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="34" y="87" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1e3563">1st: drop(s3)  &#8594;  frees Heap 0x2000</text>
+
+              <rect x="20" y="108" width="380" height="36" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="34" y="131" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#185227">2nd: drop(s2)  &#8594;  frees Heap 0x1000</text>
+
+              <rect x="20" y="152" width="380" height="34" rx="6" fill="#e5e1d8" stroke="#9e978a" stroke-dasharray="3,2"/>
+              <text x="34" y="174" font-family="JetBrains Mono, monospace" font-size="9.8" fill="#6b655c">s1 already moved &#8594; skipped (no double free!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 4 (LIFO Drop):</strong> The compiler inserts drops in exact reverse declaration order. Zero leaks, zero double frees, zero GC pause!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Watch [R] / [O] move live</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Move vs. Clone proof</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let s1 = String::from("hello");
+    let s2 = s1.clone(); // deep copy (new heap buffer)
+    let s3 = s1;         // move (s1 invalidated, no heap copy)
+    println!("s2={s2} ({:p}), s3={s3} ({:p})", s2.as_ptr(), s3.as_ptr());
+    println!("same buffer? {}", s2.as_ptr() == s3.as_ptr());
+}</code></pre>
+        <div class="code-output">s2=hello (0x104a6d1b0), s3=hello (0x104a6d360)
+same buffer? false</div>
+      </div>
+    </article>
+
+    <!-- Section 3: Borrowing & NLL Stepper -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Borrowing (&amp;T / &amp;mut T) &amp; Non-Lexical Lifetimes</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Borrowing lets code read or mutate data <strong>without taking ownership</strong>. The borrow checker enforces one golden law: <strong>many readers (<code>&amp;T</code>) OR one writer (<code>&amp;mut T</code>), never both at the same time</strong>.</p>
+
+      <div class="svg-stepper" id="stepper-borrow">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: Borrowing + NLL</span>
+          <span class="stepper-counter">Step 1 / 4</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Shared &amp;s</button>
+          <button type="button" class="stepper-btn" role="tab">2. Last Use (NLL)</button>
+          <button type="button" class="stepper-btn" role="tab">3. Exclusive &amp;mut</button>
+          <button type="button" class="stepper-btn" role="tab">4. Mutate!</button>
+        </div>
+        <div class="stepper-frame">
+          <!-- Step 1 -->
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 226" width="100%" role="img" aria-label="Step 1: r1 and r2 share immutable borrows of s; s keeps Read but loses Write temporarily">
+              <rect x="6" y="6" width="408" height="214" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.8" fill="#e6ecf7">let r1 = &amp;s;  let r2 = &amp;s;  // OK!</text>
+
+              <rect x="20" y="64" width="190" height="66" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="34" y="85" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1e3563">s  [R] [ ] [O]</text>
+              <text x="34" y="104" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#1e3563">Frozen from writes while</text>
+              <text x="34" y="118" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#1e3563">r1 &amp; r2 are active!</text>
+
+              <rect x="20" y="152" width="110" height="44" rx="6" fill="#ffffff" stroke="#2c4980" stroke-width="1.5"/>
+              <text x="75" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#1e3563">r1: &amp;s</text>
+              <text x="75" y="188" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#46587b">read-only</text>
+
+              <rect x="144" y="152" width="110" height="44" rx="6" fill="#ffffff" stroke="#2c4980" stroke-width="1.5"/>
+              <text x="199" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#1e3563">r2: &amp;s</text>
+              <text x="199" y="188" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#46587b">read-only</text>
+
+              <line x1="75" y1="152" x2="75" y2="133" stroke="#2c4980" stroke-width="1.8"/>
+              <polygon points="71,136 75,130 79,136" fill="#2c4980"/>
+              <line x1="199" y1="152" x2="174" y2="133" stroke="#2c4980" stroke-width="1.8"/>
+              <polygon points="172,138 171,130 179,133" fill="#2c4980"/>
+
+              <rect x="268" y="64" width="132" height="132" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.5"/>
+              <text x="334" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#85450b">HEAP</text>
+              <text x="334" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#85450b">"hello"</text>
+              <text x="334" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">2 readers OK!</text>
+              <text x="334" y="164" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#8b2626">0 writers</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 1 (Shared Borrow):</strong> Multiple readers can coexist safely because nobody is changing the buffer or reallocating it.</div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 218" width="100%" role="img" aria-label="Step 2: After println uses r1 and r2 for the last time, NLL releases the borrows and s regains Write permission">
+              <rect x="6" y="6" width="408" height="206" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.4" fill="#e6ecf7">println!("{r1} {r2}"); // last use (NLL)</text>
+
+              <rect x="20" y="66" width="380" height="60" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="2"/>
+              <text x="36" y="90" font-family="JetBrains Mono, monospace" font-size="11.2" font-weight="700" fill="#185227">s  [R] [W] [O]   (UNLOCKED!)</text>
+              <text x="36" y="110" font-family="JetBrains Mono, monospace" font-size="9.0" fill="#185227">Non-Lexical Lifetimes (NLL) ended r1 &amp; r2 here!</text>
+
+              <rect x="20" y="140" width="182" height="44" rx="6" fill="#e5e1d8" stroke="#9e978a" stroke-dasharray="3,2"/>
+              <text x="111" y="166" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#6b655c">r1: borrow ended</text>
+
+              <rect x="218" y="140" width="182" height="44" rx="6" fill="#e5e1d8" stroke="#9e978a" stroke-dasharray="3,2"/>
+              <text x="309" y="166" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#6b655c">r2: borrow ended</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 2 (NLL Unlock):</strong> Plain references don't wait for the closing <code>}</code>. Because neither <code>r1</code> nor <code>r2</code> is used again, <code>s</code> regains <code>[W]</code> immediately!</div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 226" width="100%" role="img" aria-label="Step 3: let m1 = &amp;mut s acquires exclusive lock; s cannot be read or mutably borrowed again while m1 is active">
+              <rect x="6" y="6" width="408" height="214" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.8" fill="#e6ecf7">let m1 = &amp;mut s;  // EXCLUSIVE LOCK</text>
+
+              <rect x="20" y="66" width="190" height="62" rx="7" fill="#e5e1d8" stroke="#b54444" stroke-dasharray="4,3" stroke-width="1.5"/>
+              <text x="34" y="88" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#8b2626">s  [ ] [ ] [ ]</text>
+              <text x="34" y="108" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#8b2626">Locked while m1 is live!</text>
+
+              <rect x="20" y="148" width="190" height="48" rx="6" fill="#fbf4e9" stroke="#c07320" stroke-width="2"/>
+              <text x="115" y="169" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#85450b">m1: &amp;mut s  [R] [W]</text>
+              <text x="115" y="186" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">Sole active accessor</text>
+
+              <line x1="115" y1="148" x2="115" y2="132" stroke="#c07320" stroke-width="2.1"/>
+              <polygon points="111,135 115,129 119,135" fill="#c07320"/>
+
+              <rect x="228" y="66" width="172" height="130" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.4"/>
+              <text x="314" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">BLOCKED:</text>
+              <text x="314" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#8b2626">let m2 = &amp;mut s;</text>
+              <text x="314" y="136" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#8b2626">let r3 = &amp;s;</text>
+              <text x="314" y="166" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5c2828">Compile error: no</text>
+              <text x="314" y="181" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5c2828">concurrent aliasing!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 3 (Exclusive Borrow):</strong> Only one <code>&amp;mut</code> may exist at a time, shutting out data races and iterator invalidation before the binary ever runs.</div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 210" width="100%" role="img" aria-label="Step 4: m1.push_str appends world! safely in place on the Heap buffer">
+              <rect x="6" y="6" width="408" height="198" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.8" fill="#e6ecf7">m1.push_str(" world!"); // SAFE!</text>
+
+              <rect x="20" y="68" width="166" height="68" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="103" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#85450b">m1: &amp;mut s</text>
+              <text x="103" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#7c5222">Writes cleanly</text>
+
+              <line x1="186" y1="102" x2="220" y2="102" stroke="#3b8855" stroke-width="2.2"/>
+              <polygon points="216,97 224,102 216,107" fill="#3b8855"/>
+
+              <rect x="226" y="68" width="174" height="68" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="313" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#185227">HEAP (may realloc)</text>
+              <text x="313" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#185227">"hello world!"</text>
+
+              <text x="210" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#185227">No dangling readers can observe a reallocation!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 4 (Safe Mutation):</strong> Even if <code>push_str</code> reallocates the heap buffer to a new address, zero other pointers exist to go stale.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">See NLL release permissions</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified NLL borrowing example</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let mut s = String::from("hello");
+    let r1 = &amp;s;
+    let r2 = &amp;s;
+    println!("shared borrows: {r1} / {r2}");
+    // NLL ends r1 &amp; r2 at their last use above!
+    s.push_str(" world");
+    let m1 = &amp;mut s;
+    m1.push('!');
+    println!("after mut borrow: {m1}");
+}</code></pre>
+        <div class="code-output">shared borrows: hello / hello
+after mut borrow: hello world!</div>
+      </div>
+    </article>
+
+    <!-- Section 4: Iterator Invalidation & Use-After-Free -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Real-World Bugs Caught: Iterator Invalidation &amp; Use-After-Free</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-iter">
+        <div class="stepper-head">
+          <span class="stepper-title">Scenario: Mutating While Iterating</span>
+          <span class="stepper-counter">Step 1 / 2</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Java Runtime Crash</button>
+          <button type="button" class="stepper-btn" role="tab">2. Rust Compile Error</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 222" width="100%" role="img" aria-label="Java ArrayList iterator invalidation throws ConcurrentModificationException at runtime when modCount diverges from expectedModCount">
+              <rect x="6" y="6" width="408" height="210" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="32" y="38" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#ffd1d1">for (String x : list) list.add("c");</text>
+
+              <rect x="20" y="64" width="174" height="64" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="32" y="84" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8b2626">list (ArrayList)</text>
+              <text x="32" y="102" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#5c2828">modCount: 3 (changed!)</text>
+              <text x="32" y="118" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#8b2626">May reallocate Object[]</text>
+
+              <rect x="226" y="64" width="174" height="64" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.6"/>
+              <text x="238" y="84" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">Iterator</text>
+              <text x="238" y="102" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#7c5222">expectedModCount: 2</text>
+              <text x="238" y="118" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#8b2626">3 &#8800; 2 &#8594; THROW!</text>
+
+              <rect x="20" y="144" width="380" height="54" rx="7" fill="#fdf0f0" stroke="#b54444" stroke-width="1.8"/>
+              <text x="210" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#8b2626">ConcurrentModificationException</text>
+              <text x="210" y="186" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#5c2828">Discovered only when this loop runs in prod!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Java (runtime):</strong> The code compiles cleanly, then throws <code>ConcurrentModificationException</code> on the next <code>itr.next()</code> call.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 222" width="100%" role="img" aria-label="Rust rejects vec.push inside for item in &amp;vec at compile time because shared borrow and mutable borrow overlap">
+              <rect x="6" y="6" width="408" height="210" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="32" y="38" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#a8e6b8">for item in &amp;vec { vec.push(...); }</text>
+
+              <rect x="20" y="64" width="174" height="64" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="32" y="84" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">for item in &amp;vec</text>
+              <text x="32" y="102" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#1e3563">holds shared &amp;vec</text>
+              <text x="32" y="118" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#46587b">active across loop body</text>
+
+              <rect x="226" y="64" width="174" height="64" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="238" y="84" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">vec.push(...)</text>
+              <text x="238" y="102" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#85450b">needs &amp;mut vec</text>
+              <text x="238" y="118" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#7c5222">conflicts with &amp;vec!</text>
+
+              <rect x="20" y="144" width="380" height="54" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#185227">CAUGHT AT COMPILE TIME (E0502)</text>
+              <text x="210" y="186" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">Zero runtime modCount check, zero crash!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rust (compile time):</strong> Simultaneous <code>&amp;vec</code> and <code>&amp;mut vec</code> cannot compile. Collect changes or push after the loop!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Java runtime vs. Rust compile-time</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <p><strong>Use-After-Free (C vs. Rust):</strong> In C, <code>free(ptr); printf("%s", ptr);</code> is silent Undefined Behavior. In Rust, moving <code>s1</code> into <code>s2</code> invalidates <code>s1</code> at compile time, and no reference may ever outlive its owner.</p>
+    </article>
+
+    <!-- Section 5: Lifetimes Visualized -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Lifetimes Visualized (<code>longest&lt;'a&gt;</code> &amp; <code>StrRef&lt;'a&gt;</code>)</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Lifetime parameter <code>'a</code> does <em>not</em> keep data alive longer. It simply labels the <strong>overlapping valid span</strong> so the compiler can verify a returned reference (or struct holding one) never dangles.</div>
+
+      <div class="svg-wrap" id="fig-lifetimes">
+        <svg viewBox="0 0 420 278" width="100%" role="img" aria-label="Lifetime overlap diagram: longest takes x and y with lifetime 'a (intersection of their valid spans) and returns a reference valid for 'a; StrRef&lt;'a&gt; must not outlive its borrowed string">
+          <rect x="6" y="6" width="408" height="266" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="210" y="28" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">LIFETIME 'a = VALID OVERLAP</text>
+
+          <!-- Timeline bars -->
+          <rect x="26" y="46" width="368" height="28" rx="5" fill="#eef2fb" stroke="#2c4980" stroke-width="1.4"/>
+          <text x="40" y="64" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#1e3563">x: &amp;str  (longer scope)</text>
+
+          <rect x="92" y="84" width="214" height="28" rx="5" fill="#fbf4e9" stroke="#c07320" stroke-width="1.4"/>
+          <text x="199" y="102" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#85450b">y: &amp;str (shorter)</text>
+
+          <!-- Highlighted intersection -->
+          <rect x="92" y="122" width="214" height="36" rx="6" fill="#eaf5ed" stroke="#3b8855" stroke-width="2"/>
+          <text x="199" y="139" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">'a  =  overlap of x &amp; y</text>
+          <text x="199" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#185227">returned &amp;'a str valid ONLY here!</text>
+
+          <!-- Vertical guide lines -->
+          <line x1="92" y1="74" x2="92" y2="122" stroke="#3b8855" stroke-width="1.4" stroke-dasharray="3,2"/>
+          <line x1="306" y1="74" x2="306" y2="122" stroke="#3b8855" stroke-width="1.4" stroke-dasharray="3,2"/>
+
+          <!-- StrRef<'a> -->
+          <rect x="20" y="176" width="380" height="80" rx="8" fill="#ffffff" stroke="#d8d1c2" stroke-width="1.4"/>
+          <text x="34" y="196" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">struct StrRef&lt;'a&gt; { reference: &amp;'a str }</text>
+          <rect x="34" y="206" width="160" height="36" rx="5" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="114" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">str_ref (Stack)</text>
+          <text x="114" y="236" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#46587b">must drop before 'a</text>
+          <line x1="194" y1="224" x2="232" y2="224" stroke="#3b8855" stroke-width="2"/>
+          <polygon points="228,220 236,224 228,228" fill="#3b8855"/>
+          <rect x="238" y="206" width="148" height="36" rx="5" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="312" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">"hello"</text>
+          <text x="312" y="236" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#7c5222">Heap or .rodata</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified longest&lt;'a&gt; + StrRef&lt;'a&gt;</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str {
+    if x.len() &gt; y.len() { x } else { y }
+}
+
+struct StrRef&lt;'a&gt; { reference: &amp;'a str }
+
+fn main() {
+    let a = String::from("alpha");
+    let b = "beta";
+    let winner = longest(&amp;a, b);
+    let holder = StrRef { reference: winner };
+    println!("longest = {:?}", holder.reference);
+}</code></pre>
+        <div class="code-output">longest = "alpha"</div>
+      </div>
+    </article>
+
+    <!-- Section 6: Misconceptions & Trace Exercises -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. Common Misconceptions &amp; 3 Trace Puzzles</h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+      <div class="terms-strip">
+        <div class="term-pill"><strong>"Manual memory management?"</strong> No: you don't write <code>free()</code>. The compiler inserts drops automatically.</div>
+        <div class="term-pill"><strong>"Lots of raw pointers?"</strong> No: safe Rust uses checked <code>&amp;T</code> / <code>&amp;mut T</code> and smart pointers (<code>Box</code>, <code>Rc</code>, <code>Arc</code>).</div>
+        <div class="term-pill"><strong>"Too complicated?"</strong> Think in 3 verbs: <strong>Own</strong> (default), <strong>Borrow</strong> (<code>&amp;</code>/<code>&amp;mut</code>), and <strong>Move</strong> (transfer).</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">3 Memory Trace Puzzles (tap to reveal step-by-step trace)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>Puzzle 1:</strong> Trace <code>let s1 = String::from("hello"); let len = calculate_length(&amp;s1); println!("{s1}: {len}");</code></span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><code>s1</code> owns Heap <code>"hello"</code>. <code>calculate_length</code> gets a stack borrow <code>s: &amp;String</code> pointing to <code>s1</code> (no move, no heap copy!). When it returns <code>5</code>, <code>s</code> drops without freeing anything. <code>s1</code> stays valid until <code>main</code> ends, then <code>len</code> and <code>s1</code> drop in LIFO order.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>Puzzle 2:</strong> Why does <code>let s1 = String::from("hello"); let s2 = s1.clone(); let s3 = s1;</code> compile?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>.clone()</code> allocates a <em>separate</em> Heap Buffer #2 for <code>s2</code>, leaving <code>s1</code> intact. Then <code>let s3 = s1;</code> moves Buffer #1 to <code>s3</code> (invalidating <code>s1</code>). On exit: <code>s3</code> frees #1, then <code>s2</code> frees #2.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>Puzzle 3:</strong> After <code>let r1 = &amp;s; let r2 = &amp;s; println!("{r1} {r2}");</code>, on what line does <code>s</code> become mutable again?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Immediately on the line <strong>after</strong> <code>println!</code>! Under Non-Lexical Lifetimes (NLL), plain references end at their last use rather than the closing <code>}</code>, so <code>s.push_str(" world");</code> compiles cleanly right after.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 7: Debugging Checklist, Summary Table & Patterns -->
+    <article class="section-card" id="sec-7">
+      <div class="section-head">
+        <h2>7. Debugging Checklist, Rules Summary &amp; Patterns</h2>
+        <span class="sec-num">&sect;7</span>
+      </div>
+
+      <div class="terms-strip">
+        <div class="term-pill"><strong>1. Who owns it?</strong> Was the binding already moved?</div>
+        <div class="term-pill"><strong>2. Borrow status?</strong> Frozen (<code>&amp;T</code>) or exclusively locked (<code>&amp;mut T</code>)?</div>
+        <div class="term-pill"><strong>3. Last use?</strong> Where does the borrow end (or <code>}</code> for <code>Drop</code> guards)?</div>
+        <div class="term-pill"><strong>4. What do you need?</strong> Mutating requires <code>&amp;mut</code> with zero overlapping borrows.</div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Concept</th><th>Java Mental Model</th><th>Rust Mental Model</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Variable</strong></td><td>Reference to heap object</td><td>Binding with ownership</td></tr>
+            <tr><td><strong>Assignment</strong></td><td>Copy reference</td><td>Move ownership (or <code>Copy</code> / <code>.clone()</code>)</td></tr>
+            <tr><td><strong>Function Arg</strong></td><td>Pass reference by value</td><td>Move, copy, or borrow (<code>&amp;</code> / <code>&amp;mut</code>)</td></tr>
+            <tr><td><strong>Deallocation</strong></td><td>GC (non-deterministic pause)</td><td>Deterministic LIFO drop at scope end</td></tr>
+            <tr><td><strong>Aliasing</strong></td><td>Allowed freely</td><td>Checked statically (<code>&amp;</code> XOR <code>&amp;mut</code>)</td></tr>
+            <tr><td><strong>Null</strong></td><td><code>null</code> everywhere</td><td><code>Option&lt;T&gt;</code> (exhaustive match)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> 3 Everyday Patterns (borrow, &amp;mut, consuming fluent builder)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn takes_borrow(s: &amp;str) { println!("borrowed: {s}"); }
+fn append_world(s: &amp;mut String) { s.push_str(", world!"); }
+
+struct Config { host: String, port: u16 }
+impl Config {
+    fn new() -&gt; Self { Config { host: String::new(), port: 0 } }
+    fn with_host(mut self, h: &amp;str) -&gt; Self { self.host = h.to_string(); self }
+    fn with_port(mut self, p: u16) -&gt; Self { self.port = p; self }
+}
+
+fn main() {
+    let mut s = String::from("hello");
+    takes_borrow(&amp;s);
+    append_world(&amp;mut s);
+    println!("updated: {s}");
+    let cfg = Config::new().with_host("localhost").with_port(8080);
+    println!("config: {}:{}", cfg.host, cfg.port);
+}</code></pre>
+        <div class="code-output">borrowed: hello
+updated: hello, world!
+config: localhost:8080</div>
+      </div>
+
+      <div class="callout-note"><strong>Tools for mastery:</strong> Use <strong><code>cargo expand</code></strong> to inspect generated macro/derive code (and <code>cargo rustc -- --emit=mir</code> or <code>cargo-show-asm</code> to inspect monomorphized output), lean on <strong><code>rust-analyzer</code></strong> inline type/lifetime hints, sketch Stack vs. Heap separately, and read borrow-checker errors bottom-to-top (they underline both the borrow site and the conflict).</div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; LIFO Drop Order</div>
+        <div class="ex-q">If <code>let s2 = String::from("hi");</code> is followed by <code>let ref1 = &amp;s2;</code>, which drops first at scope exit?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>s2</code> drops first, then <code>ref1</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>ref1</code> drops first, then <code>s2</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Both await the tracing GC.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Order is random at runtime.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Rust drops locals in LIFO (reverse declaration) order, so <code>ref1</code> always leaves scope before the owner <code>s2</code> frees the heap buffer.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Move vs. Clone</div>
+        <div class="ex-q">How many heap allocations occur across <code>let s1 = String::from("hi"); let s2 = s1; let s3 = s2.clone();</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>1 heap allocation total.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>3 heap allocations total.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>2 heap allocations total.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>0 heap allocations total.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p><code>String::from</code> allocates buffer #1, the move to <code>s2</code> copies only the 24B stack handle (0 allocs), and <code>.clone()</code> allocates buffer #2.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Borrowing Law</div>
+        <div class="ex-q">Which combination of active borrows to the same value is allowed simultaneously?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Multiple shared <code>&amp;T</code> refs.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>One <code>&amp;T</code> plus one <code>&amp;mut T</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Two overlapping <code>&amp;mut T</code> refs.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>One <code>&amp;mut T</code> while reading owner.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>At any instant, you may hold any number of shared <code>&amp;T</code> references OR a single exclusive <code>&amp;mut T</code> reference, never both.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Non-Lexical Lifetimes</div>
+        <div class="ex-q">Under NLL, when does a plain shared borrow <code>let r1 = &amp;s;</code> normally end?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Only at program exit.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>When the GC runs next.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Always at the closing <code>}</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>At <code>r1</code>'s last use point.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Plain references don't implement <code>Drop</code>, so NLL ends their borrow right after their final use, immediately unlocking mutation on <code>s</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Iterator Invalidation</div>
+        <div class="ex-q">Why does Java throw <code>ConcurrentModificationException</code> inside <code>for (String x : list) list.add("c");</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>modCount != expectedModCount</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>ArrayList</code> forbids strings.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Compile-time borrow check.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Null pointer in <code>list.add</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Modifying the list increments <code>modCount</code>; the iterator detects the mismatch at runtime and fails fast with <code>ConcurrentModificationException</code>. Rust rejects the equivalent loop at compile time.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Lifetime Meaning</div>
+        <div class="ex-q">What does <code>fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str</code> tell the compiler?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Extend <code>y</code> to match <code>x</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Result valid for overlap <code>'a</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Clone both strings on heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Promote result to <code>'static</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>Lifetimes never alter runtime storage; <code>'a</code> constrains the returned reference to live no longer than the overlapping valid region of <code>x</code> and <code>y</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Struct Lifetime</div>
+        <div class="ex-q">For <code>struct StrRef&lt;'a&gt; { reference: &amp;'a str }</code>, which rule must hold?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>reference</code> lives on heap only.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>StrRef</code> owns the string bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>StrRef</code> cannot outlive <code>'a</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>StrRef</code> disables <code>Drop</code> rules.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>A struct storing a borrowed reference cannot live longer than the data it points to, preventing dangling fields.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Tooling</div>
+        <div class="ex-q">Which tool expands Rust macros and <code>#[derive(...)]</code> attributes into plain readable source code?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>cargo fmt</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>cargo clippy</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>cargo test --doc</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>cargo expand</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>cargo expand</code> reveals macro and derive expansions directly; pair it with <code>cargo rustc -- --emit=mir</code> or <code>cargo-show-asm</code> to inspect lowered code.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-memory-management.html">&larr; Topic 3.1: Memory Architecture</a>
+      <a href="index.html">Day 03 Hub (2/7 Live)</a>
+      <a href="index.html">Next: Topic 3.2 (Ownership &amp; Moves) &rarr;</a>
+    </nav>
+
+    <p class="disc">Mobile-first Aquascope steppers with tap-to-zoom lightbox. Systems-oriented Rust notes for Java &amp; Python engineers.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

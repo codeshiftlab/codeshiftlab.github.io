@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 3.1: Memory Architecture &amp; Management &middot; Day 03</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 03</a>
+        <span>&middot;</span>
+        <span>Topic 3.1</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="07-java-developers-visual-guide.html">Visual Guide (3.7) &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 03 &middot; Topic 3.1 (Visual Pair with 3.7) &middot; Mobile-First Aquascope</div>
+      <h1>Memory Architecture &amp; <span class="accent">Management</span></h1>
+      <p class="hero-intro">How operating systems lay out your running binary (<code>Stack</code>, <code>Heap</code>, <code>Data/BSS</code>, <code>.rodata</code>, <code>.text</code>), why Rust beats both manual frees and tracing garbage collection, and the Three Rules of Ownership. Every diagram is portrait-proportioned for crisp phone reading with tap-to-zoom.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Interactive Steppers</span>
+        <span class="meta-pill">7 Mobile SVG Frames</span>
+        <span class="meta-pill">3 Self-Checks</span>
+        <span class="meta-pill accent">Paired with Topic 3.7 + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="callout-note"><strong>Visual learner or coming from Java?</strong> Jump straight to the paired interactive guide <a href="07-java-developers-visual-guide.html"><strong>Topic 3.7: Visual Ownership &amp; Borrowing Guide</strong></a> anytime to step through <a href="07-java-developers-visual-guide.html#stepper-move">Moves vs. Clones</a>, <a href="07-java-developers-visual-guide.html#stepper-borrow">Shared &amp; Exclusive Borrows</a>, and <a href="07-java-developers-visual-guide.html#fig-lifetimes">Lifetimes</a> frame by frame.</div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 3.1</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Virtual Address Space (Interactive Map)</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Stack Handles vs. Heap Buffers</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>3 Memory Paradigms (Interactive Stepper)</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>The Three Rules of Ownership</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Anatomy of Program Memory</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> When your binary launches, the OS gives it a virtual address space divided into 5 zones. Fast, short-lived call frames grow <strong>down</strong> from the top (<code>Stack</code>); flexible, long-lived buffers grow <strong>up</strong> from below (<code>Heap</code>).</div>
+
+      <!-- Interactive Stepper 1: Program Memory Segments -->
+      <div class="svg-stepper" id="stepper-mem">
+        <div class="stepper-head">
+          <span class="stepper-title">Interactive Map: Virtual Address Space</span>
+          <span class="stepper-counter">Step 1 / 4</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Stack</button>
+          <button type="button" class="stepper-btn" role="tab">2. Heap</button>
+          <button type="button" class="stepper-btn" role="tab">3. Static &amp; Code</button>
+          <button type="button" class="stepper-btn" role="tab">4. Live Rust Example</button>
+        </div>
+        <div class="stepper-frame">
+          <!-- Frame 1: Stack highlighted -->
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 368" width="100%" role="img" aria-label="Virtual address space highlighting Stack segment at high memory growing downward">
+              <rect x="6" y="6" width="408" height="356" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="27" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5d584f">HIGH MEMORY ADDRESS</text>
+
+              <rect x="20" y="38" width="380" height="84" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="2.4"/>
+              <text x="36" y="60" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#1e3563">STACK (grows downward &#8595;)</text>
+              <text x="36" y="80" font-family="JetBrains Mono, monospace" font-size="10.1" fill="#2c4980">Call frames, locals, parameters</text>
+              <text x="36" y="97" font-family="JetBrains Mono, monospace" font-size="10.1" fill="#2c4980">Fixed size at compile time (sub rsp, N)</text>
+              <text x="36" y="114" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1e3563">Speed: sub-nanosecond bump!</text>
+
+              <text x="210" y="140" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#2c4980">&#8595;   free space   &#8593;</text>
+
+              <rect x="20" y="150" width="380" height="60" rx="8" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="177" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600" fill="#8b8478">Heap (grows upward &#8593;)</text>
+              <text x="36" y="196" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8b8478">Dynamic buffers (malloc / jemalloc)</text>
+
+              <rect x="20" y="218" width="380" height="36" rx="7" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="241" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8478">Data &amp; BSS (static globals)</text>
+
+              <rect x="20" y="260" width="380" height="36" rx="7" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="283" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8478">.rodata (string literals &amp;'static str)</text>
+
+              <rect x="20" y="302" width="380" height="34" rx="7" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="324" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8478">.text (compiled machine code)</text>
+
+              <text x="210" y="354" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#5d584f">LOW MEMORY ADDRESS</text>
+            </svg>
+            <div class="stepper-caption"><strong>Focus: Stack.</strong> Default thread stacks are 2&ndash;8 MB. Entering a function bumps the stack pointer down; returning pops it back up instantly.</div>
+          </div>
+
+          <!-- Frame 2: Heap highlighted -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 368" width="100%" role="img" aria-label="Virtual address space highlighting Heap segment growing upward">
+              <rect x="6" y="6" width="408" height="356" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="27" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5d584f">HIGH MEMORY ADDRESS</text>
+
+              <rect x="20" y="38" width="380" height="58" rx="8" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="65" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600" fill="#8b8478">Stack (grows downward &#8595;)</text>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8b8478">Fixed-size frames &amp; metadata handles</text>
+
+              <text x="210" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#9a5514">&#8595;   free space   &#8593;</text>
+
+              <rect x="20" y="124" width="380" height="86" rx="8" fill="#fbf4e9" stroke="#c07320" stroke-width="2.4"/>
+              <text x="36" y="147" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#85450b">HEAP (grows upward &#8593;)</text>
+              <text x="36" y="167" font-family="JetBrains Mono, monospace" font-size="10.1" fill="#7c5222">Dynamically sized, long-lived buffers</text>
+              <text x="36" y="184" font-family="JetBrains Mono, monospace" font-size="10.1" fill="#7c5222">Allocator: malloc / jemalloc / mimalloc</text>
+              <text x="36" y="201" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#85450b">Tradeoff: pointer indirection + cache misses</text>
+
+              <rect x="20" y="218" width="380" height="36" rx="7" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="241" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8478">Data &amp; BSS (static globals)</text>
+
+              <rect x="20" y="260" width="380" height="36" rx="7" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="283" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8478">.rodata (string literals &amp;'static str)</text>
+
+              <rect x="20" y="302" width="380" height="34" rx="7" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="324" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8478">.text (compiled machine code)</text>
+
+              <text x="210" y="354" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#5d584f">LOW MEMORY ADDRESS</text>
+            </svg>
+            <div class="stepper-caption"><strong>Focus: Heap.</strong> Holds the backing byte arrays for <code>String</code>, <code>Vec&lt;T&gt;</code>, <code>Box&lt;T&gt;</code>, and <code>HashMap</code>. Flexible size, bounded by RAM + swap.</div>
+          </div>
+
+          <!-- Frame 3: Data/BSS, .rodata, .text -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 368" width="100%" role="img" aria-label="Virtual address space highlighting Data/BSS, .rodata, and .text segments at low memory">
+              <rect x="6" y="6" width="408" height="356" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="27" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#5d584f">HIGH MEMORY ADDRESS</text>
+
+              <rect x="20" y="38" width="380" height="52" rx="8" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="68" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#8b8478">Stack (call frames &amp; handles)</text>
+
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8b8478">&#8595;   free space   &#8593;</text>
+
+              <rect x="20" y="114" width="380" height="52" rx="8" fill="#f3f0e9" stroke="#d8d1c2" stroke-width="1.2"/>
+              <text x="36" y="144" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#8b8478">Heap (dynamic allocations)</text>
+
+              <rect x="20" y="176" width="380" height="48" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="2"/>
+              <text x="36" y="197" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#185227">Data &amp; BSS Segments</text>
+              <text x="36" y="214" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#185227">static / static mut globals (entire program life)</text>
+
+              <rect x="20" y="232" width="380" height="50" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="2"/>
+              <text x="36" y="254" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#1e3563">.rodata (Read-Only Data)</text>
+              <text x="36" y="271" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#1e3563">"Hello" literals (&amp;'static str), const tables</text>
+
+              <rect x="20" y="290" width="380" height="44" rx="8" fill="#fbf4e9" stroke="#9a5514" stroke-width="2"/>
+              <text x="36" y="310" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#85450b">.text (Read-Only &amp; Executable)</text>
+              <text x="36" y="326" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#85450b">Compiled CPU instructions for your binary</text>
+
+              <text x="210" y="354" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#5d584f">LOW MEMORY ADDRESS</text>
+            </svg>
+            <div class="stepper-caption"><strong>Focus: Static &amp; Code.</strong> String literals like <code>"Hello"</code> live directly inside <code>.rodata</code> inside the executable binary with <strong>zero heap allocation</strong>!</div>
+          </div>
+
+          <!-- Frame 4: Full Live Pointer Map -->
+          <div class="step-panel">
+            <svg viewBox="0 0 420 364" width="100%" role="img" aria-label="Live Rust variables pointing across Stack, Heap, and .rodata: String handle points to Heap buffer, &amp;'static str points to .rodata">
+              <rect x="6" y="6" width="408" height="352" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="27" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">WHERE 3 RUST VARIABLES LIVE</text>
+
+              <!-- Stack frame -->
+              <rect x="18" y="40" width="384" height="126" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="30" y="58" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">STACK (main frame)</text>
+              <rect x="30" y="66" width="110" height="38" rx="5" fill="#ffffff" stroke="#7d97cc"/>
+              <text x="85" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">n: i32</text>
+              <text x="85" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#524d44">42 (4 B)</text>
+
+              <rect x="150" y="66" width="240" height="42" rx="5" fill="#ffffff" stroke="#c07320" stroke-width="1.4"/>
+              <text x="162" y="83" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="700" fill="#85450b">s: String (24 B handle)</text>
+              <text x="162" y="99" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#524d44">ptr | len: 5 | cap: 5</text>
+
+              <rect x="30" y="116" width="360" height="40" rx="5" fill="#ffffff" stroke="#3b8855" stroke-width="1.4"/>
+              <text x="42" y="133" font-family="JetBrains Mono, monospace" font-size="9.3" font-weight="700" fill="#185227">lit: &amp;'static str (16 B fat ptr)</text>
+              <text x="42" y="149" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#524d44">ptr (to .rodata) | len: 5</text>
+
+              <!-- Arrow s -> Heap -->
+              <path d="M 280 108 L 280 186" stroke="#c07320" stroke-width="2.1" fill="none"/>
+              <polygon points="275,182 280,192 285,182" fill="#c07320"/>
+              <text x="290" y="178" font-family="JetBrains Mono, monospace" font-size="8.3" font-weight="700" fill="#85450b">owns heap</text>
+
+              <!-- Heap -->
+              <rect x="18" y="194" width="384" height="68" rx="8" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="30" y="213" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">HEAP (dynamic buffer)</text>
+              <rect x="30" y="222" width="180" height="30" rx="5" fill="#ffffff" stroke="#d99a56"/>
+              <text x="120" y="241" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#85450b">"h" "e" "l" "l" "o"</text>
+              <text x="224" y="241" font-family="JetBrains Mono, monospace" font-size="9.0" fill="#7c5222">Freed when s drops!</text>
+
+              <!-- Arrow lit -> .rodata -->
+              <path d="M 105 156 L 105 280" stroke="#3b8855" stroke-width="2.1" stroke-dasharray="4,3" fill="none"/>
+              <polygon points="100,276 105,286 110,276" fill="#3b8855"/>
+
+              <!-- .rodata -->
+              <rect x="18" y="288" width="384" height="58" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="30" y="307" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">.rodata (baked into binary)</text>
+              <rect x="30" y="314" width="144" height="24" rx="4" fill="#ffffff" stroke="#5fa675"/>
+              <text x="102" y="330" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">"Hello" (RO)</text>
+              <text x="186" y="330" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#185227">Never freed; lives forever</text>
+            </svg>
+            <div class="stepper-caption"><strong>Big picture:</strong> Primitives live inline on the stack. <code>String</code> puts a 24B handle on the stack pointing to the heap. <code>&amp;'static str</code> points directly into <code>.rodata</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Mobile-first portrait view</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Stack vs. Heap &amp; Verified Handle Sizes</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Attribute</th><th>Stack Memory</th><th>Heap Memory</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Allocation Speed</strong></td><td>Instant (<code>sub rsp, N</code>)</td><td>Slower (free lists / OS syscalls)</td></tr>
+            <tr><td><strong>Deallocation</strong></td><td>Automatic on return (pop)</td><td>Explicit free, GC, or RAII <code>Drop</code></td></tr>
+            <tr><td><strong>Size Limits</strong></td><td>Fixed (2&ndash;8 MB default stack)</td><td>Available RAM + virtual swap</td></tr>
+            <tr><td><strong>Cache Pattern</strong></td><td>Contiguous, L1/L2 friendly</td><td>Pointer chasing, cache misses</td></tr>
+            <tr><td><strong>What Lives Here</strong></td><td>Primitives, <code>[T; N]</code>, fixed structs, <strong>handles</strong></td><td>Backing buffers for <code>Vec</code>, <code>String</code>, <code>Box</code>, <code>HashMap</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified stack handle sizes (64-bit Apple Silicon, rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::collections::HashMap;
+use std::mem::size_of;
+
+fn main() {
+    let lit: &amp;'static str = "Hello";
+    let owned = String::from("hello");
+    let vec = vec![1, 2, 3];
+    let boxed = Box::new(42_i64);
+    println!("&amp;'static str = {} B (data in .rodata: {lit})", size_of::&lt;&amp;'static str&gt;());
+    println!("String handle = {} B (len={}, cap={})", size_of::&lt;String&gt;(), owned.len(), owned.capacity());
+    println!("Vec&lt;i32&gt; handle = {} B (len={}, cap={})", size_of::&lt;Vec&lt;i32&gt;&gt;(), vec.len(), vec.capacity());
+    println!("Box&lt;i64&gt; handle = {} B (*boxed={boxed})", size_of::&lt;Box&lt;i64&gt;&gt;());
+    println!("HashMap handle = {} B", size_of::&lt;HashMap&lt;String, i32&gt;&gt;());
+}</code></pre>
+        <div class="code-output">&amp;'static str = 16 B (data in .rodata: Hello)
+String handle = 24 B (len=5, cap=5)
+Vec&lt;i32&gt; handle = 24 B (len=3, cap=3)
+Box&lt;i64&gt; handle = 8 B (*boxed=42)
+HashMap handle = 48 B</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Three Paradigms of Memory Management</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Every language picks a tradeoff between <strong>speed</strong>, <strong>safety</strong>, and <strong>predictability</strong>. Rust gets C-like speed and Java-like safety by moving the tracking work from runtime to <strong>compile time</strong>.</div>
+
+      <!-- Interactive Stepper 2: 3 Memory Paradigms -->
+      <div class="svg-stepper" id="stepper-paradigms">
+        <div class="stepper-head">
+          <span class="stepper-title">Compare: 3 Memory Paradigms</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Manual (C/C++)</button>
+          <button type="button" class="stepper-btn" role="tab">2. Tracing GC (Java)</button>
+          <button type="button" class="stepper-btn" role="tab">3. Ownership (Rust)</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 218" width="100%" role="img" aria-label="Manual memory management in C and C++: fast and zero overhead, but risks memory leak, dangling pointer, and double free">
+              <rect x="6" y="6" width="408" height="206" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="44" rx="8" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.8"/>
+              <text x="210" y="40" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700" fill="#8b2626">MANUAL (C, C++)</text>
+              <text x="210" y="56" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#5c2828">malloc / free   or   new / delete</text>
+
+              <rect x="20" y="76" width="380" height="36" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+              <text x="34" y="99" font-family="JetBrains Mono, monospace" font-size="10.1" font-weight="700" fill="#185227">+ Fast, tiny footprint, zero GC pauses</text>
+
+              <rect x="20" y="122" width="380" height="24" rx="5" fill="#fdf0f0" stroke="#e5b9b9" stroke-width="1"/>
+              <text x="34" y="138" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8b2626">Forget free() &#8594; Memory Leak</text>
+              <rect x="20" y="150" width="380" height="24" rx="5" fill="#fdf0f0" stroke="#e5b9b9" stroke-width="1"/>
+              <text x="34" y="166" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8b2626">Free too early &#8594; Use-After-Free (UB)</text>
+              <rect x="20" y="178" width="380" height="24" rx="5" fill="#fdf0f0" stroke="#e5b9b9" stroke-width="1"/>
+              <text x="34" y="194" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#8b2626">Free twice &#8594; Double Free exploit</text>
+            </svg>
+            <div class="stepper-caption"><strong>Manual management:</strong> Full control and zero runtime tax, but a single mismatched <code>free()</code> creates crashes or security bugs.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 218" width="100%" role="img" aria-label="Tracing garbage collection in Java, Go, Python, C#: safe from dangling pointers, but incurs stop-the-world pauses and 2x to 3x memory overhead">
+              <rect x="6" y="6" width="408" height="206" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="44" rx="8" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.8"/>
+              <text x="210" y="40" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700" fill="#85450b">TRACING GC (Java, Go, Python, C#)</text>
+              <text x="210" y="56" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#7c5222">Runtime collector scans reachability graph</text>
+
+              <rect x="20" y="76" width="380" height="36" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+              <text x="34" y="99" font-family="JetBrains Mono, monospace" font-size="10.1" font-weight="700" fill="#185227">+ Memory safe; no dangling pointers</text>
+
+              <rect x="20" y="122" width="380" height="36" rx="5" fill="#fbf4e9"/>
+              <text x="34" y="138" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">- Stop-the-World GC pauses</text>
+              <text x="34" y="152" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">Hard for kernels, audio, games, real-time</text>
+
+              <rect x="20" y="164" width="380" height="36" rx="5" fill="#fbf4e9"/>
+              <text x="34" y="180" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">- 2x to 3x resident memory bloat</text>
+              <text x="34" y="194" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">Needs headroom to avoid constant GC cycles</text>
+            </svg>
+            <div class="stepper-caption"><strong>Tracing GC:</strong> Great developer ergonomics and memory safety, paid for at runtime with collector pauses and extra RAM headroom.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 218" width="100%" role="img" aria-label="Rust Ownership and RAII: compiler tracks lifetimes statically, auto-drops at scope end with zero runtime overhead and deterministic safety">
+              <rect x="6" y="6" width="408" height="206" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="44" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="2"/>
+              <text x="210" y="40" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700" fill="#185227">OWNERSHIP &amp; RAII (Rust)</text>
+              <text x="210" y="56" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#185227">Compiler proves lifetimes statically</text>
+
+              <rect x="20" y="76" width="380" height="34" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+              <text x="34" y="98" font-family="JetBrains Mono, monospace" font-size="9.9" font-weight="700" fill="#185227">+ Deterministic cleanup at scope end</text>
+
+              <rect x="20" y="116" width="380" height="34" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+              <text x="34" y="138" font-family="JetBrains Mono, monospace" font-size="9.9" font-weight="700" fill="#1e3563">+ Zero GC pauses &amp; tiny RAM footprint</text>
+
+              <rect x="20" y="156" width="380" height="44" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+              <text x="34" y="175" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">Tradeoff: steeper learning curve upfront</text>
+              <text x="34" y="191" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">Compile-time checks replace runtime bugs!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Ownership &amp; RAII:</strong> Free memory is inserted at exact scope boundaries by the compiler. Zero GC thread, zero manual <code>free()</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Step through all 3 paradigms</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. The Three Rules of Ownership</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="terms-strip">
+        <div class="term-pill"><strong>Rule 1:</strong> Every value in Rust has an <strong>owner</strong>.</div>
+        <div class="term-pill"><strong>Rule 2:</strong> There can only be <strong>one owner at a time</strong>.</div>
+        <div class="term-pill"><strong>Rule 3:</strong> When the owner goes out of scope, the value is <strong>dropped</strong> and freed automatically.</div>
+      </div>
+
+      <p>Ready to <em>see</em> these rules in motion? Continue directly into the paired visual guide:</p>
+      <div class="terms-strip">
+        <a class="term-pill" href="07-java-developers-visual-guide.html#stepper-move" style="text-decoration:none;color:var(--blue);"><strong>&rarr; Topic 3.7:</strong> Move vs. Clone Stepper</a>
+        <a class="term-pill" href="07-java-developers-visual-guide.html#stepper-borrow" style="text-decoration:none;color:var(--blue);"><strong>&rarr; Topic 3.7:</strong> Borrowing &amp; NLL Stepper</a>
+        <a class="term-pill" href="07-java-developers-visual-guide.html#fig-lifetimes" style="text-decoration:none;color:var(--blue);"><strong>&rarr; Topic 3.7:</strong> Lifetime Overlap Diagram</a>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (3, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Where does the text of a string literal <code>"Hello"</code> live at runtime?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">In the read-only data segment (<code>.rodata</code>) baked into the executable binary, with zero heap allocation.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>size_of::&lt;String&gt;()</code> always 24 bytes even for a 10 MB string?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>String</code> on the stack is just a fixed 3-word metadata handle <code>(ptr, len, cap)</code> pointing to the 10 MB buffer on the heap.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What happens if a C program calls <code>free(ptr)</code> twice on the same allocation?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">A <strong>double free</strong> bug (heap corruption and a critical security exploit). Rust prevents this because only one owner exists to drop the buffer.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Stack Growth</div>
+        <div class="ex-q">In a typical virtual address space, which directions do the Stack and Heap grow?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Both grow upward together.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Stack upward; Heap downward.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Stack downward; Heap upward.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Both live inside <code>.rodata</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>The Stack starts at high addresses and grows downward, while the Heap sits lower and grows upward toward the open gap between them.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Binary Segments</div>
+        <div class="ex-q">Where are compiled CPU instructions stored in a running executable?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>.text</code> (RO/exec).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>The <code>.rodata</code> segment.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>The Heap allocator pool.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>The Data &amp; BSS segment.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>.text</code> holds read-only, executable machine code; <code>.rodata</code> holds read-only constants and string literals.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Stack Handle Size</div>
+        <div class="ex-q">On a 64-bit machine, what are the stack sizes of <code>String</code>, <code>Vec&lt;i32&gt;</code>, and <code>Box&lt;i64&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>8 B, 8 B, and 24 B.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>16 B, 16 B, and 8 B.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>All depend on element count.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>24 B, 24 B, and 8 B.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>String</code> and <code>Vec&lt;T&gt;</code> store <code>(ptr, len, cap)</code> = 24 bytes; <code>Box&lt;i64&gt;</code> stores a single 8-byte pointer on the stack.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; String Literals</div>
+        <div class="ex-q">How many heap allocations occur for <code>let lit: &amp;'static str = "Hello";</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>One 5-byte heap allocation.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Zero (stored in <code>.rodata</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>One 16-byte heap allocation.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>One per loop iteration.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>String literals are embedded directly inside the binary's <code>.rodata</code> segment; <code>lit</code> is just a 16-byte fat pointer on the stack.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Manual Safety Risks</div>
+        <div class="ex-q">Which bug happens when a C program keeps reading memory after calling <code>free(ptr)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Use-after-free bug.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Stop-the-World GC pause.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Stack frame overflow.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Immutable binding error.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Reading freed memory is a use-after-free (undefined behavior). Rust's borrow checker blocks references from outliving their owner.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Tracing GC Tradeoff</div>
+        <div class="ex-q">Why do tracing GCs typically keep 2x&ndash;3x the live dataset size in resident memory?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Every int uses 32 bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>To avoid constant GC cycles.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>They copy <code>.text</code> twice.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>They never reclaim strings.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>Tracing collectors need breathing room between collection passes; tight heap limits trigger frequent, costly GC cycles.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Cache Locality</div>
+        <div class="ex-q">Why is Stack access generally faster than Heap access?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Stack uses GPU registers.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Heap disables CPU caches.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Contiguous, L1/L2 friendly.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Stack skips virtual memory.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Stack frames sit contiguously in hot L1/L2 cache lines and allocate via a single pointer adjustment, with no pointer chasing.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Ownership Rules</div>
+        <div class="ex-q">Which statement accurately states Rust's core ownership invariant?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Values share two owners max.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>GC frees out-of-scope values.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Callers invoke <code>free()</code> manually.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>One owner; auto-dropped.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Each value has exactly one owner at a time, and when that owner leaves scope, Rust automatically drops and reclaims it.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="../day02/08-exercise-enhancements.html">&larr; Topic 2.8: Day 02 Finale</a>
+      <a href="index.html">Day 03 Hub</a>
+      <a href="07-java-developers-visual-guide.html">Paired Visual Guide: Topic 3.7 &rarr;</a>
+    </nav>
+
+    <p class="disc">Mobile-first Aquascope diagrams built for zero-pan reading and tap-to-zoom clarity. Systems-oriented Rust notes for Java &amp; Python engineers.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

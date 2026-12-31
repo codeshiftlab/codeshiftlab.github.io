@@ -192,24 +192,44 @@
     });
   }
 
-  // 8. Click-to-zoom lightbox for inline SVGs
+  // 8. Click-to-zoom lightbox for inline SVGs (works for static SVGs + steppers)
   const lb = document.createElement("div");
   lb.className = "img-lightbox";
-  lb.innerHTML = `<button type="button" class="img-lightbox-close" aria-label="Close">&times;</button><div class="img-lightbox-stage"></div>`;
+  lb.innerHTML = `<button type="button" class="img-lightbox-close" aria-label="Close">&times;</button><div class="img-lightbox-stage"></div><div class="img-lightbox-tip">Pinch or scroll to zoom &middot; Tap outside to close</div>`;
   document.body.appendChild(lb);
   const stage = lb.querySelector(".img-lightbox-stage");
   const closeLb = () => { lb.classList.remove("open"); stage.innerHTML = ""; document.body.style.overflow = ""; };
 
+  const openSvgLightbox = (svg) => {
+    stage.innerHTML = "";
+    const clone = svg.cloneNode(true);
+    const vb = (clone.getAttribute("viewBox") || "").split(/\s+/).map(Number);
+    const ratio = vb.length === 4 && vb[3] > 0 ? vb[2] / vb[3] : 1.5;
+    if (ratio < 1.25) {
+      // Portrait / mobile-first SVG: fit cleanly to screen width & height
+      clone.style.width = "min(560px, 90vw)";
+    } else {
+      clone.style.width = "min(980px, 92vw)";
+    }
+    clone.style.height = "auto";
+    clone.style.display = "block";
+    clone.style.cursor = "default";
+    stage.appendChild(clone);
+    lb.classList.add("open");
+    document.body.style.overflow = "hidden";
+  };
+
   document.addEventListener("click", (e) => {
-    const svg = e.target.closest(".svg-wrap svg");
+    const svg = e.target.closest(".svg-wrap svg, .step-panel.active svg");
     if (svg) {
-      stage.innerHTML = "";
-      const clone = svg.cloneNode(true);
-      clone.style.width = "min(980px, 90vw)";
-      clone.style.cursor = "default";
-      stage.appendChild(clone);
-      lb.classList.add("open");
-      document.body.style.overflow = "hidden";
+      openSvgLightbox(svg);
+      return;
+    }
+    const hint = e.target.closest(".svg-zoom-hint");
+    if (hint) {
+      const container = hint.closest(".svg-wrap, .svg-stepper");
+      const targetSvg = container && container.querySelector(".step-panel.active svg, svg");
+      if (targetSvg) openSvgLightbox(targetSvg);
     }
   });
   lb.addEventListener("click", (e) => {
@@ -217,5 +237,33 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && lb.classList.contains("open")) closeLb();
+  });
+
+  // 9. Interactive Aquascope step-by-step diagram steppers
+  document.querySelectorAll(".svg-stepper").forEach(stepper => {
+    const tabs = [...stepper.querySelectorAll(".stepper-btn")];
+    const panels = [...stepper.querySelectorAll(".step-panel")];
+    const counter = stepper.querySelector(".stepper-counter");
+    const prevBtn = stepper.querySelector("[data-step-nav='prev']");
+    const nextBtn = stepper.querySelector("[data-step-nav='next']");
+    if (!tabs.length || !panels.length) return;
+
+    let idx = Math.max(0, tabs.findIndex(t => t.classList.contains("active")));
+    const setStep = (next) => {
+      idx = Math.max(0, Math.min(panels.length - 1, next));
+      tabs.forEach((t, i) => {
+        t.classList.toggle("active", i === idx);
+        t.setAttribute("aria-selected", String(i === idx));
+      });
+      panels.forEach((p, i) => p.classList.toggle("active", i === idx));
+      if (counter) counter.textContent = `Step ${idx + 1} / ${panels.length}`;
+      if (prevBtn) prevBtn.disabled = idx === 0;
+      if (nextBtn) nextBtn.disabled = idx === panels.length - 1;
+    };
+
+    tabs.forEach((t, i) => t.addEventListener("click", () => setStep(i)));
+    if (prevBtn) prevBtn.addEventListener("click", () => setStep(idx - 1));
+    if (nextBtn) nextBtn.addEventListener("click", () => setStep(idx + 1));
+    setStep(idx);
   });
 })();
