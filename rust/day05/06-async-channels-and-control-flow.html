@@ -228,7 +228,7 @@ async fn main() {
               <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
               <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5c2828">Some(msg) = rx.recv() &#8594; None when closed</text>
               <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b2626">No active branch left &#8594; RUNTIME PANIC!</text>
-              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Fix: always add `else =&gt; break`</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Fix: always add else =&gt; break</text>
             </svg>
             <div class="stepper-caption"><strong>Trap #1:</strong> A pattern-guarded branch disables once it returns <code>None</code>. Without <code>else =&gt; break</code>, <code>select!</code> panics when all branches disable.</div>
           </div>
@@ -456,7 +456,7 @@ mod tests {
 
     <nav class="ch-nav" aria-label="Topic Navigation">
       <a href="05-async-basics.html">&larr; Topic 5.5: Async Basics</a>
-      <a href="index.html">Module 05 Hub (7/8 Live)</a>
+      <a href="index.html">Module 05 Hub (8/8 Complete)</a>
       <a href="07-async-pitfalls-and-cancellation.html">Next: Topic 5.7 (Async Pitfalls) &rarr;</a>
     </nav>
 

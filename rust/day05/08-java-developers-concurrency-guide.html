@@ -306,7 +306,7 @@ match mutex.lock() {
             <tr><td><strong>CPU thread pool</strong></td><td><code>ExecutorService</code> / ForkJoinPool</td><td><code>rayon</code> (<code>par_iter()</code>)</td></tr>
             <tr><td><strong>Async / virtual threads</strong></td><td><code>CompletableFuture</code> / Virtual Threads</td><td><code>tokio::spawn()</code> + <code>async</code>/<code>.await</code></td></tr>
             <tr><td><strong>Shared state</strong></td><td><code>synchronized</code> blocks</td><td><code>Arc&lt;Mutex&lt;T&gt;&gt;</code> / <code>Arc&lt;RwLock&lt;T&gt;&gt;</code></td></tr>
-            <tr><td><strong>Atomics</strong></td><td><code>j.u.c.atomic.Atomic*</code></td><td><code>std::sync::atomic</code></td></tr>
+            <tr><td><strong>Atomics</strong></td><td><code>java.util.concurrent.atomic</code></td><td><code>std::sync::atomic</code></td></tr>
             <tr><td><strong>Thread safety</strong></td><td>Runtime discipline</td><td>Compile-time <code>Send</code> + <code>Sync</code></td></tr>
             <tr><td><strong>Channels</strong></td><td><code>BlockingQueue</code></td><td><code>std::sync::mpsc</code> / <code>tokio::sync</code></td></tr>
           </tbody>
@@ -496,7 +496,7 @@ fn main() {
 
     <nav class="ch-nav" aria-label="Topic Navigation">
       <a href="07-async-pitfalls-and-cancellation.html">&larr; Topic 5.7: Async Pitfalls</a>
-      <a href="index.html">Module 05 Hub (8/8 Complete!)</a>
+      <a href="index.html">Module 05 Hub (8/8 Complete)</a>
       <a href="../index.html">All Rust Modules &rarr;</a>
     </nav>
 

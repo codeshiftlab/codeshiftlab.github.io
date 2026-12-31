@@ -78,11 +78,11 @@
               <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">Send: MOVE OWNERSHIP ACROSS THREADS</text>
               <rect x="28" y="66" width="142" height="54" rx="7" fill="#ffffff" stroke="#b9c6df"/>
               <text x="99" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">Thread A</text>
-              <text x="99" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">gives up `val: T`</text>
+              <text x="99" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">gives up val: T</text>
               <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#3b8855">&#8594;</text>
               <rect x="250" y="66" width="142" height="54" rx="7" fill="#eaf5ed" stroke="#3b8855"/>
               <text x="321" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">Thread B</text>
-              <text x="321" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#2c6b3f">owns &amp; drops `val`</text>
+              <text x="321" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#2c6b3f">owns &amp; drops val</text>
               <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">RefCell&lt;i32&gt; IS Send (only 1 thread owns it)</text>
             </svg>
             <div class="stepper-caption"><strong><code>Send</code>:</strong> Ownership transfers cleanly from one thread to another; <code>RefCell&lt;T&gt;</code> is <code>Send</code> when <code>T: Send</code> because only one thread can access it at a time.</div>
@@ -94,7 +94,7 @@
               <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
               <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Sync: T is Sync  &#8660;  &amp;T is Send</text>
               <rect x="135" y="60" width="150" height="32" rx="6" fill="#ffffff" stroke="#3b8855" stroke-width="1.5"/>
-              <text x="210" y="80" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">shared `val: T`</text>
+              <text x="210" y="80" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">shared val: T</text>
               <text x="148" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#3b8855">&#8595;</text>
               <text x="272" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#3b8855">&#8595;</text>
               <rect x="28" y="114" width="174" height="38" rx="6" fill="#eef2fb" stroke="#2c4980"/>
@@ -453,7 +453,7 @@ unsafe impl Sync for MyRawBuffer {}</code></pre>
 
     <nav class="ch-nav" aria-label="Topic Navigation">
       <a href="02-channels-and-message-passing.html">&larr; Topic 5.2: mpsc Channels</a>
-      <a href="index.html">Module 05 Hub (4/8 Live)</a>
+      <a href="index.html">Module 05 Hub (8/8 Complete)</a>
       <a href="04-shared-state-concurrency.html">Next: Topic 5.4 (Shared State) &rarr;</a>
     </nav>
 
