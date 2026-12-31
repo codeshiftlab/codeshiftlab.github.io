@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 4.6: Iterators &amp; IntoIterator Deep Dive &middot; Day 04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 04</a>
+        <span>&middot;</span>
+        <span>Topic 4.6</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 04 &middot; Topic 4.6 of 4.6 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Iterators &amp; <span class="accent">IntoIterator</span></h1>
+      <p class="hero-intro">Zero-cost lazy pipelines compiled down to tight machine loops: implementing <code>Iterator</code> with just <code>type Item</code> and <code>next()</code>, how <code>for</code> desugars through <code>IntoIterator</code> across owned/shared/mutable borrows, lazy adaptors vs. eager consumers, untangling the classic <code>filter(|&amp;&amp;x|)</code> double-reference trap with <code>.copied()</code>, and wrapping circular slices safely in <code>day4_iterator_chaining</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day4_iterator_chaining (5/5) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 4.6</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>The Iterator Trait &amp; Countdown</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>IntoIterator &amp; for Desugaring</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Lazy Adaptors vs. Eager Consumers</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>The filter(|&amp;&amp;x|) vs. map(|&amp;x|) Trap</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>offset_differences (5/5 Tests)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. The <code>Iterator</code> Trait</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike boxed Java streams with virtual calls or intermediate buffers, Rust iterators compile into flat, bounds-check-free loops. Implementing just <strong><code>type Item</code></strong> and <strong><code>fn next(&amp;mut self)</code></strong> unlocks 70+ standard adaptor and consumer methods for free.</div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Core trait in std::iter</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub trait Iterator {
+    type Item;
+
+    fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;;
+
+    // Plus 70+ provided methods (`map`, `filter`, `zip`,
+    // `fold`, `collect`, ...) built on `next()`!
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Custom Countdown iterator (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct Countdown { remaining: u32 }
+
+impl Iterator for Countdown {
+    type Item = u32;
+
+    fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt; {
+        if self.remaining == 0 {
+            None
+        } else {
+            let current = self.remaining;
+            self.remaining -= 1;
+            Some(current)
+        }
+    }
+}
+
+fn main() {
+    let values: Vec&lt;u32&gt; = Countdown { remaining: 3 }.collect();
+    println!("values = {:?}", values);
+}</code></pre>
+          <div class="code-output">values = [3, 2, 1]</div>
+        </div>
+      </div>
+
+      <p>Once <code>next()</code> returns <code>None</code>, a standard iterator is exhausted. Types that also guarantee every subsequent <code>next()</code> call keeps returning <code>None</code> implement the marker trait <code>std::iter::FusedIterator</code>.</p>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. <code>IntoIterator</code> &amp; How <code>for</code> Loops Desugar</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>A <code>for</code> loop in Rust always desugars to <strong><code>IntoIterator::into_iter</code></strong> (not directly to <code>Iterator</code>), and the standard library provides a blanket impl <code>impl&lt;I: Iterator&gt; IntoIterator for I</code> so every iterator works in a <code>for</code> loop too:</p>
+
+      <div class="svg-stepper" id="stepper-into-iter">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Three IntoIterator Forms on Vec&lt;T&gt;</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Owned (move)</button>
+          <button type="button" class="stepper-btn" role="tab">2. Shared (&amp;vec)</button>
+          <button type="button" class="stepper-btn" role="tab">3. Mutable (&amp;mut)</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="for x in vec moves ownership using IntoIterator for Vec&lt;T&gt; and yields owned T">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#8b2626">for x in vec  &#8594;  vec.into_iter()</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#5c2828">Impl: IntoIterator for Vec&lt;T&gt;</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#8b2626">Item = T (owned)  &#183;  vec is MOVED</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5c2828">Cannot use `vec` after this loop finishes</text>
+            </svg>
+            <div class="stepper-caption"><strong>Owned iteration:</strong> Consumes <code>vec</code> and hands ownership of each element <code>T</code> to the loop body.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="for x in &amp;vec borrows immutably using IntoIterator for &amp;Vec&lt;T&gt; and yields &amp;T">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#2c4980">for x in &amp;vec  &#8594;  vec.iter()</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#2c4980">Impl: IntoIterator for &amp;Vec&lt;T&gt;</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#2c4980">Item = &amp;T (shared)  &#183;  read-only borrow</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">`vec` stays valid and reusable after loop</text>
+            </svg>
+            <div class="stepper-caption"><strong>Shared borrow:</strong> Reads elements without moving or copying the collection.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="for x in &amp;mut vec borrows exclusively using IntoIterator for &amp;mut Vec&lt;T&gt; and yields &amp;mut T">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#85450b">for x in &amp;mut vec  &#8594;  vec.iter_mut()</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#7c5222">Impl: IntoIterator for &amp;mut Vec&lt;T&gt;</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#85450b">Item = &amp;mut T (exclusive)  &#183;  in-place edit</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#7c5222">Write `*n += 1` to mutate elements safely</text>
+            </svg>
+            <div class="stepper-caption"><strong>Mutable borrow:</strong> Mutates elements in place while keeping the vector alive for later reads or moves.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">for x in vec / &amp;vec / &amp;mut vec</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> How `for` desugars</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">for item in collection {
+    process(item);
+}
+
+// Roughly desugars to:
+let mut iter = IntoIterator::into_iter(collection);
+while let Some(item) = iter.next() {
+    process(item);
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> All 3 forms in order (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn main() {
+    let mut nums = vec![10, 20, 30];
+    for n in &amp;mut nums { *n += 1; }
+    for n in &amp;nums { println!("Borrowed: {n}"); }
+    for n in nums { println!("Owned: {n}"); }
+    // `nums` can no longer be used here!
+}</code></pre>
+          <div class="code-output">Borrowed: 11
+Borrowed: 21
+Borrowed: 31
+Owned: 11
+Owned: 21
+Owned: 31</div>
+        </div>
+      </div>
+
+      <div class="tbl-wrap" style="margin-top:16px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Expression</th>
+              <th><code>IntoIterator</code> Impl</th>
+              <th>Item Type</th>
+              <th>What Happens to <code>vec</code>?</th>
+              <th>Equivalent</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>for x in vec</code></td><td><code>for Vec&lt;T&gt;</code></td><td><code>T</code></td><td><strong>Moved / consumed</strong></td><td><code>vec.into_iter()</code></td></tr>
+            <tr><td><code>for x in &amp;vec</code></td><td><code>for &amp;Vec&lt;T&gt;</code></td><td><code>&amp;T</code></td><td>Immutably borrowed</td><td><code>vec.iter()</code></td></tr>
+            <tr><td><code>for x in &amp;mut vec</code></td><td><code>for &amp;mut Vec&lt;T&gt;</code></td><td><code>&amp;mut T</code></td><td>Mutably borrowed</td><td><code>vec.iter_mut()</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Lazy Adaptors vs. Eager Consumers</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-lazy-pipeline">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Pipelines &amp; the filter(|&amp;&amp;x|) Trap</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Lazy Adaptors</button>
+          <button type="button" class="stepper-btn" role="tab">2. Eager Consumer</button>
+          <button type="button" class="stepper-btn" role="tab">3. &amp;&amp;x vs. &amp;x</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Lazy iterator adaptors wrap previous iterators and perform zero work until polled">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">ADAPTORS: ZERO WORK UNTIL POLLED</text>
+              <rect x="24" y="62" width="108" height="56" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="78" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">Source</text>
+              <text x="78" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#85450b">.iter()</text>
+              <text x="145" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#c07320">&#8594;</text>
+              <rect x="158" y="62" width="108" height="56" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="212" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">.filter()</text>
+              <text x="212" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#85450b">.map()</text>
+              <text x="279" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#c07320">&#8594;</text>
+              <rect x="292" y="62" width="104" height="56" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-dasharray="4 3"/>
+              <text x="344" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">No consumer</text>
+              <text x="344" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">never runs!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#7c5222">println! inside .map() prints nothing if unpolled</text>
+            </svg>
+            <div class="stepper-caption"><strong>Lazy adaptors:</strong> <code>map</code>, <code>filter</code>, <code>filter_map</code>, <code>enumerate</code>, <code>zip</code>, <code>flat_map</code>, <code>take</code>/<code>skip</code>, <code>cycle</code>, and <code>inspect</code> just build a wrapper struct.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Eager consumers like collect and sum pull items through next() until exhausted">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">EAGER CONSUMER DRIVES next()</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#a8e6b8">["10","20","30"].iter().filter_map(parse)</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#ffe1a8">  .filter(|&amp;n| n &gt;= 20).map(|n| n*2).sum() == 100</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">collect, sum, fold, reduce, any, all, find</text>
+            </svg>
+            <div class="stepper-caption"><strong>Eager consumers:</strong> Calling <code>.collect()</code>, <code>.sum()</code>, <code>.fold()</code>, <code>.any()</code>, <code>.all()</code>, or <code>.find()</code> pulls items element-by-element with zero intermediate <code>Vec</code> allocations.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="filter borrows Self::Item adding an extra ampersand while map moves Self::Item">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">WHY filter(|&amp;&amp;x|) vs. map(|&amp;x|)?</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="38" y="81" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#5d584f">nums.iter()  &#8594;  Self::Item is &amp;i32</text>
+              <text x="38" y="98" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#8b2626">.filter(FnMut(&amp;Self::Item))  &#8594;  &amp;&amp;i32!</text>
+              <text x="38" y="115" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">.map(FnMut(Self::Item))      &#8594;  &amp;i32</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c4980">Tip: add .copied() first to work on plain i32</text>
+            </svg>
+            <div class="stepper-caption"><strong>Double reference explained:</strong> <code>filter</code> borrows each item so it can still yield the original <code>Item</code> when your predicate returns <code>true</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Laziness, Consumers &amp; References</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Lazy adaptors (never prints!)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let _lazy = [1, 2, 3]
+    .iter()
+    .map(|x| {
+        println!("Doubling {x}"); // NEVER runs!
+        x * 2
+    });</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Consumer pipeline (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let words = ["10", "20", "30"];
+let sum_even_doubled: i32 = words
+    .iter()
+    .filter_map(|s| s.parse::&lt;i32&gt;().ok())
+    .filter(|&amp;n| n &gt;= 20)
+    .map(|n| n * 2)
+    .sum();
+println!("sum_even_doubled = {sum_even_doubled}");</code></pre>
+          <div class="code-output">sum_even_doubled = 100</div>
+        </div>
+      </div>
+
+      <p style="margin-top:14px;"><strong>Adaptor toolkit:</strong> <code>map</code> (1-to-1 transform), <code>filter</code> (predicate), <code>filter_map</code> (filter + map via <code>Option</code>), <code>enumerate</code> (<code>(usize, Item)</code>), <code>zip</code> (stops when <em>either</em> returns <code>None</code>), <code>flat_map</code> (map + flatten one level), <code>take(n)</code>/<code>skip(n)</code>, <code>cycle()</code> (repeats finite <code>Clone</code> iterator endlessly, or yields <code>None</code> immediately if empty), and <code>inspect</code> (peek without altering).</p>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Clean Alternatives to <code>filter(|&amp;&amp;x|)</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Pattern matching double ref</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let nums = vec![-2, -1, 0, 1, 2, 3];
+let v1: Vec&lt;i32&gt; = nums
+    .iter()              // Item = &amp;i32
+    .filter(|&amp;&amp;x| x &gt; 0) // &amp;Item = &amp;&amp;i32
+    .map(|&amp;x| x * 2)     // Item = &amp;i32
+    .collect();</code></pre>
+          <div class="code-output">[2, 4, 6]</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Cleaner: .copied() for Copy types</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let nums = vec![-2, -1, 0, 1, 2, 3];
+let v2: Vec&lt;i32&gt; = nums
+    .iter()
+    .copied()           // Item = i32
+    .filter(|&amp;x| x &gt; 0) // &amp;Item = &amp;i32
+    .map(|x| x * 2)     // Item = i32
+    .collect();</code></pre>
+          <div class="code-output">[2, 4, 6]</div>
+        </div>
+      </div>
+      <p style="margin-top:14px;">For non-<code>Copy</code> types (or when you prefer keeping references), you can also dereference explicitly inside the predicate: <code>.filter(|x| **x &gt; 0)</code> or <code>.filter(|x| *x &gt; &amp;0)</code>.</p>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What are the only two items required to implement <code>Iterator</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><code>type Item;</code> and <code>fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;</code>. All 70+ other methods come provided for free.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why does <code>for x in my_iter</code> work even though <code>for</code> desugars to <code>IntoIterator</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>std</code> has a blanket impl: <code>impl&lt;I: Iterator&gt; IntoIterator for I</code>, whose <code>into_iter(self)</code> returns <code>self</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why does <code>filter</code> take <code>FnMut(&amp;Self::Item) -&gt; bool</code> instead of <code>FnMut(Self::Item) -&gt; bool</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">So <code>filter</code> only borrows each item to test the predicate and can still forward the original <code>Self::Item</code> when the predicate returns <code>true</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> When does <code>a.zip(b)</code> stop iterating?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">As soon as <strong>either</strong> <code>a</code> or <code>b</code> returns <code>None</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: day4_iterator_chaining -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: <code>offset_differences</code> (<code>day4_iterator_chaining</code>)</h2>
+        <span class="sec-num lab">Lab 4.6</span>
+      </div>
+      <p>Compute circular differences <code>values[(n + offset) % values.len()] - values[n]</code> using <strong>only iterator method chaining</strong> (no explicit <code>for</code> or <code>while</code> loops). Handle standard offsets, wrapping when <code>offset &gt;= values.len()</code>, empty inputs, and negative integers.</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Pair <code>let a = values.iter();</code> with <code>let b = values.iter().cycle().skip(offset);</code>, then call <code>a.zip(b).map(|(a, b)| *b - *a).collect()</code>!</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day4_iterator_chaining/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub fn offset_differences(offset: usize, values: Vec&lt;i32&gt;) -&gt; Vec&lt;i32&gt; {
+    let a = values.iter();
+    let b = values.iter().cycle().skip(offset);
+    a.zip(b).map(|(a, b)| *b - *a).collect()
+}
+
+fn main() {
+    println!("offset 1: {:?}", offset_differences(1, vec![1, 3, 5, 7]));
+    println!("offset 5: {:?}", offset_differences(5, vec![1, 3, 5, 7]));
+    println!("empty:    {:?}", offset_differences(1, vec![]));
+    println!("signed:   {:?}", offset_differences(1, vec![10, -5, 3, -1]));
+}</code></pre>
+          <div class="code-output">offset 1: [2, 2, 2, -6]
+offset 5: [2, 2, 2, -6]
+empty:    []
+signed:   [-15, 8, -4, 11]</div>
+        </div>
+        <p style="font-size:0.94rem;"><strong>Why empty <code>values</code> never loops forever:</strong> <code>a</code> (<code>values.iter()</code>) returns <code>None</code> immediately on the first call to <code>zip::next()</code>, short-circuiting before <code>b</code> can spin (and <code>Cycle</code> itself also returns <code>None</code> on an empty slice).</p>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day4_iterator_chaining (4 unit + 1 doc test)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day4_iterator_chaining</code></pre>
+          <div class="code-output">running 4 tests
+test tests::test_empty_and_single_element ... ok
+test tests::test_larger_and_wrapping_offsets ... ok
+test tests::test_offset_one ... ok
+test tests::test_positive_and_negative_values ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+Doc-tests day4_iterator_chaining:
+test day4_iterator_chaining/src/lib.rs - offset_differences (line 11) ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Iterator Contract</div>
+        <div class="ex-q">What is the minimum you must define to implement <code>std::iter::Iterator</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>map</code>, <code>filter</code>, and <code>collect</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>len</code> and <code>index(&amp;self)</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>type Item</code> and <code>fn next</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Clone</code> and <code>FusedIterator</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Once <code>type Item</code> and <code>fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;</code> are implemented, all 70+ provided methods work automatically.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; for Desugaring</div>
+        <div class="ex-q">Which trait does a Rust <code>for item in collection</code> loop desugar to directly?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>IntoIterator</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>FromIterator</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>FusedIterator</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>DoubleEndedIter</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>for</code> calls <code>IntoIterator::into_iter(collection)</code> and loops with <code>while let Some(item) = iter.next()</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Borrowing in Loops</div>
+        <div class="ex-q">What item type does <code>for x in &amp;mut vec</code> yield for a <code>Vec&lt;i32&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>i32</code> (moves <code>vec</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>&amp;i32</code> (read-only).</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Option&lt;i32&gt;</code> ref.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>&amp;mut i32</code> (editable).</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>&amp;mut Vec&lt;T&gt;</code> implements <code>IntoIterator&lt;Item = &amp;mut T&gt;</code>, matching <code>vec.iter_mut()</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Lazy Evaluation</div>
+        <div class="ex-q">What runs when you bind <code>let _x = [1, 2, 3].iter().map(|n| { println!("{n}"); n * 2 });</code> with no consumer?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Prints <code>1</code>, <code>2</code>, and <code>3</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Nothing runs at all.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Prints only <code>1</code> once.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Allocates a new <code>Vec</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>map</code> is a lazy adaptor; without an eager consumer like <code>collect</code> or <code>sum</code> calling <code>next()</code>, the closure never executes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Double Reference</div>
+        <div class="ex-q">When calling <code>nums.iter().filter(|&amp;&amp;x| x &gt; 0)</code> on <code>Vec&lt;i32&gt;</code>, why is the parameter <code>&amp;&amp;i32</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>filter</code> borrows <code>Item</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>Vec</code> stores <code>&amp;&amp;i32</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>iter()</code> yields <code>&amp;&amp;i32</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Closures double all refs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>nums.iter()</code> produces <code>Item = &amp;i32</code>, and <code>filter</code> takes <code>FnMut(&amp;Self::Item) -&gt; bool</code>, adding one more <code>&amp;</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Removing &amp;&amp;x</div>
+        <div class="ex-q">Which adaptor turns <code>Iterator&lt;Item = &amp;i32&gt;</code> into <code>Iterator&lt;Item = i32&gt;</code> for clean <code>Copy</code> chains?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>.fused()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>.inspect()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>.cycle()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>.copied()</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Adding <code>.copied()</code> converts <code>&amp;i32</code> into <code>i32</code> upfront so <code>filter</code> receives <code>&amp;i32</code> and <code>map</code> receives plain <code>i32</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; zip Termination</div>
+        <div class="ex-q">When pairing two iterators with <code>a.zip(b)</code>, when does the zipped iterator stop?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Only when both hit <code>None</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>When either hits <code>None</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Panics on length mismatch.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Pads the shorter with 0.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>zip</code> stops immediately as soon as either iterator yields <code>None</code>, making pairing finite iterators with <code>cycle()</code> safe.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Empty Circular Slice</div>
+        <div class="ex-q">Why does <code>offset_differences(5, vec![])</code> return <code>vec![]</code> instead of hanging on <code>.cycle()</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>skip(5)</code> drops <code>vec![]</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>collect</code> caps loops at 10.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>zip</code> &amp; <code>Cycle</code> return <code>None</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Empty vec panics safely.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>a</code> (<code>values.iter()</code>) returns <code>None</code> immediately on the first poll of <code>zip</code>, and <code>Cycle</code> itself also returns <code>None</code> for empty slices.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="05-java-developers-error-handling-guide.html">&larr; Topic 4.5: Java Error Guide</a>
+      <a href="index.html">Day 04 Hub (6/6 Complete!)</a>
+      <a href="../index.html">All Rust Modules &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers write zero-cost lazy iterator pipelines, master IntoIterator borrowing rules, and eliminate intermediate allocations without losing readability.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

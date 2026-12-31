@@ -57,7 +57,7 @@
       <p class="hero-intro">Shipping real Rust crates instead of single-file snippets: module-boundary privacy vs. Java packages, Cargo workspaces and <code>resolver = "2"</code>, unit/integration/doc tests and Clippy, explicit <code>Result&lt;T, E&gt;</code> propagation vs. checked exceptions, zero-cost lazy iterators, and sound <code>unsafe</code> boundaries.</p>
       <div class="meta-pills">
         <span class="meta-pill">6 Deep Topics</span>
-        <span class="meta-pill">5 of 6 Live</span>
+        <span class="meta-pill">6 of 6 Live &middot; Complete</span>
         <span class="meta-pill accent">5 Companion Crates</span>
       </div>
     </div>
@@ -148,14 +148,21 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 4.6</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Iterators Deep Dive &amp; Zero-Cost Chaining</h2>
-        <p>Iterator vs. IntoIterator, lazy adaptors vs. Java Streams, and building iterator pipelines.</p>
-        <div class="meta-pills"><span class="meta-pill accent">day4_iterator_chaining</span></div>
+        <h2><a href="06-iterators-deep-dive.html">Iterators &amp; IntoIterator Deep Dive</a></h2>
+        <p>Iterator trait (type Item + next), IntoIterator for-loop desugaring (owned/&amp;/&amp;mut), lazy adaptors vs. eager consumers, filter(|&amp;&amp;x|) vs. map(|&amp;x|) with .copied(), and day4_iterator_chaining (4 unit + 1 doc test).</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill accent">day4_iterator_chaining (5/5)</span>
+          </div>
+          <a class="open-btn" href="06-iterators-deep-dive.html">Read Topic 4.6 &rarr;</a>
+        </div>
       </article>
     </div>
   </main>
