@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 5.3: Send &amp; Sync Marker Traits &middot; Module 05</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 05</a>
+        <span>&middot;</span>
+        <span>Topic 5.3</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 05 &middot; Topic 5.3 of 5.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>The Thread-Safety Contract: <span class="accent">Send</span> &amp; <span class="accent">Sync</span></h1>
+      <p class="hero-intro">Compile-time thread safety built directly into the type system: the <code>T: Sync &#8660; &amp;T: Send</code> equivalence, conditional auto-trait bounds on <code>Vec&lt;T&gt;</code>, <code>RefCell&lt;T&gt;</code>, and <code>Arc&lt;T&gt;</code>, why <code>Rc&lt;T&gt;</code> fails with <code>E0277</code>, hardware atomics and memory orderings (<code>Relaxed</code>, <code>Acquire</code>/<code>Release</code>, <code>SeqCst</code>), lock-free <code>OnceLock</code> / Rust 1.80+ <code>LazyLock</code>, and manual <code>unsafe impl Send/Sync</code> contracts.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 5.3</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Send, Sync &amp; Auto-Trait Bounds</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Non-Thread-Safe Types &amp; Upgrades</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Atomics &amp; Memory Ordering</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>OnceLock, LazyLock &amp; unsafe impl</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Core Definitions &amp; Auto-Trait Propagation</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> <strong><code>Send</code></strong> means ownership of <code>T</code> can move to another thread. <strong><code>Sync</code></strong> means shared references <code>&amp;T</code> can be read from multiple threads simultaneously. Therefore <strong><code>T: Sync &#8660; &amp;T: Send</code></strong>.</div>
+
+      <div class="svg-stepper" id="stepper-send-sync">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Send, Sync &amp; Arc&lt;T&gt; Bounds</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Send</button>
+          <button type="button" class="stepper-btn" role="tab">2. Sync</button>
+          <button type="button" class="stepper-btn" role="tab">3. Arc&lt;T&gt;</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Send allows moving ownership of value T from Thread A to Thread B">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">Send: MOVE OWNERSHIP ACROSS THREADS</text>
+              <rect x="28" y="66" width="142" height="54" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="99" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">Thread A</text>
+              <text x="99" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">gives up `val: T`</text>
+              <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#3b8855">&#8594;</text>
+              <rect x="250" y="66" width="142" height="54" rx="7" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="321" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">Thread B</text>
+              <text x="321" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#2c6b3f">owns &amp; drops `val`</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">RefCell&lt;i32&gt; IS Send (only 1 thread owns it)</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>Send</code>:</strong> Ownership transfers cleanly from one thread to another; <code>RefCell&lt;T&gt;</code> is <code>Send</code> when <code>T: Send</code> because only one thread can access it at a time.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Sync allows concurrent shared &amp;T references across threads: T is Sync iff &amp;T is Send">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Sync: T is Sync  &#8660;  &amp;T is Send</text>
+              <rect x="135" y="60" width="150" height="32" rx="6" fill="#ffffff" stroke="#3b8855" stroke-width="1.5"/>
+              <text x="210" y="80" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">shared `val: T`</text>
+              <text x="148" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#3b8855">&#8595;</text>
+              <text x="272" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#3b8855">&#8595;</text>
+              <rect x="28" y="114" width="174" height="38" rx="6" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="115" y="137" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c4980">Thread A holds &amp;T</text>
+              <rect x="218" y="114" width="174" height="38" rx="6" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="305" y="137" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c4980">Thread B holds &amp;T</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>Sync</code>:</strong> If sending <code>&amp;T</code> to another thread is safe, multiple threads can read <code>&amp;T</code> concurrently. <code>RefCell&lt;T&gt;</code> is <code>!Sync</code>!</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Arc&lt;T&gt; requires BOTH T: Send and T: Sync because any clone can drop T or read &amp;T">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">WHY Arc&lt;T&gt; NEEDS T: Send + Sync</text>
+              <rect x="24" y="62" width="372" height="40" rx="6" fill="#ffffff" stroke="#d99a56"/>
+              <text x="36" y="79" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">T: Send  &#8594; Any Arc clone may drop last T</text>
+              <text x="36" y="94" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">           on whichever thread exits last.</text>
+              <rect x="24" y="110" width="372" height="40" rx="6" fill="#ffffff" stroke="#d99a56"/>
+              <text x="36" y="127" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">T: Sync  &#8594; Cloned Arcs share &amp;T across</text>
+              <text x="36" y="142" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">           multiple threads at the same time.</text>
+            </svg>
+            <div class="stepper-caption"><strong>Auto-trait rules:</strong> Structs/enums automatically derive <code>Send</code>/<code>Sync</code> if all fields do. <code>Vec&lt;Rc&lt;i32&gt;&gt;</code> is neither <code>Send</code> nor <code>Sync</code>!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Send, Sync &amp; Arc&lt;T&gt; Bounds</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <p>Both <code>Send</code> and <code>Sync</code> are <strong>auto traits</strong>: you never write <code>#[derive(Send, Sync)]</code>. Primitives (<code>i32</code>, <code>f64</code>, <code>bool</code>, <code>&amp;str</code>) are unconditionally <code>Send + Sync</code>, and generic containers propagate bounds conditionally (<code>Vec&lt;T&gt;</code> is <code>Send</code> iff <code>T: Send</code> and <code>Sync</code> iff <code>T: Sync</code>).</p>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Non-Thread-Safe Types &amp; Drop-In Upgrades</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Type</th><th><code>Send</code>?</th><th><code>Sync</code>?</th><th>Why It Opts Out</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>Rc&lt;T&gt;</code></td><td><strong>No</strong></td><td><strong>No</strong></td><td>Refcount uses non-atomic arithmetic (<code>x++</code>) &#8594; data race!</td></tr>
+            <tr><td><code>RefCell&lt;T&gt;</code></td><td>If <code>T: Send</code></td><td><strong>No</strong></td><td>Borrow counter is non-atomic; unsafe to share <code>&amp;RefCell&lt;T&gt;</code>.</td></tr>
+            <tr><td><code>Cell&lt;T&gt;</code></td><td>If <code>T: Send</code></td><td><strong>No</strong></td><td>Unsynchronized interior mutability.</td></tr>
+            <tr><td><code>*const T</code> / <code>*mut T</code></td><td><strong>No</strong></td><td><strong>No</strong></td><td>Raw pointers carry no lifetime or aliasing guarantees.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Real compiler rejection on Rc&lt;i32&gt; (rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::rc::Rc;
+use std::thread;
+
+fn main() {
+    let rc = Rc::new(10);
+    thread::spawn(move || { println!("{rc}"); });
+}</code></pre>
+        <div class="code-output">error[E0277]: `Rc&lt;i32&gt;` cannot be sent between threads safely
+  --&gt; rc_err.rs:6:19
+   |
+ 6 |     thread::spawn(move || { println!("{rc}"); });</div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Single-Threaded Type</th><th>Multi-Threaded Equivalent</th><th>Synchronization Mechanism</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>Rc&lt;T&gt;</code></td><td><code>Arc&lt;T&gt;</code></td><td>Atomic ref counting (<code>fetch_add</code>, <code>fetch_sub</code>).</td></tr>
+            <tr><td><code>RefCell&lt;T&gt;</code></td><td><code>Mutex&lt;T&gt;</code> / <code>RwLock&lt;T&gt;</code></td><td>OS-level mutex or read-write lock.</td></tr>
+            <tr><td><code>Cell&lt;T&gt;</code></td><td><code>AtomicBool</code>, <code>AtomicUsize</code>, etc.</td><td>Hardware atomic CPU instructions.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Lock-Free Atomics &amp; Memory Ordering</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>For counters, flags, and lock-free state transitions, <code>std::sync::atomic</code> (<code>AtomicBool</code>, <code>AtomicUsize</code>, <code>AtomicI64</code>, <code>AtomicPtr</code>) provides lock-free <code>Send + Sync</code> interior mutability. Every operation takes an explicit <code>Ordering</code>:</p>
+
+      <div class="svg-stepper" id="stepper-atomic-order">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Atomic Memory Orderings</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Relaxed</button>
+          <button type="button" class="stepper-btn" role="tab">2. Release/Acquire</button>
+          <button type="button" class="stepper-btn" role="tab">3. SeqCst</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Ordering::Relaxed guarantees atomicity only with no cross-thread happens-before ordering">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">Ordering::Relaxed (ATOMICITY ONLY)</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#85450b">requests.fetch_add(1, Ordering::Relaxed);</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7c5222">No happens-before edge on surrounding memory</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#7c5222">Ideal for standalone metrics / counters</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>Relaxed</code>:</strong> Prevents torn reads/writes on that single atomic variable, with zero ordering guarantees for other variables.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Release store synchronizes-with Acquire load, making prior write data=42 visible across threads">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Ordering::Release &#8594; Acquire BRIDGE</text>
+              <rect x="24" y="62" width="166" height="60" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="107" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#5d584f">1. data.store(42)</text>
+              <text x="107" y="102" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">2. ready.store(true, Rel)</text>
+              <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#3b8855">&#8594;</text>
+              <rect x="230" y="62" width="166" height="60" rx="7" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="313" y="82" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c4980">3. ready.load(Acq)==true</text>
+              <text x="313" y="102" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">4. data MUST be 42!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Use AcqRel for read-modify-write ops</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>Release</code> / <code>Acquire</code>:</strong> A <code>Release</code> store synchronizes-with an <code>Acquire</code> load that observes its value, publishing all prior writes cleanly.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Ordering::SeqCst adds a single global total order agreed upon by all threads">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">Ordering::SeqCst (GLOBAL ORDER)</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#232938"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#a8e6b8">Acquire/Release + ONE global total order</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#ffe1a8">agreed upon by every thread on every core</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Safest default when coordinating multiple atomics</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>SeqCst</code>:</strong> Strongest ordering; reach for it whenever reasoning about two or more independent atomic variables together (e.g., Dekker's algorithm).</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Relaxed vs. Acquire/Release vs. SeqCst</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Publishing data with Release / Acquire (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread;
+
+fn main() {
+    let data = Arc::new(AtomicUsize::new(0));
+    let ready = Arc::new(AtomicBool::new(false));
+    let (d, r) = (Arc::clone(&amp;data), Arc::clone(&amp;ready));
+
+    let producer = thread::spawn(move || {
+        d.store(42, Ordering::Relaxed);
+        r.store(true, Ordering::Release); // Publishes write to `data`
+    });
+    while !ready.load(Ordering::Acquire) {
+        std::hint::spin_loop();
+    }
+    println!("Observed published data = {}", data.load(Ordering::Relaxed));
+    producer.join().unwrap();
+}</code></pre>
+        <div class="code-output">Observed published data = 42</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. <code>OnceLock</code>, <code>LazyLock</code> &amp; Manual <code>unsafe impl</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>Skip <code>static mut</code> and legacy crates (<code>lazy_static</code> / <code>once_cell</code>): standard Rust gives you thread-safe one-time initialization with <strong><code>OnceLock&lt;T&gt;</code></strong> (initialized at runtime via <code>.get_or_init</code> / <code>.set</code>) and <strong><code>LazyLock&lt;T&gt;</code></strong> (Rust 1.80+, initialized automatically on first dereference).</p>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> OnceLock &amp; LazyLock (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::collections::HashMap;
+use std::sync::{LazyLock, OnceLock};
+
+static CONFIG: OnceLock&lt;String&gt; = OnceLock::new();
+static HTTP_STATUS_NAMES: LazyLock&lt;HashMap&lt;u16, &amp;'static str&gt;&gt; =
+    LazyLock::new(|| HashMap::from([
+        (200, "OK"),
+        (404, "Not Found"),
+        (500, "Internal Server Error"),
+    ]));
+
+fn main() {
+    let env = CONFIG.get_or_init(|| String::from("production"));
+    println!("Environment: {env}");
+    println!("Status 200: {}", HTTP_STATUS_NAMES[&amp;200]);
+}</code></pre>
+          <div class="code-output">Environment: production
+Status 200: OK</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Manual unsafe impl Send / Sync</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct MyRawBuffer {
+    ptr: *mut u8,
+    len: usize,
+}
+
+// SAFETY: Exclusively owns [ptr, ptr + len)
+// and frees it only in Drop.
+unsafe impl Send for MyRawBuffer {}
+
+// SAFETY: &amp;MyRawBuffer exposes read-only
+// access with no unsynchronized mutation.
+unsafe impl Sync for MyRawBuffer {}</code></pre>
+        </div>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What is the formal relationship between <code>Send</code> and <code>Sync</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><code>T</code> is <code>Sync</code> if and only if <code>&amp;T</code> is <code>Send</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>RefCell&lt;i32&gt;</code> <code>Send</code> but <code>!Sync</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Moving it transfers sole ownership (safe), whereas sharing <code>&amp;RefCell&lt;i32&gt;</code> across threads would race on its non-atomic borrow counter.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Which <code>Ordering</code> pair makes prior writes visible between a producer and consumer?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>Ordering::Release</code> on the producer store paired with <code>Ordering::Acquire</code> on the consumer load.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> How do <code>OnceLock&lt;T&gt;</code> and <code>LazyLock&lt;T&gt;</code> (Rust 1.80+) differ?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>OnceLock</code> is initialized at runtime via <code>.get_or_init</code> / <code>.set</code>; <code>LazyLock</code> embeds the closure and initializes automatically on first <code>Deref</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Core Equivalence</div>
+        <div class="ex-q">By definition, a type <code>T</code> is <code>Sync</code> if and only if which condition holds?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>&amp;T</code> is <code>Send</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>T</code> implements <code>Clone</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>T</code> lives on the heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>Box&lt;T&gt;</code> is <code>Copy</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (A)</strong></p><p>If sending a shared reference <code>&amp;T</code> across threads is safe, concurrent reads of <code>&amp;T</code> are safe, which defines <code>Sync</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Why Rc Fails</div>
+        <div class="ex-q">Why does sending <code>Rc&lt;i32&gt;</code> to another thread fail to compile with <code>error[E0277]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>i32</code> is not <code>Send</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Rc</code> allocates on stack.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Non-atomic refcount.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Rc</code> disables <code>Drop</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p><code>Rc</code> updates its reference counter with non-atomic arithmetic, which would race across threads; use <code>Arc</code> instead.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; RefCell Bounds</div>
+        <div class="ex-q">Which combination of marker traits applies to <code>RefCell&lt;i32&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>!Send</code> and <code>!Sync</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>Send</code> and <code>Sync</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>!Send</code> and <code>Sync</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>Send</code> and <code>!Sync</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>You may move a <code>RefCell&lt;i32&gt;</code> exclusively to another thread (<code>Send</code>), but cannot share <code>&amp;RefCell&lt;i32&gt;</code> concurrently (<code>!Sync</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Arc&lt;T&gt; Requirements</div>
+        <div class="ex-q">Why does <code>Arc&lt;T&gt;</code> require <strong>both</strong> <code>T: Send</code> and <code>T: Sync</code> to cross thread boundaries?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>To clone <code>T</code> internally.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Last drop + shared <code>&amp;T</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>To enable <code>DerefMut</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Needed for <code>Relaxed</code> ops.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Any thread holding a clone may drop the last <code>T</code> (<code>T: Send</code>) and multiple threads simultaneously read <code>&amp;T</code> (<code>T: Sync</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Drop-In Upgrade</div>
+        <div class="ex-q">What is the idiomatic lock-free multi-threaded replacement for <code>Cell&lt;bool&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>AtomicBool</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>Rc&lt;RefCell&lt;bool&gt;&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>static mut bool</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>Box&lt;bool&gt;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>std::sync::atomic::AtomicBool</code> uses hardware atomic CPU instructions for lock-free <code>Send + Sync</code> updates.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Happens-Before</div>
+        <div class="ex-q">Which <code>Ordering</code> pair publishes prior writes from a producer thread to a consumer polling a flag?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Relaxed</code> / <code>Relaxed</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Acquire</code> / <code>Release</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>Release</code> / <code>Acquire</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Relaxed</code> / <code>AcqRel</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>The producer performs a <code>Release</code> store on the flag; once the consumer's <code>Acquire</code> load reads <code>true</code>, prior writes are guaranteed visible.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Safe Statics</div>
+        <div class="ex-q">Which Rust 1.80+ std type wraps an initialization closure directly for safe lazy <code>static</code> globals?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>static mut</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>LazyLock&lt;T&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>RefCell&lt;T&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>AtomicPtr&lt;T&gt;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>std::sync::LazyLock</code> initializes automatically on first <code>Deref</code> access with zero <code>unsafe</code> blocks or external crates.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Raw Pointer Types</div>
+        <div class="ex-q">How do you opt a custom raw-pointer wrapper (like <code>MyRawBuffer</code>) back into <code>Send</code> and <code>Sync</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>#[derive(Send, Sync)]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Wrap fields in <code>Rc&lt;T&gt;</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Add <code>'static</code> bound.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Audited <code>unsafe impl</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Because raw pointers are <code>!Send + !Sync</code>, opting back in requires <code>unsafe impl Send</code> / <code>unsafe impl Sync</code> backed by documented safety proofs.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="02-channels-and-message-passing.html">&larr; Topic 5.2: mpsc Channels</a>
+      <a href="index.html">Module 05 Hub (3/8 Live)</a>
+      <a href="index.html">Next: Topic 5.4 (Shared State) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers replace runtime vigilance and volatile guesswork with compile-time Send/Sync proofs, explicit atomic orderings, and lock-free LazyLock globals.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

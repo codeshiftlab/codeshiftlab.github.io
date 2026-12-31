@@ -57,7 +57,7 @@
       <p class="hero-intro">Compile-time prevention of data races without giving up native speed: 1:1 OS threads vs. <code>thread::scope</code> stack borrowing, bounded/unbounded <code>mpsc</code> channels, <code>Send</code> and <code>Sync</code> marker traits, <code>Arc&lt;Mutex&lt;T&gt;&gt;</code> and deadlock avoidance, async/await futures, <code>select!</code> control flow, cancellation safety pitfalls, and mapping Java executors and virtual threads onto Rust.</p>
       <div class="meta-pills">
         <span class="meta-pill">8 Deep Topics</span>
-        <span class="meta-pill">2 of 8 Live</span>
+        <span class="meta-pill">3 of 8 Live</span>
         <span class="meta-pill accent">3 Companion Crates</span>
       </div>
     </div>
@@ -97,19 +97,27 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 5.3</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Send &amp; Sync Marker Traits</h2>
-        <p>Auto-traits, why Rc and RefCell fail Send/Sync checks, and safely crossing thread boundaries.</p>
+        <h2><a href="03-send-and-sync.html">Send &amp; Sync Marker Traits</a></h2>
+        <p>T: Sync iff &amp;T: Send, conditional auto-traits (Vec, RefCell, Arc), Rc E0277 rejection, hardware atomics (Relaxed/Acquire/Release/SeqCst), OnceLock &amp; Rust 1.80+ LazyLock, and manual unsafe impl Send/Sync.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill">4 Self-Checks</span>
+          </div>
+          <a class="open-btn" href="03-send-and-sync.html">Read Topic 5.3 &rarr;</a>
+        </div>
       </article>
 
       <article class="topic-card planned">
         <div class="topic-top">
           <span class="topic-num">Topic 5.4</span>
-          <span class="status planned">Planned</span>
+          <span class="status next">Next Up</span>
         </div>
         <h2>Shared-State Concurrency (Arc, Mutex, RwLock)</h2>
         <p>Interior mutability across threads, lock poisoning, atomics, and avoiding deadlocks.</p>
