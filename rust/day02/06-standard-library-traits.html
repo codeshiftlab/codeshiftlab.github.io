@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 2.6: Standard Library Traits &middot; Day 02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=3" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 02</a>
+        <span>&middot;</span>
+        <span>Topic 2.6</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 02 &middot; Topic 2.6 of 2.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Standard Library <span class="accent">Traits</span></h1>
+      <p class="hero-intro">Plug your own types directly into Rust's language syntax: partial vs. total comparisons (<code>PartialEq</code>/<code>Eq</code>/<code>PartialOrd</code>/<code>Ord</code>), operator overloading (<code>Add</code>), conversions (<code>From</code>/<code>Into</code>/<code>TryFrom</code>), <code>Default</code>, smart-pointer <code>Deref</code>/<code>DerefMut</code> coercion, <code>std::io::{Read, Write}</code>, and the zero-allocation streaming <code>day2_rot13</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day2_rot13 Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 2.6</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>PartialEq, Eq, PartialOrd &amp; Ord</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Operator Overloading (std::ops::Add)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>From, Into &amp; TryFrom</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>The Default Trait</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Deref, DerefMut &amp; Drop</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Standard I/O: Read &amp; Write</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>ROT13 Streaming Decoder (day2_rot13)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Comparisons: <code>PartialEq</code>, <code>Eq</code>, <code>PartialOrd</code> &amp; <code>Ord</code></h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Rust splits equality and ordering into <em>partial</em> (floats with <code>NaN</code> allowed) and <em>total</em> (every value compares cleanly, required for <code>HashMap</code> keys, <code>BTreeMap</code>, and <code>.sort()</code>).</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 146" width="100%" role="img" aria-label="Comparison traits grid: PartialEq and PartialOrd allow floats with NaN; Eq requires reflexivity for HashMap keys; Ord guarantees strict total order for BTreeMap and .sort()">
+          <rect x="8" y="8" width="664" height="130" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="31" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">PARTIAL TRAITS (NaN OK)   VS.   TOTAL TRAITS (NO NaN)</text>
+
+          <rect x="24" y="42" width="308" height="82" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="40" y="62" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">PartialEq &amp; PartialOrd (f32 / f64)</text>
+          <text x="40" y="82" font-family="Noto Sans, sans-serif" font-size="9" fill="#524d44">- Symmetric + transitive (NaN != NaN)</text>
+          <text x="40" y="99" font-family="Noto Sans, sans-serif" font-size="9" fill="#524d44">- partial_cmp() can return None</text>
+          <text x="40" y="115" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">Enables ==, !=, &lt;, &lt;=, &gt;, &gt;=</text>
+
+          <rect x="348" y="42" width="308" height="82" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="364" y="62" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Eq &amp; Ord (ints, str, structs)</text>
+          <text x="364" y="82" font-family="Noto Sans, sans-serif" font-size="9" fill="#185227">- Reflexive: a == a for ALL values</text>
+          <text x="364" y="99" font-family="Noto Sans, sans-serif" font-size="9" fill="#185227">- Strict total order: &lt;, ==, or &gt;</text>
+          <text x="364" y="115" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">Required for HashMap, BTreeMap, .sort()</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Derived lexicographical comparison (field order!)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Version { major: u32, minor: u32, patch: u32 }
+
+fn main() {
+    let v1 = Version { major: 1, minor: 2, patch: 9 };
+    let v2 = Version { major: 1, minor: 3, patch: 0 };
+    assert!(v1 &lt; v2); // `major` ties (1 == 1), `minor` decides (2 &lt; 3)
+    println!("{v1:?} &lt; {v2:?} is {}", v1 &lt; v2);
+}</code></pre>
+        <div class="code-output">Version { major: 1, minor: 2, patch: 9 } &lt; Version { major: 1, minor: 3, patch: 0 } is true</div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Operator Overloading (<code>std::ops::Add</code>)</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Operators map to traits in <code>std::ops</code> (<code>Add</code>, <code>Sub</code>, <code>Mul</code>, etc.). Notice <code>Add::add(self, rhs)</code> <strong>consumes both operands by value</strong> unless you derive <code>Copy</code> or implement <code>Add&lt;&amp;Point&gt; for &amp;Point</code>:</p>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Overloading + for Point</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::ops::Add;
+
+#[derive(Debug, PartialEq)]
+struct Point { x: i32, y: i32 }
+
+impl Add for Point {
+    type Output = Point;
+    fn add(self, other: Point) -&gt; Point {
+        Point { x: self.x + other.x, y: self.y + other.y }
+    }
+}
+
+fn main() {
+    let p1 = Point { x: 1, y: 2 };
+    let p2 = Point { x: 3, y: 4 };
+    let p3 = p1 + p2; // consumes p1 &amp; p2 (Point is not Copy!)
+    println!("p3 = {p3:?}");
+}</code></pre>
+        <div class="code-output">p3 = Point { x: 4, y: 6 }</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Conversions: <code>From</code>, <code>Into</code> &amp; <code>TryFrom</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Infallible: From gives you Into!</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug)]
+struct Seconds(u32);
+
+impl From&lt;u32&gt; for Seconds {
+    fn from(s: u32) -&gt; Self { Seconds(s) }
+}
+
+fn main() {
+    let s1 = Seconds::from(60);
+    let s2: Seconds = 120.into(); // automatic!
+    println!("{s1:?}, {s2:?}");
+}</code></pre>
+          <div class="code-output">Seconds(60), Seconds(120)</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Fallible: TryFrom (no silent truncation!)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::convert::TryFrom;
+
+fn main() {
+    let big: i64 = 1000;
+    let bad = u8::try_from(big);
+    let ok = u8::try_from(42_i64);
+    println!("1000 -&gt; {bad:?}");
+    println!("42   -&gt; {ok:?}");
+}</code></pre>
+          <div class="code-output">1000 -> Err(TryFromIntError(PosOverflow))
+42   -> Ok(42)</div>
+        </div>
+      </div>
+
+      <div class="callout-warn"><strong>Prefer <code>TryFrom</code> over raw <code>as</code>:</strong> Writing <code>1000_i64 as u8</code> silently truncates to <code>232</code> with zero warnings! Also implement <code>From</code> (never <code>Into</code> directly), because Rust automatically provides <code>Into&lt;U&gt; for T</code> via a blanket impl.</div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. The <code>Default</code> Trait</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Derived Default + manual Default + struct update</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[derive(Debug, Default)]
+struct ServerConfig {
+    host: String, // ""
+    port: u16,    // 0
+    tls: bool,    // false
+}
+
+struct RetryPolicy { max_attempts: u32, backoff_ms: u64 }
+impl Default for RetryPolicy {
+    fn default() -&gt; Self {
+        RetryPolicy { max_attempts: 3, backoff_ms: 250 }
+    }
+}
+
+fn main() {
+    let cfg = ServerConfig { port: 8080, ..Default::default() };
+    let policy = RetryPolicy::default();
+    println!("{cfg:?}");
+    println!("retries={}, backoff={}ms", policy.max_attempts, policy.backoff_ms);
+}</code></pre>
+        <div class="code-output">ServerConfig { host: "", port: 8080, tls: false }
+retries=3, backoff=250ms</div>
+      </div>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Smart Pointer Ergonomics: <code>Deref</code>, <code>DerefMut</code> &amp; <code>Drop</code></h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 96" width="100%" role="img" aria-label="Chained Deref coercion from &amp;Tracked&lt;String&gt; to &amp;String to &amp;str with zero runtime cost">
+          <rect x="8" y="8" width="664" height="80" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <rect x="24" y="26" width="194" height="44" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="121" y="52" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">&amp;Tracked&lt;String&gt;</text>
+          <text x="244" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">Deref</text>
+          <line x1="218" y1="48" x2="266" y2="48" stroke="#5d584f" stroke-width="1.6"/><polygon points="262,44 270,48 262,52" fill="#5d584f"/>
+          <rect x="270" y="26" width="150" height="44" rx="6" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="345" y="52" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">&amp;String</text>
+          <text x="446" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">Deref</text>
+          <line x1="420" y1="48" x2="468" y2="48" stroke="#5d584f" stroke-width="1.6"/><polygon points="464,44 472,48 464,52" fill="#5d584f"/>
+          <rect x="472" y="26" width="184" height="44" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="564" y="52" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">&amp;str  (0 B overhead!)</text>
+        </svg>
+      </div>
+
+      <p>The compiler automatically applies <strong>deref coercion</strong> at call sites for <code>&amp;String</code> &rarr; <code>&amp;str</code>, <code>&amp;Vec&lt;T&gt;</code> &rarr; <code>&amp;[T]</code>, and <code>&amp;Box&lt;T&gt;</code> &rarr; <code>&amp;T</code>:</p>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Custom Tracked&lt;T&gt; with Deref &amp; DerefMut</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::ops::{Deref, DerefMut};
+
+struct Tracked&lt;T&gt;(T);
+impl&lt;T&gt; Deref for Tracked&lt;T&gt; {
+    type Target = T;
+    fn deref(&amp;self) -&gt; &amp;Self::Target { &amp;self.0 }
+}
+impl&lt;T&gt; DerefMut for Tracked&lt;T&gt; {
+    fn deref_mut(&amp;mut self) -&gt; &amp;mut Self::Target { &ampmut self.0 }
+}
+
+fn shout(s: &amp;str) { println!("{}", s.to_uppercase()); }
+fn inspect_slice(nums: &amp;[i32]) { println!("Slice len: {}", nums.len()); }
+
+fn main() {
+    let vec = vec![1, 2, 3];
+    inspect_slice(&amp;vec); // &amp;Vec&lt;i32&gt; -&gt; &amp;[i32]
+
+    let mut wrapped = Tracked(String::from("hello"));
+    wrapped.push_str(" world"); // DerefMut!
+    shout(&amp;wrapped);            // chained: &amp;Tracked&lt;String&gt; -&gt; &amp;String -&gt; &amp;str!
+}</code></pre>
+        <div class="code-output">Slice len: 3
+HELLO WORLD</div>
+      </div>
+      <div class="callout-note"><strong>Note on <code>Drop</code>:</strong> Deterministic RAII cleanup runs when a value leaves scope via the <code>Drop</code> trait (unpacked deeply in Day 3, Ownership &amp; Move Semantics).</div>
+    </article>
+
+    <!-- Section 6 -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. Standard I/O Traits: <code>Read</code> &amp; <code>Write</code></h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> std::io::Read</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub trait Read {
+    // Returns number of bytes read (0 = EOF)
+    fn read(&amp;mut self, buf: &amp;mut [u8]) -&gt; std::io::Result&lt;usize&gt;;
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> std::io::Write</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub trait Write {
+    fn write(&amp;mut self, buf: &amp;[u8]) -&gt; std::io::Result&lt;usize&gt;;
+    fn flush(&amp;mut self) -&gt; std::io::Result&lt;()&gt;;
+}</code></pre>
+        </div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why do <code>f32</code> and <code>f64</code> skip <code>Eq</code> and <code>Ord</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Because of IEEE-754 <code>NaN</code>: <code>NaN != NaN</code> violates reflexivity (<code>Eq</code>) and has no total order (<code>Ord</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Should you implement <code>From&lt;T&gt; for U</code> or <code>Into&lt;U&gt; for T</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Always implement <code>From&lt;T&gt; for U</code>: Rust automatically gives you <code>Into&lt;U&gt; for T</code> via a blanket impl!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What does <code>1000_i64 as u8</code> evaluate to vs. <code>u8::try_from(1000_i64)</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>as</code> silently truncates to <code>232</code> (<code>1000 mod 256</code>); <code>try_from</code> safely returns <code>Err(TryFromIntError(PosOverflow))</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>Read::read</code> returning <code>Ok(0)</code> signal?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">End of stream (EOF): no more bytes left to read (unless the provided buffer length itself was 0).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: ROT13 Streaming Decoder (<code>day2_rot13</code>)</h2>
+        <span class="sec-num lab">Lab 2.6</span>
+      </div>
+      <p>Implement a zero-allocation streaming decorator <code>Rot13&lt;R: Read&gt;</code> that transforms ASCII letters in-place inside <code>&amp;mut buf[..bytes_read]</code> as bytes stream in (rotating <code>a..=m</code> / <code>A..=M</code> forward by 13 and <code>n..=z</code> / <code>N..=Z</code> back by 13, leaving non-letters untouched!).</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 94" width="100%" role="img" aria-label="Streaming ROT13 pipeline: underlying reader (File, TcpStream, or &amp;[u8]) feeds raw bytes into Rot13&lt;R&gt; which rotates ONLY &amp;mut buf[..bytes_read] in place with zero heap allocation">
+          <rect x="8" y="8" width="664" height="78" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <rect x="24" y="24" width="176" height="46" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="112" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">input: R (Read)</text>
+          <text x="112" y="61" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.3" fill="#524d44">File / TcpStream / &amp;[u8]</text>
+          <line x1="200" y1="47" x2="226" y2="47" stroke="#5d584f" stroke-width="1.6"/>
+          <rect x="226" y="24" width="234" height="46" rx="6" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.5"/>
+          <text x="343" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">Rot13::read(&amp;mut buf)</text>
+          <text x="343" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#85450b">&amp;mut buf[..bytes_read] (in place!)</text>
+          <line x1="460" y1="47" x2="486" y2="47" stroke="#185227" stroke-width="1.6"/>
+          <rect x="486" y="24" width="170" height="46" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="571" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">Ok(bytes_read)</text>
+          <text x="571" y="61" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.3" fill="#185227">0 heap allocations!</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day2_rot13</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::io::{self, Read};
+
+pub struct Rot13&lt;R: Read&gt; { pub input: R }
+
+impl&lt;R: Read&gt; Read for Rot13&lt;R&gt; {
+    fn read(&amp;mut self, buf: &amp;mut [u8]) -&gt; io::Result&lt;usize&gt; {
+        todo!("Implement ROT13 streaming reader")
+    }
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Read with <code>let n = self.input.read(buf)?;</code>, then iterate <strong>only</strong> over <code>&amp;mut buf[..n]</code> (never touch unread trailing bytes!) and rotate each ASCII letter with byte patterns <code>b'a'..=b'm' | b'A'..=b'M' =&gt; b + 13</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day2_rot13/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::io::{self, Read};
+
+fn rot13_byte(b: u8) -&gt; u8 {
+    match b {
+        b'a'..=b'm' | b'A'..=b'M' =&gt; b + 13,
+        b'n'..=b'z' | b'N'..=b'Z' =&gt; b - 13,
+        other =&gt; other,
+    }
+}
+
+impl&lt;R: Read&gt; Read for Rot13&lt;R&gt; {
+    fn read(&amp;mut self, buf: &amp;mut [u8]) -&gt; io::Result&lt;usize&gt; {
+        let bytes_read = self.input.read(buf)?;
+        for b in &amp;mut buf[..bytes_read] {
+            *b = rot13_byte(*b);
+        }
+        Ok(bytes_read)
+    }
+}</code></pre>
+          <div class="code-output">"Uryyb, Ehyvat Cyna!" -&gt; "Hello, Ruling Plan!"
+(chunked 3-byte reads also pass with 0 heap allocations!)</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day2_rot13</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Derived Ord</div>
+        <div class="ex-q">Given <code>#[derive(PartialOrd, Ord)] struct Version { major: u32, minor: u32, patch: u32 }</code>, how does <code>v1 &lt; v2</code> compare <code>(1, 2, 9)</code> and <code>(1, 3, 0)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Compares <code>patch</code> first (false).</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Sums fields (12 vs. 4).</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Field order: <code>2 &lt; 3</code> (true).</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Compile error without custom <code>Ord</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Derived <code>Ord</code> compares fields lexicographically in declaration order: <code>major</code> ties at <code>1</code>, then <code>minor</code> decides (<code>2 &lt; 3</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Operator Overloading</div>
+        <div class="ex-q">If <code>Point</code> does <em>not</em> derive <code>Copy</code> and implements <code>Add for Point</code>, what happens to <code>p1</code> after <code>let p3 = p1 + p2;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Moved into <code>Add::add</code>; unusable.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Auto-cloned before adding.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Borrowed immutably by <code>+</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Mutated in place into <code>p3</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>Add::add(self, rhs)</code> takes both operands by value. Implement <code>Add&lt;&amp;Point&gt; for &amp;Point</code> (or derive <code>Copy</code>) for non-consuming addition.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; From vs. Into</div>
+        <div class="ex-q">If you write <code>impl From&lt;u32&gt; for Seconds</code>, what extra trait implementation does Rust provide automatically?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Display for Seconds</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>Into&lt;Seconds&gt; for u32</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>From&lt;Seconds&gt; for u32</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>Default for Seconds</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (B)</strong></p><p>The standard library provides a blanket impl: implementing <code>From&lt;T&gt; for U</code> automatically gives you <code>Into&lt;U&gt; for T</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; TryFrom Safety</div>
+        <div class="ex-q">What does <code>1000_i64 as u8</code> evaluate to vs. <code>u8::try_from(1000_i64)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Both return <code>Err(...)</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>as</code> panics; <code>try_from</code> clamps.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>255</code> and <code>Ok(255)</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>232</code> and <code>Err(...)</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>1000 mod 256 = 232</code> silently under <code>as</code>, while <code>TryFrom</code> rejects overflow with <code>Err(TryFromIntError(PosOverflow))</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Default Struct Update</div>
+        <div class="ex-q">With <code>#[derive(Default)] struct ServerConfig { host: String, port: u16, tls: bool }</code>, what does <code>ServerConfig { port: 8080, ..Default::default() }</code> set?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>host: "", port: 8080, tls: false</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>host: "localhost", port: 8080, tls: true</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Compile error (<code>String</code> lacks Default)</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>host: null, port: 8080, tls: false</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>String::default()</code> is <code>""</code>, <code>u16::default()</code> is <code>0</code> (overridden to <code>8080</code>), and <code>bool::default()</code> is <code>false</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Deref Coercion</div>
+        <div class="ex-q">Given <code>struct Tracked&lt;T&gt;(T);</code> implementing <code>Deref&lt;Target = T&gt;</code>, why does <code>shout(&amp;tracked_string)</code> compile when <code>shout</code> takes <code>&amp;str</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Runtime string conversion.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Chained <code>Deref</code> coercion.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Implicit <code>From</code> call.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>tracked_string</code> is cloned.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>The compiler chains <code>Deref</code> coercions at compile time: <code>&amp;Tracked&lt;String&gt;</code> &rarr; <code>&amp;String</code> &rarr; <code>&amp;str</code> with zero runtime cost.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Read Safety</div>
+        <div class="ex-q">In <code>day2_rot13</code>, why must the loop transform <code>&amp;mut buf[..bytes_read]</code> instead of the whole <code>buf</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Whole <code>buf</code> is immutable.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>read()</code> drops <code>buf</code> after N.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Only first <code>bytes_read</code> are valid.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>rot13_byte</code> rejects zeroes.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>A single <code>read()</code> call may fill fewer bytes than <code>buf.len()</code>; trailing bytes contain stale or zero data and must not be altered.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; ROT13 Symmetry</div>
+        <div class="ex-q">What happens if you pass the output of <code>Rot13</code> through a <em>second</em> <code>Rot13</code> wrapper?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Fails to compile (type mismatch).</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Shifts letters by 26 (uppercase).</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Corrupts non-ASCII symbols.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Restores the exact original text.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>ROT13 is its own inverse (13 + 13 = 26 mod 26 = 0), and because <code>Rot13&lt;R&gt;</code> implements <code>Read</code>, you can even nest <code>Rot13::new(Rot13::new(src))</code>!</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="05-standard-library-types.html">&larr; Topic 2.5: Stdlib Types</a>
+      <a href="index.html">Day 02 Hub</a>
+      <a href="index.html">Next: Topic 2.7 (Coming Next) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=3"></script>
+</body>
+</html>
