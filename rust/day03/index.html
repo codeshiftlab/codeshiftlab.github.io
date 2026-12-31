@@ -58,7 +58,7 @@
       <p class="hero-intro">The heart of Rust! Every diagram in Day 03 uses portrait-friendly Aquascope SVGs built to read clearly on phones with zero horizontal panning, interactive step-through controls, and tap-to-zoom lightbox inspection. Start with the paired visual foundation: <strong>Topic 3.1 + Topic 3.7</strong>.</p>
       <div class="meta-pills">
         <span class="meta-pill">7 Deep Topics</span>
-        <span class="meta-pill">2 of 7 Live (Visual Pair)</span>
+        <span class="meta-pill">4 of 7 Live</span>
         <span class="meta-pill accent">Interactive Steppers + Tap Zoom</span>
       </div>
     </div>
@@ -98,30 +98,44 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 3.2</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Ownership, Move Semantics &amp; Drop</h2>
-        <p>Deep dive into Copy vs. Move, partial moves, Drop order, and the day3_builder_type lab.</p>
-        <div class="meta-pills"><span class="meta-pill accent">day3_builder_type</span></div>
+        <h2><a href="02-ownership-and-moves.html">Ownership, Move Semantics &amp; Drop</a></h2>
+        <p>Shallow 24B moves vs. deep Clone, why Copy and Drop cannot coexist, LIFO locals vs. FIFO struct-field drop order, std::mem::drop, and the day3_builder_type lab (3/3 tests).</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Interactive Steppers</span>
+            <span class="meta-pill">7 Mobile SVG Frames</span>
+            <span class="meta-pill accent">day3_builder_type (3/3)</span>
+          </div>
+          <a class="open-btn" href="02-ownership-and-moves.html">Read Topic 3.2 &rarr;</a>
+        </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 3.3</span>
-          <span class="status planned">Planned</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Smart Pointers (Box, Rc, Arc, RefCell)</h2>
-        <p>Heap indirection, recursive trees, interior mutability, and reference-cycle prevention.</p>
-        <div class="meta-pills"><span class="meta-pill accent">day3_binary_tree</span></div>
+        <h2><a href="03-smart-pointers.html">Smart Pointers (Box, Rc, Weak, RefCell &amp; Cow)</a></h2>
+        <p>Recursive Box types &amp; Box&lt;dyn Trait&gt;, Rc vs. Arc, Cell vs. RefCell interior mutability, breaking Rc cycles with Weak, zero-copy Cow, and the day3_binary_tree lab (4/4 tests).</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Interactive Steppers</span>
+            <span class="meta-pill">7 Mobile SVG Frames</span>
+            <span class="meta-pill accent">day3_binary_tree (4/4)</span>
+          </div>
+          <a class="open-btn" href="03-smart-pointers.html">Read Topic 3.3 &rarr;</a>
+        </div>
       </article>
 
       <article class="topic-card planned">
         <div class="topic-top">
           <span class="topic-num">Topic 3.4</span>
-          <span class="status planned">Planned</span>
+          <span class="status next">Next Up</span>
         </div>
         <h2>Borrowing, References &amp; NLL</h2>
         <p>Shared vs. exclusive references, reborrowing, Non-Lexical Lifetimes, and inventory management.</p>

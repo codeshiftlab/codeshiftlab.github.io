@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 3.2: Ownership, Move Semantics &amp; Drop &middot; Day 03</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 03</a>
+        <span>&middot;</span>
+        <span>Topic 3.2</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 03 &middot; Topic 3.2 of 3.7 &middot; Mobile-First Aquascope Steppers</div>
+      <h1>Ownership, Moves &amp; <span class="accent">Drop</span></h1>
+      <p class="hero-intro">How Rust replaces garbage collection with two rock-solid mechanics: <strong>move semantics</strong> (shallow 24-byte stack copy + invalidate the old binding) and deterministic <strong><code>Drop</code></strong> destruction (LIFO for locals, FIFO for struct fields, early release via <code>std::mem::drop</code>). Includes the verified <code>day3_builder_type</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Interactive Steppers</span>
+        <span class="meta-pill">7 Mobile SVG Frames</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day3_builder_type (3/3) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 3.2</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Move Semantics (Interactive Stepper)</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Copy vs. Clone (Opt-In Deep Copy)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Drop Order &amp; std::mem::drop</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>PackageBuilder (day3_builder_type)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1: Move Semantics -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Move Semantics: Shallow Copy + Invalidation</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Assigning a heap-owning variable like <code>String</code> does <em>not</em> clone the text on the heap. Rust copies only the 24-byte stack handle <code>(ptr, len, cap)</code> to the new owner and marks the old binding <strong>moved</strong> so memory is freed exactly once.</div>
+
+      <div class="svg-stepper" id="stepper-move-rust">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: Moving String("Rust")</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Before Move</button>
+          <button type="button" class="stepper-btn" role="tab">2. After Move</button>
+          <button type="button" class="stepper-btn" role="tab">3. Why Move?</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 202" width="100%" role="img" aria-label="Step 1: s1 holds 24-byte stack handle pointing to heap buffer Rust">
+              <rect x="6" y="6" width="408" height="190" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.8" fill="#e6ecf7">let s1 = String::from("Rust");</text>
+
+              <rect x="20" y="66" width="182" height="90" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="34" y="86" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1e3563">s1 (Stack: 24 B)</text>
+              <text x="34" y="106" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#46587b">ptr: 0x3000</text>
+              <text x="34" y="123" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#46587b">len: 4, cap: 4</text>
+              <text x="34" y="143" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#1e3563">sole valid owner</text>
+
+              <line x1="202" y1="110" x2="236" y2="110" stroke="#c07320" stroke-width="2.2"/>
+              <polygon points="232,105 240,110 232,115" fill="#c07320"/>
+
+              <rect x="242" y="72" width="158" height="78" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="321" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">HEAP @ 0x3000</text>
+              <rect x="261" y="104" width="28" height="28" rx="4" fill="#ffffff" stroke="#d99a56"/>
+              <text x="275" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#85450b">R</text>
+              <rect x="292" y="104" width="28" height="28" rx="4" fill="#ffffff" stroke="#d99a56"/>
+              <text x="306" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#85450b">u</text>
+              <rect x="323" y="104" width="28" height="28" rx="4" fill="#ffffff" stroke="#d99a56"/>
+              <text x="337" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#85450b">s</text>
+              <rect x="354" y="104" width="28" height="28" rx="4" fill="#ffffff" stroke="#d99a56"/>
+              <text x="368" y="122" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#85450b">t</text>
+
+              <text x="210" y="180" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#5d584f">1 owner (s1) &#8594; 1 heap buffer (0x3000)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 1 (Allocate):</strong> <code>s1</code> holds the 3-word metadata handle on the stack pointing to the 4 bytes <code>Rust</code> on the heap.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 228" width="100%" role="img" aria-label="Step 2: let s2 = s1 moves ownership to s2, invalidating s1 with zero heap copy">
+              <rect x="6" y="6" width="408" height="216" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.8" fill="#e6ecf7">let s2 = s1;  // MOVE (24B copy)</text>
+
+              <rect x="20" y="64" width="182" height="48" rx="7" fill="#e5e1d8" stroke="#b54444" stroke-dasharray="4,3" stroke-width="1.5"/>
+              <text x="34" y="84" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8b2626">s1 (INVALIDATED!)</text>
+              <text x="34" y="101" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#8b2626">cannot read or drop</text>
+
+              <rect x="20" y="124" width="182" height="66" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="2"/>
+              <text x="34" y="144" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">s2 (Stack: 24 B)</text>
+              <text x="34" y="162" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">ptr: 0x3000</text>
+              <text x="34" y="178" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">len: 4, cap: 4</text>
+
+              <path d="M 202 158 L 236 128" stroke="#3b8855" stroke-width="2.2" fill="none"/>
+              <polygon points="231,125 240,124 237,133" fill="#3b8855"/>
+
+              <rect x="242" y="86" width="158" height="74" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="321" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">HEAP @ 0x3000</text>
+              <text x="321" y="130" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#85450b">"Rust"</text>
+              <text x="321" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7c5222">untouched bytes!</text>
+
+              <text x="210" y="210" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#8b2626">println!("{s1}") &#8594; COMPILE ERROR (E0382)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 2 (Move):</strong> Only the 24-byte stack handle transfers to <code>s2</code>. Trying to use <code>s1</code> afterward triggers compile error <code>E0382</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 202" width="100%" role="img" aria-label="Step 3: Two reasons Rust moves instead of deep copying: fast 24-byte stack copy and preventing double free">
+              <rect x="6" y="6" width="408" height="190" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="30" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#2c4980">WHY MOVE INSTEAD OF DEEP-COPY?</text>
+
+              <rect x="20" y="46" width="380" height="58" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="34" y="68" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">1. PERFORMANCE (O(1) stack copy)</text>
+              <text x="34" y="88" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#46587b">Moves copy 24 B; never alloc/copy heap!</text>
+
+              <rect x="20" y="116" width="380" height="62" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="34" y="138" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">2. DOUBLE-FREE PREVENTION</text>
+              <text x="34" y="157" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#185227">s1 invalidated &#8594; only s2 frees 0x3000.</text>
+              <text x="34" y="170" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">Guaranteed EXACTLY ONE free at scope end!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 3 (Payoff):</strong> Moving makes ownership transfer virtually free while eliminating double-free memory corruption at compile time.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Step through move semantics</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified move example</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let s1 = String::from("Rust");
+    let s2 = s1; // MOVE occurs here!
+    // println!("{s1}"); // COMPILE ERROR: borrow of moved value: `s1`
+    println!("{s2}");
+}</code></pre>
+        <div class="code-output">Rust</div>
+      </div>
+    </article>
+
+    <!-- Section 2: Copy vs Clone -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. <code>Copy</code> vs. <code>Clone</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Pure stack types (<code>i32</code>, <code>f64</code>, <code>bool</code>, <code>char</code>, <code>&amp;T</code>) implement <strong><code>Copy</code></strong> and duplicate implicitly on assignment. Heap-owning types like <code>String</code> and <code>Vec</code> require an explicit <strong><code>.clone()</code></strong> call.</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 420 264" width="100%" role="img" aria-label="Portrait comparison of Copy trait (implicit bitwise memcpy, original valid, incompatible with Drop) versus Clone trait (explicit .clone(), deep heap allocation, opt-in on user structs)">
+          <rect x="6" y="6" width="408" height="252" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+
+          <rect x="20" y="20" width="380" height="106" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+          <text x="34" y="42" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1e3563">COPY TRAIT (implicit memcpy)</text>
+          <text x="34" y="62" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#46587b">- Original stays valid after let y = x;</text>
+          <text x="34" y="79" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#46587b">- i32, f64, bool, char, &amp;T, [Copy; N]</text>
+          <text x="34" y="96" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8b2626">- CANNOT be used with Drop!</text>
+          <text x="34" y="113" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#1e3563">Zero heap allocation, instant copy</text>
+
+          <rect x="20" y="140" width="380" height="106" rx="8" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+          <text x="34" y="162" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#85450b">CLONE TRAIT (explicit .clone())</text>
+          <text x="34" y="182" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">- Always visible in code: s1.clone()</text>
+          <text x="34" y="199" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">- May allocate &amp; deep-copy heap data</text>
+          <text x="34" y="216" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">- String, Vec&lt;T&gt;, opt-in user structs</text>
+          <text x="34" y="233" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">Opt in via #[derive(Clone)]</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <div class="callout-note"><strong>Java comparison:</strong> Unlike Java's <code>Object.clone()</code>, Rust does <strong>not</strong> auto-enable cloning on user structs. Add <code>#[derive(Clone)]</code> (when every field is <code>Clone</code>) or implement <code>Clone</code> manually. Also, <code>Copy</code> and <code>Drop</code> are mutually exclusive: a type needing custom destructor cleanup cannot be silently bitwise-copied!</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Copy vs. Clone example</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[derive(Debug, Clone)]
+struct User { name: String, level: u32 }
+
+fn main() {
+    let x: i32 = 42;
+    let y = x; // Copy (implicit bitwise memcpy)
+    println!("x = {x}, y = {y}");
+
+    let s1 = String::from("hello");
+    let s2 = s1.clone(); // Explicit deep heap allocation
+    println!("s1 = {s1}, s2 = {s2}");
+
+    let u1 = User { name: String::from("Ada"), level: 10 };
+    let u2 = u1.clone();
+    println!("u1 = {u1:?}, u2 = {u2:?}");
+}</code></pre>
+        <div class="code-output">x = 42, y = 42
+s1 = hello, s2 = hello
+u1 = User { name: "Ada", level: 10 }, u2 = User { name: "Ada", level: 10 }</div>
+      </div>
+    </article>
+
+    <!-- Section 3: Drop Trait & Order -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. The <code>Drop</code> Trait &amp; Deterministic Destruction</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> When a value goes out of scope, Rust runs its <code>Drop::drop(&amp;mut self)</code> destructor automatically. <strong>Locals drop LIFO</strong> (reverse order); <strong>struct fields drop FIFO</strong> (declaration order).</div>
+
+      <div class="svg-stepper" id="stepper-drop">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: Drop Order Rules</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Locals (LIFO)</button>
+          <button type="button" class="stepper-btn" role="tab">2. Fields (FIFO)</button>
+          <button type="button" class="stepper-btn" role="tab">3. Early drop()</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Local variables drop in reverse declaration order (LIFO): local_b drops first, then local_a">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="32" y="38" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#e6ecf7">let _a = Tag("a"); let _b = Tag("b");</text>
+
+              <rect x="20" y="64" width="380" height="44" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="34" y="84" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">1st: drop(_b)  (declared 2nd)</text>
+              <text x="34" y="100" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">LIFO: Last In, First Out</text>
+
+              <rect x="20" y="118" width="380" height="44" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="34" y="138" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">2nd: drop(_a)  (declared 1st)</text>
+              <text x="34" y="154" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#46587b">safe if _b borrows from _a!</text>
+
+              <text x="210" y="179" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5d584f">Reverse order guarantees borrows drop first</text>
+            </svg>
+            <div class="stepper-caption"><strong>Locals (LIFO):</strong> Reverse declaration order ensures later references (like <code>let r = &amp;a;</code>) always drop before the value they borrow.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Struct fields drop in declaration order (FIFO): field_1 drops first, then field_2">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="32" y="38" font-family="JetBrains Mono, monospace" font-size="10" fill="#e6ecf7">struct Pair { first: Tag, second: Tag }</text>
+
+              <rect x="20" y="64" width="380" height="44" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="34" y="84" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">1st: drop(p.first)   (declared 1st)</text>
+              <text x="34" y="100" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#7c5222">FIFO: First In, First Out</text>
+
+              <rect x="20" y="118" width="380" height="44" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="34" y="138" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">2nd: drop(p.second)  (declared 2nd)</text>
+              <text x="34" y="154" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#46587b">top-to-bottom declaration order</text>
+
+              <text x="210" y="179" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5d584f">Struct fields drop top-to-bottom after Drop::drop</text>
+            </svg>
+            <div class="stepper-caption"><strong>Struct fields (FIFO):</strong> Fields drop in exact top-to-bottom declaration order (useful when ordering guards or DB connections inside a struct!).</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 206" width="100%" role="img" aria-label="Early release via std::mem::drop(lock) moves lock into the function and frees immediately; calling lock.drop() directly is a compile error">
+              <rect x="6" y="6" width="408" height="194" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.4" fill="#e6ecf7">std::mem::drop(lock); // early free!</text>
+
+              <rect x="20" y="64" width="380" height="38" rx="6" fill="#fdf0f0" stroke="#e5b9b9" stroke-width="1.2"/>
+              <text x="34" y="88" font-family="JetBrains Mono, monospace" font-size="9.1" fill="#8b2626">lock.drop() &#8594; COMPILE ERROR (double drop!)</text>
+
+              <rect x="20" y="112" width="380" height="48" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="34" y="133" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">pub fn drop&lt;T&gt;(_x: T) {}</text>
+              <text x="34" y="150" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">Moves lock in &#8594; drops cleanly at fn end</text>
+
+              <text x="210" y="182" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5d584f">lock invalidated right away (e.g., unlock Mutex)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Early release:</strong> <code>std::mem::drop(x)</code> is literally an empty generic function taking <code>x</code> by value: moving it in forces immediate destruction with zero double-drop risk.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">LIFO vs. FIFO vs. early drop</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Drop order proof (rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">struct Tag(&amp;'static str);
+impl Drop for Tag {
+    fn drop(&amp;mut self) { println!("drop {}", self.0); }
+}
+
+struct Pair { first: Tag, second: Tag }
+
+fn main() {
+    println!("-- locals (LIFO) --");
+    {
+        let _a = Tag("local_a");
+        let _b = Tag("local_b");
+    }
+    println!("-- struct fields (FIFO) --");
+    {
+        let _p = Pair { first: Tag("field_1"), second: Tag("field_2") };
+    }
+    println!("-- early std::mem::drop --");
+    let lock = Tag("file_lock");
+    std::mem::drop(lock);
+    println!("after early drop");
+}</code></pre>
+        <div class="code-output">-- locals (LIFO) --
+drop local_b
+drop local_a
+-- struct fields (FIFO) --
+drop field_1
+drop field_2
+-- early std::mem::drop --
+drop file_lock
+after early drop</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How many bytes does moving a <code>String</code> copy, even if it holds 5 MB of text?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Only <strong>24 bytes</strong> on 64-bit platforms (<code>ptr</code>, <code>len</code>, <code>cap</code> on the stack). The 5 MB heap buffer does not move!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why can't a type implement both <code>Copy</code> and <code>Drop</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Types implementing <code>Drop</code> own external resources (like heap memory or file handles). Implicitly bitwise-copying them would run the destructor twice (double free).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> In what order do struct fields drop vs. local variables?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><strong>Locals drop LIFO</strong> (reverse order of declaration); <strong>struct fields drop FIFO</strong> (top-to-bottom declaration order).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why does Rust forbid calling <code>resource.drop()</code> directly?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Because <code>resource</code> would stay in scope and run <code>drop()</code> a second time at the closing brace. Use <code>std::mem::drop(resource)</code> instead, which moves ownership away.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: day3_builder_type -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Consuming <code>PackageBuilder</code> (<code>day3_builder_type</code>)</h2>
+        <span class="sec-num lab">Lab 3.2</span>
+      </div>
+      <p>Use move semantics (<code>mut self -&gt; Self</code> and terminal <code>build(self) -&gt; Package</code>) to build a fluent package configurator where <code>version</code> defaults to <code>"0.1.0"</code> and calling <code>.build()</code> consumes and invalidates the builder so it cannot be reused accidentally.</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Starter skeleton &middot; day3_builder_type</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[derive(Debug, PartialEq, Eq)]
+pub struct Package {
+    pub name: String,
+    pub version: String,
+    pub authors: Vec&lt;String&gt;,
+}
+
+impl PackageBuilder {
+    pub fn new(name: impl Into&lt;String&gt;) -&gt; Self { todo!() }
+    pub fn version(mut self, version: impl Into&lt;String&gt;) -&gt; Self { todo!() }
+    pub fn author(mut self, author: impl Into&lt;String&gt;) -&gt; Self { todo!() }
+    pub fn build(self) -&gt; Package { todo!() }
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Store <code>version: Option&lt;String&gt;</code> on <code>PackageBuilder</code>, push each author into <code>self.authors</code>, and unwrap with <code>self.version.unwrap_or_else(|| String::from("0.1.0"))</code> inside <code>build(self)</code> so you move all owned fields straight into <code>Package</code> with zero clones!</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day3_builder_type/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, PartialEq, Eq)]
+struct Package { name: String, version: String, authors: Vec&lt;String&gt; }
+
+struct PackageBuilder { name: String, version: Option&lt;String&gt;, authors: Vec&lt;String&gt; }
+
+impl PackageBuilder {
+    fn new(name: impl Into&lt;String&gt;) -&gt; Self {
+        PackageBuilder { name: name.into(), version: None, authors: Vec::new() }
+    }
+    fn version(mut self, version: impl Into&lt;String&gt;) -&gt; Self {
+        self.version = Some(version.into());
+        self
+    }
+    fn author(mut self, author: impl Into&lt;String&gt;) -&gt; Self {
+        self.authors.push(author.into());
+        self
+    }
+    fn build(self) -&gt; Package {
+        Package {
+            name: self.name,
+            version: self.version.unwrap_or_else(|| String::from("0.1.0")),
+            authors: self.authors,
+        }
+    }
+}
+
+fn main() {
+    let pkg = PackageBuilder::new("serde")
+        .version("1.0.193")
+        .author("Erick Tryzelaar")
+        .author("David Tolnay")
+        .build();
+    println!("{pkg:?}");
+}</code></pre>
+          <div class="code-output">Package { name: "serde", version: "1.0.193", authors: ["Erick Tryzelaar", "David Tolnay"] }</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day3_builder_type (3/3 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day3_builder_type</code></pre>
+          <div class="code-output">running 3 tests
+test tests::test_builder ... ok
+test tests::test_default_version_and_empty_authors ... ok
+test tests::test_multiple_authors ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Move Semantics</div>
+        <div class="ex-q">What happens during <code>let s2 = s1;</code> when <code>s1</code> is a <code>String</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Heap bytes are deep-copied.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Both <code>s1</code> and <code>s2</code> stay valid.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Moves handle; kills <code>s1</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Ref count bumped to 2.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Rust copies only the 24-byte stack handle <code>(ptr, len, cap)</code> and invalidates <code>s1</code> so the heap buffer is freed exactly once.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Copy vs. Drop</div>
+        <div class="ex-q">Why does Rust reject implementing both <code>Copy</code> and <code>Drop</code> on the same type?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Double-free risk on exit.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>Copy</code> only works on enums.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>Drop</code> requires heap boxing.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>Copy</code> disables lifetimes.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>If a type needs custom cleanup via <code>Drop</code>, silently duplicating its bytes via <code>Copy</code> would run the destructor twice on the same resource.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Clone Opt-In</div>
+        <div class="ex-q">How do you enable <code>.clone()</code> on a custom struct whose fields all implement <code>Clone</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Nothing; enabled automatically.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Extend <code>java.lang.Cloneable</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Mark fields as <code>mut</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Add <code>#[derive(Clone)]</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>Clone</code> is opt-in in Rust: add <code>#[derive(Clone)]</code> (or write a manual <code>impl Clone</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Local Drop Order</div>
+        <div class="ex-q">Given <code>let _a = Tag("a"); let _b = Tag("b");</code> in a block, which prints first on exit?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>drop a</code> then <code>drop b</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>drop b</code> then <code>drop a</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Unspecified random order.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Neither runs until exit().</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Local variables are always dropped in LIFO (reverse declaration) order.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Struct Field Drop Order</div>
+        <div class="ex-q">Given <code>struct Pair { first: Tag, second: Tag }</code>, which field drops first?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>first</code>, then <code>second</code> (FIFO).</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>second</code>, then <code>first</code> (LIFO).</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Sorted alphabetically by name.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Largest field drops first.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Struct fields drop in exact top-to-bottom declaration order (FIFO), right after any custom <code>Drop::drop</code> body completes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Early Release</div>
+        <div class="ex-q">How do you explicitly free a <code>MutexGuard</code> or file lock before the end of its scope?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Call <code>lock.drop()</code> directly.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Set <code>lock = null;</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Call <code>std::mem::drop(lock)</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Call <code>System.gc()</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>std::mem::drop</code> takes ownership by value and immediately drops the value when it returns, avoiding any double-drop risk.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Consuming Builder</div>
+        <div class="ex-q">Why does <code>PackageBuilder::build(self)</code> take <code>self</code> instead of <code>&amp;self</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>So callers can call it twice.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Moves fields; blocks reuse.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Required by <code>#[derive(Debug)]</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Allows calling <code>lock.drop()</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Taking <code>self</code> moves <code>name</code>, <code>version</code>, and <code>authors</code> directly into <code>Package</code> without cloning and invalidates the builder afterward.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Default Version</div>
+        <div class="ex-q">What does <code>PackageBuilder::new("my-crate").build()</code> produce in <code>day3_builder_type</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>Err("version required")</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Version <code>"1.0.0"</code>, 1 author.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Panics on missing version.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Version <code>"0.1.0"</code>, 0 authors.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>unwrap_or_else(|| String::from("0.1.0"))</code> supplies the default version, and <code>Vec::new()</code> leaves <code>authors</code> empty.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-memory-management.html">&larr; Topic 3.1: Memory Architecture</a>
+      <a href="index.html">Day 03 Hub (3/7 Live)</a>
+      <a href="03-smart-pointers.html">Next: Topic 3.3: Smart Pointers &rarr;</a>
+    </nav>
+
+    <p class="disc">Mobile-first Aquascope steppers with pure JetBrains Mono diagrams. Systems-oriented Rust notes for Java &amp; Python engineers.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

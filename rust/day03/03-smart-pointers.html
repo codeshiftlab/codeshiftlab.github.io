@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 3.3: Smart Pointers (Box, Rc, Weak, RefCell &amp; Cow) &middot; Day 03</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 03</a>
+        <span>&middot;</span>
+        <span>Topic 3.3</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 03 &middot; Topic 3.3 of 3.7 &middot; Mobile-First Aquascope Steppers</div>
+      <h1>Smart <span class="accent">Pointers</span></h1>
+      <p class="hero-intro">Beyond plain references: exclusive heap allocation (<code>Box&lt;T&gt;</code> &amp; <code>Box&lt;dyn Trait&gt;</code>), single-threaded reference counting (<code>Rc&lt;T&gt;</code> vs. multi-threaded <code>Arc&lt;T&gt;</code>), interior mutability (<code>Cell</code> vs. <code>RefCell</code>), breaking cycles with <code>Weak&lt;T&gt;</code>, zero-copy <code>Cow&lt;'a, T&gt;</code>, and the verified <code>day3_binary_tree</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Interactive Steppers</span>
+        <span class="meta-pill">7 Mobile SVG Frames</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day3_binary_tree (4/4) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 3.3</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Box&lt;T&gt;, Recursive Types &amp; dyn Trait</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Rc&lt;T&gt; Shared Ownership (&amp; Arc&lt;T&gt;)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Cell&lt;T&gt; vs. RefCell&lt;T&gt;</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Rc Cycles &amp; Weak&lt;T&gt; (Stepper)</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Cow&lt;'a, T&gt; Clone-on-Write (Stepper)</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>BinaryTree (day3_binary_tree)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1: Box<T> -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. <code>Box&lt;T&gt;</code>: Heap Allocation, Recursive Types &amp; <code>dyn Trait</code></h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>Box&lt;T&gt;</code> puts a single value on the heap and keeps a tiny 8-byte owning pointer on the stack. You need it for <strong>recursive types</strong> (so the compiler knows their exact size) and <strong>owned trait objects</strong> (<code>Box&lt;dyn Trait&gt;</code>).</div>
+
+      <div class="svg-wrap" id="fig-box">
+        <svg viewBox="0 0 420 220" width="100%" role="img" aria-label="Recursive enum List without Box fails due to infinite size; wrapping next node in Box&lt;List&gt; fixes the size to a known 8-byte pointer">
+          <rect x="6" y="6" width="408" height="208" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+
+          <rect x="20" y="20" width="380" height="72" rx="8" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.5"/>
+          <text x="34" y="41" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8b2626">enum List { Cons(i32, List), Nil }</text>
+          <text x="34" y="61" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#5c2828">ERROR: recursive type has infinite size!</text>
+          <text x="34" y="79" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#8b2626">i32 + (i32 + (i32 + ...)) = infinity</text>
+
+          <rect x="20" y="106" width="380" height="94" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+          <text x="34" y="127" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#185227">enum List { Cons(i32, Box&lt;List&gt;), Nil }</text>
+          <rect x="34" y="140" width="126" height="40" rx="5" fill="#ffffff" stroke="#3b8855"/>
+          <text x="97" y="158" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="700" fill="#185227">i32 (4B)</text>
+          <text x="97" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#524d44">+ tag &amp; pad</text>
+          <rect x="170" y="140" width="214" height="40" rx="5" fill="#ffffff" stroke="#c07320" stroke-width="1.4"/>
+          <text x="277" y="158" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="700" fill="#85450b">Box&lt;List&gt; (8B ptr)</text>
+          <text x="277" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#7c5222">points to next node on Heap!</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <p>Unlike Java interfaces (where every reference is implicitly heap-allocated and vtable-dispatched), Rust makes heterogeneous collections explicit with <code>Vec&lt;Box&lt;dyn Draw&gt;&gt;</code>, and <code>Deref</code> coercion lets you call <code>widget.draw()</code> directly:</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Box&lt;i32&gt; + heterogeneous Vec&lt;Box&lt;dyn Draw&gt;&gt;</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">trait Draw { fn draw(&amp;self); }
+struct Button { label: String }
+impl Draw for Button { fn draw(&amp;self) { println!("Drawing button: {}", self.label); } }
+struct TextField { placeholder: String }
+impl Draw for TextField { fn draw(&amp;self) { println!("Drawing input: {}", self.placeholder); } }
+
+fn main() {
+    let b: Box&lt;i32&gt; = Box::new(1024);
+    println!("Value on heap: {b}");
+    let widgets: Vec&lt;Box&lt;dyn Draw&gt;&gt; = vec![
+        Box::new(Button { label: String::from("Submit") }),
+        Box::new(TextField { placeholder: String::from("Search...") }),
+    ];
+    for w in &amp;widgets { w.draw(); } // Auto-derefs Box to dyn Draw
+}</code></pre>
+        <div class="code-output">Value on heap: 1024
+Drawing button: Submit
+Drawing input: Search...</div>
+      </div>
+    </article>
+
+    <!-- Section 2: Rc<T> -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. <code>Rc&lt;T&gt;</code>: Reference-Counted Shared Ownership</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Graphs and shared configs often need <strong>multiple owners</strong> of the same immutable data. <code>Rc::clone(&amp;shared)</code> only bumps a counter on the heap (no deep copy!) and drops the value automatically when <code>strong_count</code> hits <code>0</code>.</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Rc::strong_count</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::rc::Rc;
+
+fn main() {
+    let shared_data = Rc::new(vec![1, 2, 3]);
+    let _owner1 = Rc::clone(&amp;shared_data); // bumps count, NO vec copy!
+    let _owner2 = Rc::clone(&amp;shared_data);
+    println!("Strong count: {}", Rc::strong_count(&amp;shared_data));
+}</code></pre>
+        <div class="code-output">Strong count: 3</div>
+      </div>
+      <div class="callout-warn"><strong>Single-threaded only:</strong> <code>Rc&lt;T&gt;</code> uses fast non-atomic counters, so it does <em>not</em> implement <code>Send</code> or <code>Sync</code>. For multi-threaded shared ownership, switch to <strong><code>Arc&lt;T&gt;</code></strong> (Atomic Reference Counting, covered in Day 5).</div>
+    </article>
+
+    <!-- Section 3: Cell vs RefCell -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Interior Mutability: <code>Cell&lt;T&gt;</code> vs. <code>RefCell&lt;T&gt;</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Interior mutability lets you mutate data even through a shared reference <code>&amp;T</code>. Pick <code>Cell&lt;T&gt;</code> for simple copyable values (<strong>zero panics</strong>), or <code>RefCell&lt;T&gt;</code> for arbitrary types (<strong>runtime borrow checks</strong>).</div>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Type</th><th>Best For</th><th>Mechanism</th><th>Runtime Risk</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong><code>Cell&lt;T&gt;</code></strong></td><td><code>T: Copy</code> (or <code>take</code>/<code>replace</code>)</td><td>Copies/moves values via <code>.get()</code> / <code>.set()</code>; never hands out <code>&amp;T</code></td><td><strong>Zero overhead, zero panics!</strong></td></tr>
+            <tr><td><strong><code>RefCell&lt;T&gt;</code></strong></td><td>Any <code>T</code> (<code>Vec</code>, <code>String</code>, structs)</td><td>Hands out <code>Ref</code> / <code>RefMut</code> guards via <code>.borrow()</code> / <code>.borrow_mut()</code></td><td>Dynamic counter; <strong>panics</strong> on conflict</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Cell + RefCell usage</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::cell::{Cell, RefCell};
+
+fn main() {
+    let counter = Cell::new(0);
+    counter.set(counter.get() + 1);
+    counter.set(counter.get() + 1);
+    println!("Cell count: {}", counter.get()); // 2 (cannot panic!)
+
+    let data = RefCell::new(vec![10, 20]);
+    {
+        let mut mut_ref = data.borrow_mut();
+        mut_ref.push(30);
+    } // RefMut guard drops here!
+    println!("RefCell values: {:?}", *data.borrow());
+}</code></pre>
+        <div class="code-output">Cell count: 2
+RefCell values: [10, 20, 30]</div>
+      </div>
+      <div class="callout-warn"><strong>Runtime panic rule:</strong> Calling <code>cell.borrow()</code> and <code>cell.borrow_mut()</code> with overlapping guard lifetimes compiles fine, then panics at runtime with <code>already borrowed: BorrowMutError</code>! Keep <code>RefMut</code> guards tightly scoped.</div>
+    </article>
+
+    <!-- Section 4: Rc<RefCell<T>> & Weak<T> Stepper -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. <code>Rc&lt;RefCell&lt;T&gt;&gt;</code>, Cycles &amp; <code>Weak&lt;T&gt;</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>Unlike Java's tracing GC (which collects unreachable cyclic islands), Rust's reference counting <strong>cannot break strong cycles on its own</strong>. Use <code>Rc::downgrade(&amp;rc)</code> to store non-owning back-pointers as <code>Weak&lt;T&gt;</code>:</p>
+
+      <div class="svg-stepper" id="stepper-rc">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: Breaking Rc Cycles with Weak</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Cycle Leak!</button>
+          <button type="button" class="stepper-btn" role="tab">2. Use Weak&lt;T&gt;</button>
+          <button type="button" class="stepper-btn" role="tab">3. Clean Drop</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 202" width="100%" role="img" aria-label="Strong Rc cycle: Node A and Node B hold Rc to each other so strong_count stays 1 forever and leaks memory">
+              <rect x="6" y="6" width="408" height="190" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="30" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#8b2626">STRONG Rc CYCLE = MEMORY LEAK!</text>
+
+              <rect x="24" y="54" width="136" height="68" rx="8" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.8"/>
+              <text x="92" y="79" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#8b2626">Node A</text>
+              <text x="92" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#5c2828">strong = 1</text>
+
+              <rect x="260" y="54" width="136" height="68" rx="8" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.8"/>
+              <text x="328" y="79" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#8b2626">Node B</text>
+              <text x="328" y="100" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#5c2828">strong = 1</text>
+
+              <line x1="160" y1="74" x2="256" y2="74" stroke="#8b2626" stroke-width="2"/>
+              <polygon points="252,70 260,74 252,78" fill="#8b2626"/>
+              <text x="210" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">Rc (strong)</text>
+
+              <line x1="260" y1="104" x2="164" y2="104" stroke="#8b2626" stroke-width="2"/>
+              <polygon points="168,100 160,104 168,108" fill="#8b2626"/>
+              <text x="210" y="121" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">Rc (strong)</text>
+
+              <rect x="24" y="140" width="372" height="40" rx="6" fill="#fdf0f0" stroke="#e5b9b9" stroke-width="1.2"/>
+              <text x="210" y="158" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="700" fill="#8b2626">Externals dropped &#8594; counts stuck at 1!</text>
+              <text x="210" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5c2828">Drop never runs (no tracing GC!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 1 (Leak):</strong> Two mutual <code>Rc</code> pointers keep each other alive forever even when nothing outside can reach them.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 202" width="100%" role="img" aria-label="Breaking cycle with Weak: branch owns leaf via strong Rc; leaf holds parent back-pointer via non-owning Weak">
+              <rect x="6" y="6" width="408" height="190" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="30" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#2c4980">PARENT OWNS (Rc)  |  CHILD PEERS (Weak)</text>
+
+              <rect x="24" y="54" width="136" height="68" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="92" y="77" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">branch (5)</text>
+              <text x="92" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#1e3563">strong=1, weak=1</text>
+
+              <rect x="260" y="54" width="136" height="68" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="328" y="77" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">leaf (3)</text>
+              <text x="328" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">strong=2, weak=0</text>
+
+              <line x1="160" y1="74" x2="256" y2="74" stroke="#2c4980" stroke-width="2"/>
+              <polygon points="252,70 260,74 252,78" fill="#2c4980"/>
+              <text x="210" y="66" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#1e3563">Rc (strong)</text>
+
+              <line x1="260" y1="104" x2="164" y2="104" stroke="#9a5514" stroke-width="2" stroke-dasharray="4,3"/>
+              <polygon points="168,100 160,104 168,108" fill="#9a5514"/>
+              <text x="210" y="121" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#85450b">Weak (downgrade)</text>
+
+              <rect x="24" y="140" width="372" height="40" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.2"/>
+              <text x="210" y="164" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#1e3563">leaf.parent.upgrade() &#8594; Some(branch(5))</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 2 (Downgrade):</strong> <code>Rc::downgrade(&amp;branch)</code> increments <code>weak_count</code> only, never <code>strong_count</code>!</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 202" width="100%" role="img" aria-label="When branch leaves scope, strong_count hits 0 and branch frees immediately even while weak_count is 1; upgrade returns None">
+              <rect x="6" y="6" width="408" height="190" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="30" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">BRANCH DROPPED &#8594; FREED IMMEDIATELY!</text>
+
+              <rect x="24" y="54" width="136" height="68" rx="8" fill="#e5e1d8" stroke="#9e978a" stroke-dasharray="4,3" stroke-width="1.5"/>
+              <text x="92" y="79" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#6b655c">branch (FREED)</text>
+              <text x="92" y="99" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#6b655c">strong = 0!</text>
+
+              <rect x="260" y="54" width="136" height="68" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="328" y="77" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">leaf (3)</text>
+              <text x="328" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">still valid!</text>
+
+              <rect x="24" y="138" width="372" height="42" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+              <text x="210" y="156" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#185227">leaf.parent.upgrade() &#8594; None</text>
+              <text x="210" y="171" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">Zero leak, zero dangling pointer!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 3 (Clean Drop):</strong> Dropping <code>branch</code> frees it immediately even with <code>weak_count == 1</code>. Calling <code>.upgrade()</code> safely yields <code>None</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Watch strong vs. weak counts</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Weak&lt;Node&gt; parent back-pointer</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+#[derive(Debug)]
+struct Node {
+    value: i32,
+    parent: RefCell&lt;Weak&lt;Node&gt;&gt;,
+    _children: RefCell&lt;Vec&lt;Rc&lt;Node&gt;&gt;&gt;,
+}
+
+fn main() {
+    let leaf = Rc::new(Node {
+        value: 3, parent: RefCell::new(Weak::new()), _children: RefCell::new(vec![]),
+    });
+    {
+        let branch = Rc::new(Node {
+            value: 5, parent: RefCell::new(Weak::new()), _children: RefCell::new(vec![Rc::clone(&amp;leaf)]),
+        });
+        *leaf.parent.borrow_mut() = Rc::downgrade(&amp;branch);
+        println!("branch strong={}, weak={}", Rc::strong_count(&amp;branch), Rc::weak_count(&amp;branch));
+        println!("leaf parent = {:?}", leaf.parent.borrow().upgrade().map(|n| n.value));
+    }
+    println!("after drop = {:?}", leaf.parent.borrow().upgrade());
+}</code></pre>
+        <div class="code-output">branch strong=1, weak=1
+leaf parent = Some(5)
+after drop = None</div>
+      </div>
+    </article>
+
+    <!-- Section 5: Cow<'a, T> -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. <code>Cow&lt;'a, T&gt;</code>: Clone-on-Write</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <p>Skip unnecessary heap allocations on the common read-only path by returning <code>Cow::Borrowed(&amp;input)</code> when unchanged and <code>Cow::Owned(...)</code> only when transformation is actually needed:</p>
+
+      <div class="svg-stepper" id="stepper-cow">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: Cow&lt;'_, str&gt; Fast Path</span>
+          <span class="stepper-counter">Step 1 / 2</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Borrowed (0 alloc)</button>
+          <button type="button" class="stepper-btn" role="tab">2. Owned (1 alloc)</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 144" width="100%" role="img" aria-label="sanitize(rust_lang) has no spaces so it returns Cow::Borrowed with zero heap allocations">
+              <rect x="6" y="6" width="408" height="132" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.4" fill="#a8e6b8">sanitize("rust_lang") // no spaces!</text>
+
+              <rect x="20" y="64" width="380" height="58" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#185227">Cow::Borrowed("rust_lang")</text>
+              <text x="210" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">0 heap allocations! Points to input.</text>
+            </svg>
+            <div class="stepper-caption"><strong>Fast path:</strong> Because <code>"rust_lang"</code> contains no spaces, <code>Cow::Borrowed</code> avoids allocating a <code>String</code> entirely.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 144" width="100%" role="img" aria-label="sanitize(hello world) contains a space so it returns Cow::Owned with a new String on the heap">
+              <rect x="6" y="6" width="408" height="132" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="6" fill="#232938"/>
+              <text x="34" y="38" font-family="JetBrains Mono, monospace" font-size="10.4" fill="#ffe1a8">sanitize("hello world") // space!</text>
+
+              <rect x="20" y="64" width="380" height="58" rx="8" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#85450b">Cow::Owned("hello_world")</text>
+              <text x="210" y="108" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#7c5222">1 heap allocation (only when mutated!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Write path:</strong> Only inputs requiring edits pay for a new heap <code>String</code>. Callers treat both variants uniformly as <code>&amp;str</code>!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Pay only when mutating</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Cow&lt;'_, str&gt; sanitize()</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::borrow::Cow;
+
+fn sanitize(input: &amp;str) -&gt; Cow&lt;'_, str&gt; {
+    if input.contains(' ') {
+        Cow::Owned(input.replace(' ', "_"))
+    } else {
+        Cow::Borrowed(input)
+    }
+}
+
+fn main() {
+    let clean = sanitize("rust_lang");
+    let modified = sanitize("hello world");
+    println!("clean={clean} (borrowed={})", matches!(clean, Cow::Borrowed(_)));
+    println!("modified={modified} (owned={})", matches!(modified, Cow::Owned(_)));
+}</code></pre>
+        <div class="code-output">clean=rust_lang (borrowed=true)
+modified=hello_world (owned=true)</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why does <code>Rc::clone(&amp;x)</code> stay fast even for a 10 MB <code>Vec</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">It only increments the integer reference count in place; it never allocates or copies the underlying <code>Vec</code> buffer.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why can't you send an <code>Rc&lt;T&gt;</code> to another thread?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>Rc</code> uses non-atomic counter increments (not <code>Send</code>/<code>Sync</code>). Use <code>Arc&lt;T&gt;</code> for multi-threaded sharing!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why can't <code>Cell&lt;T&gt;</code> trigger a runtime borrow panic?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Because <code>Cell&lt;T&gt;</code> never hands out references (<code>&amp;T</code>/<code>&amp;mut T</code>) into its interior; it copies or swaps values in and out directly.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>weak.upgrade()</code> return after all strong <code>Rc</code> owners drop?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>None</code>! Returning <code>Option&lt;Rc&lt;T&gt;&gt;</code> forces you to handle dropped targets explicitly with zero dangling pointers.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: day3_binary_tree -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Generic BST (<code>day3_binary_tree</code>)</h2>
+        <span class="sec-num lab">Lab 3.3</span>
+      </div>
+      <p>Build an unbalanced binary search tree using <code>Option&lt;Box&lt;Node&lt;T&gt;&gt;&gt;</code>. Keep <code>new()</code> and <code>Default</code> free of <code>T: Ord</code> bounds, and put <code>insert</code> (left <code>&le;</code>, right <code>&gt;</code>) and <code>contains</code> inside <code>impl&lt;T: Ord&gt;</code>.</p>
+
+      <div class="svg-wrap" id="fig-bst">
+        <svg viewBox="0 0 420 206" width="100%" role="img" aria-label="BinaryTree layout for inserts 50, 25, 75, 10, 30 connected via Option&lt;Box&lt;Node&lt;T&gt;&gt;&gt; pointers">
+          <rect x="6" y="6" width="408" height="194" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="210" y="28" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#2c4980">Option&lt;Box&lt;Node&lt;T&gt;&gt;&gt; (left &lt;=, right &gt;)</text>
+
+          <line x1="210" y1="68" x2="122" y2="112" stroke="#5d584f" stroke-width="1.8"/>
+          <line x1="210" y1="68" x2="298" y2="112" stroke="#5d584f" stroke-width="1.8"/>
+          <line x1="122" y1="112" x2="72" y2="164" stroke="#5d584f" stroke-width="1.8"/>
+          <line x1="122" y1="112" x2="172" y2="164" stroke="#5d584f" stroke-width="1.8"/>
+
+          <circle cx="210" cy="64" r="21" fill="#eef2fb" stroke="#2c4980" stroke-width="2"/>
+          <text x="210" y="68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1e3563">50</text>
+
+          <circle cx="122" cy="114" r="20" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+          <text x="122" y="118" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#85450b">25</text>
+
+          <circle cx="298" cy="114" r="20" fill="#fbf4e9" stroke="#c07320" stroke-width="1.8"/>
+          <text x="298" y="118" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#85450b">75</text>
+
+          <circle cx="72" cy="166" r="19" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+          <text x="72" y="170" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">10</text>
+
+          <circle cx="172" cy="166" r="19" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+          <text x="172" y="170" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">30</text>
+
+          <text x="316" y="170" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#5d584f">None = 0x0 niche!</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Write a helper <code>fn insert_node(slot: &amp;mut Option&lt;Box&lt;Node&lt;T&gt;&gt;&gt;, value: T)</code>: match <code>None</code> to write <code>*slot = Some(Box::new(...))</code>, or recurse into <code>&amp;mut node.left</code> / <code>&amp;mut node.right</code>. Use a <code>while let Some(node) = curr</code> loop in <code>contains</code> so lookups run iteratively with O(1) stack!</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day3_binary_tree/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::cmp::Ordering;
+
+struct Node&lt;T&gt; { value: T, left: Option&lt;Box&lt;Node&lt;T&gt;&gt;&gt;, right: Option&lt;Box&lt;Node&lt;T&gt;&gt;&gt; }
+pub struct BinaryTree&lt;T&gt; { root: Option&lt;Box&lt;Node&lt;T&gt;&gt;&gt; }
+
+impl&lt;T&gt; BinaryTree&lt;T&gt; {
+    pub fn new() -&gt; Self { BinaryTree { root: None } }
+}
+impl&lt;T: Ord&gt; BinaryTree&lt;T&gt; {
+    pub fn insert(&amp;mut self, value: T) { Self::insert_node(&amp;mut self.root, value); }
+    fn insert_node(slot: &amp;mut Option&lt;Box&lt;Node&lt;T&gt;&gt;&gt;, value: T) {
+        match slot {
+            None =&gt; *slot = Some(Box::new(Node { value, left: None, right: None })),
+            Some(node) =&gt; match value.cmp(&amp;node.value) {
+                Ordering::Less | Ordering::Equal =&gt; Self::insert_node(&amp;mut node.left, value),
+                Ordering::Greater =&gt; Self::insert_node(&amp;mut node.right, value),
+            },
+        }
+    }
+    pub fn contains(&amp;self, value: &amp;T) -&gt; bool {
+        let mut curr = &amp;self.root;
+        while let Some(node) = curr {
+            match value.cmp(&amp;node.value) {
+                Ordering::Equal =&gt; return true,
+                Ordering::Less =&gt; curr = &amp;node.left,
+                Ordering::Greater =&gt; curr = &amp;node.right,
+            }
+        }
+        false
+    }
+}
+
+fn main() {
+    let mut tree = BinaryTree::new();
+    for v in [50, 25, 75, 10, 30] { tree.insert(v); }
+    println!("contains 50={}, 30={}, 99={}", tree.contains(&amp;50), tree.contains(&amp;30), tree.contains(&amp;99));
+}</code></pre>
+          <div class="code-output">contains 50=true, 30=true, 99=false</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day3_binary_tree (4/4 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day3_binary_tree</code></pre>
+          <div class="code-output">running 4 tests
+test tests::test_empty_tree_and_default ... ok
+test tests::test_tree ... ok
+test tests::test_str_keys ... ok
+test tests::test_duplicates ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Box Indirection</div>
+        <div class="ex-q">Why does <code>enum List { Cons(i32, Box&lt;List&gt;), Nil }</code> compile when <code>Cons(i32, List)</code> fails?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Box</code> enables tracing GC.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Fixed 8-byte pointer size.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Disables borrow checking.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Makes <code>List</code> implement <code>Copy</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Rust must know every type's stack size at compile time; <code>Box&lt;List&gt;</code> provides a known 8-byte pointer size on 64-bit platforms.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Rc::clone Cost</div>
+        <div class="ex-q">What does <code>Rc::clone(&amp;shared_vec)</code> actually do at runtime?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Bumps ref count; no copy.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Deep-copies the heap vector.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Moves ownership exclusively.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Acquires an OS mutex lock.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>Rc::clone</code> performs a cheap non-atomic increment on <code>strong_count</code> and shares the exact same heap allocation.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Thread Safety</div>
+        <div class="ex-q">Why must you switch from <code>Rc&lt;T&gt;</code> to <code>Arc&lt;T&gt;</code> when sharing ownership across threads?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>Rc</code> only holds integers.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>Arc</code> disables heap freeing.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Rc</code> lacks <code>Deref</code> impl.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>Rc</code> counter is non-atomic.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>Rc</code> skips atomic instructions for single-threaded speed and is neither <code>Send</code> nor <code>Sync</code>; <code>Arc</code> uses atomic counting.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Cell vs. RefCell</div>
+        <div class="ex-q">Which statement accurately contrasts <code>Cell&lt;T&gt;</code> with <code>RefCell&lt;T&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Cell</code> panics on conflicts.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>RefCell</code> forbids <code>Vec</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>Cell</code> returns no refs.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Both use atomic locks.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p><code>Cell</code> moves or copies values via <code>get</code>/<code>set</code> with zero panics; <code>RefCell</code> hands out runtime-checked <code>Ref</code>/<code>RefMut</code> guards.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; RefCell Runtime Check</div>
+        <div class="ex-q">What happens if you hold <code>let r = cell.borrow();</code> and then call <code>cell.borrow_mut();</code> on the next line?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Runtime panic (BorrowMut).</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Compile error (<code>E0502</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Clones the inner value.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Blocks until <code>r</code> drops.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>RefCell</code> enforces borrow rules dynamically at runtime, panicking with <code>already borrowed: BorrowMutError</code> if borrows conflict.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Weak Upgrade</div>
+        <div class="ex-q">What does <code>weak.upgrade()</code> return when called on a <code>Weak&lt;Node&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>A raw <code>*const Node</code> ptr.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>Option&lt;Rc&lt;Node&gt;&gt;</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>A panicked reference.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>An owned <code>Box&lt;Node&gt;</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>Because the strong owners may already have dropped the value, <code>.upgrade()</code> returns <code>Some(Rc&lt;T&gt;)</code> if alive or <code>None</code> if freed.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Cow Fast Path</div>
+        <div class="ex-q">In <code>sanitize("rust_lang")</code>, how many heap allocations does <code>Cow&lt;'_, str&gt;</code> perform?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>2 heap allocations.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>1 heap allocation.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>1 per character.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>0 (<code>Borrowed</code>).</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (D)</strong></p><p>When no spaces exist, <code>sanitize</code> returns <code>Cow::Borrowed(input)</code>, avoiding any allocation completely.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; BinaryTree Trait Bounds</div>
+        <div class="ex-q">In <code>day3_binary_tree</code>, why is <code>BinaryTree::new()</code> placed outside <code>impl&lt;T: Ord&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Ord</code> forbids empty trees.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Box::new</code> requires no bounds.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Empty trees need no <code>Ord</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Required for <code>#[derive(Debug)]</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Constructing an empty tree (<code>root: None</code>) never compares elements, so keeping <code>new()</code> and <code>Default</code> unbounded is cleaner and more flexible.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="02-ownership-and-moves.html">&larr; Topic 3.2: Ownership &amp; Moves</a>
+      <a href="index.html">Day 03 Hub (4/7 Live)</a>
+      <a href="index.html">Next: Topic 3.4 (Borrowing &amp; NLL) &rarr;</a>
+    </nav>
+
+    <p class="disc">Mobile-first Aquascope steppers with pure JetBrains Mono diagrams. Systems-oriented Rust notes for Java &amp; Python engineers.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
