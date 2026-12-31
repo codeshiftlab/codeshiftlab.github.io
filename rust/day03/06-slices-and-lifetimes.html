@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 3.6: Advanced Slices, Subtyping, Variance &amp; Bounds &middot; Day 03</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 03</a>
+        <span>&middot;</span>
+        <span>Topic 3.6</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 03 &middot; Topic 3.6 of 3.7 &middot; Day 03 Finale!</div>
+      <h1>Advanced Slices, Variance &amp; <span class="accent">Bounds</span></h1>
+      <p class="hero-intro">The final puzzle piece of Day 03: keeping independent lifetimes uncoupled (<code>IndependentPair&lt;'a, 'b&gt;</code>), lifetime subtyping &amp; <strong>variance</strong> (covariant, invariant, contravariant), outlives bounds (<code>'s: 'p</code> and <code>T: 'a</code>), and UTF-8-safe slicing vs. Java's UTF-16 surrogate trap.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Interactive Steppers</span>
+        <span class="meta-pill">7 Mobile SVG Frames</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">Day 03 Finale (7/7) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 3.6</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Multiple Lifetime Parameters</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Subtyping &amp; Variance (Stepper)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Lifetime Bounds ('s: 'p &amp; T: 'a)</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Rust UTF-8 vs. Java UTF-16 (Stepper)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Multiple Lifetime Parameters</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Putting two independent borrowed fields under one <code>'a</code> shrinks the longer lifetime down to the shorter overlap. Using <code>&lt;'a, 'b&gt;</code> lets you extract the long-lived field safely after the short-lived one drops.</div>
+
+      <div class="svg-wrap" id="fig-pairs">
+        <svg viewBox="0 0 420 218" width="100%" role="img" aria-label="Comparing CoupledPair&lt;'a&gt; (shrinks long to short overlap so extracting first fails) versus IndependentPair&lt;'a, 'b&gt; (keeps first tied only to long)">
+          <rect x="6" y="6" width="408" height="206" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+
+          <rect x="20" y="20" width="380" height="82" rx="8" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.5"/>
+          <text x="34" y="42" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#8b2626">CoupledPair&lt;'a&gt; { first, second }</text>
+          <text x="34" y="62" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5c2828">Compiles via covariance (shrinks 'a)</text>
+          <text x="34" y="80" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#8b2626">extracted = coupled.first; &#8594; ERROR!</text>
+          <text x="34" y="94" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#5c2828">(tied artificially to `short`)</text>
+
+          <rect x="20" y="116" width="380" height="82" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+          <text x="34" y="138" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#185227">IndependentPair&lt;'a, 'b&gt;</text>
+          <text x="34" y="158" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">first: &amp;'a str  |  second: &amp;'b str</text>
+          <text x="34" y="176" font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="700" fill="#185227">extracted = independent.first; &#8594; OK!</text>
+          <text x="34" y="190" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#185227">(only borrows from `long`!)</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <div class="callout-note"><strong>Subtle distinction:</strong> Sharing <code>'a</code> on covariant types like <code>&amp;'a str</code> shrinks both to the shorter overlap (hurting when returning one field). On <strong>invariant</strong> types like <code>&amp;'a mut T</code> or <code>Cell&lt;&amp;'a T&gt;</code>, sharing <code>'a</code> refuses to shrink at all and forces exact equality!</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified CoupledPair vs. IndependentPair</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">struct CoupledPair&lt;'a&gt; { first: &amp;'a str, second: &amp;'a str }
+struct IndependentPair&lt;'a, 'b&gt; { first: &amp;'a str, second: &amp;'b str }
+
+fn main() {
+    let long = String::from("long-lived");
+    let extracted: &amp;str;
+    {
+        let short = String::from("short");
+        let coupled = CoupledPair { first: &amp;long, second: &amp;short };
+        println!("coupled: {} / {}", coupled.first, coupled.second);
+        // extracted = coupled.first; // COMPILE ERROR: `short` does not live long enough!
+        let independent = IndependentPair { first: &amp;long, second: &amp;short };
+        extracted = independent.first; // OK! Only borrows from `long`
+    }
+    println!("Still valid: {extracted}");
+}</code></pre>
+        <div class="code-output">coupled: long-lived / short
+Still valid: long-lived</div>
+      </div>
+    </article>
+
+    <!-- Section 2: Subtyping & Variance -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Subtyping &amp; Variance</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>Unlike Java class inheritance (<code>Dog extends Animal</code>), Rust's only subtyping is <strong>lifetimes</strong>: if <code>'long: 'short</code>, then <code>'long</code> is a <strong>subtype</strong> of <code>'short</code> (and <code>'static</code> subtypes every <code>'a</code>). Step through all three variance directions:</p>
+
+      <div class="svg-stepper" id="stepper-variance">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: 3 Variance Modes</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Covariant</button>
+          <button type="button" class="stepper-btn" role="tab">2. Invariant</button>
+          <button type="button" class="stepper-btn" role="tab">3. Contravariant</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 184" width="100%" role="img" aria-label="Covariance preserves subtyping direction: long reference can be shortened to short reference for read-only handles">
+              <rect x="6" y="6" width="408" height="172" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#185227">COVARIANT (preserves direction)</text>
+
+              <rect x="20" y="70" width="380" height="44" rx="6" fill="#ffffff" stroke="#5fa675"/>
+              <text x="210" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9">'long: 'short  &#8594;  F&lt;'long&gt; usable as F&lt;'short&gt;</text>
+              <text x="210" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">Read-only handles safely shorten!</text>
+
+              <rect x="20" y="126" width="380" height="38" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#1e3563">&amp;'a T  |  Box&lt;T&gt;  |  Vec&lt;T&gt;  |  fn() -&gt; T</text>
+            </svg>
+            <div class="stepper-caption"><strong>Covariant:</strong> Anywhere a short-lived <code>&amp;'short str</code> is expected, a <code>&amp;'static str</code> is strictly safer and accepted automatically.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 184" width="100%" role="img" aria-label="Invariance disables subtyping on &amp;'a mut T, Cell&lt;T&gt;, and RefCell&lt;T&gt; to prevent writing a short-lived reference into a static slot">
+              <rect x="6" y="6" width="408" height="172" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#8b2626">INVARIANT (exact match ONLY!)</text>
+
+              <rect x="20" y="70" width="380" height="44" rx="6" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="210" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#8b2626">NO shrinking &amp;mut &amp;'static &#8594; &amp;mut &amp;'short!</text>
+              <text x="210" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5c2828">Blocks writing dangling ref into slot!</text>
+
+              <rect x="20" y="126" width="380" height="38" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#85450b">&amp;'a mut T  |  Cell&lt;T&gt;  |  RefCell&lt;T&gt;</text>
+            </svg>
+            <div class="stepper-caption"><strong>Invariant:</strong> Mutable slots must match exact lifetimes. If <code>&amp;mut T</code> shrunk, you could store a local stack ref inside a <code>'static</code> variable!</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 184" width="100%" role="img" aria-label="Contravariance reverses subtyping direction on function arguments: fn(&amp;'short T) can stand in for fn(&amp;'long T)">
+              <rect x="6" y="6" width="408" height="172" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1e3563">CONTRAVARIANT (reverses direction)</text>
+
+              <rect x="20" y="70" width="380" height="44" rx="6" fill="#ffffff" stroke="#7d97cc"/>
+              <text x="210" y="90" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1e3563">fn(&amp;'short str) usable as fn(&amp;'static str)</text>
+              <text x="210" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#46587b">Handles ANY short ref &#8594; handles 'static!</text>
+
+              <rect x="20" y="126" width="380" height="38" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">Function arguments: fn(&amp;'a T)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Contravariant:</strong> A callback relaxed enough to accept any short-lived <code>&amp;'short str</code> can safely accept a <code>&amp;'static str</code>!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Covariance / Invariance / Contra</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Why &amp;mut T blocks shrinking (soundness proof)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn bad&lt;'short&gt;(long_ref: &amp;mut &amp;'static str, short_str: &amp;'short str) {
+    // let slot: &amp;mut &amp;'short str = long_ref; // REJECTED: &amp;mut T is invariant!
+    // *slot = short_str; // Would overwrite 'static variable with dangling 'short ref!
+    let _ = (long_ref, short_str);
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 3: Lifetime Bounds -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Lifetime Bounds (<code>'a: 'b</code> and <code>T: 'a</code>)</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Read <code>'s: 'p</code> as <em>"'s outlives 'p"</em>, and <code>T: 'a</code> as <em>"T contains no references shorter than 'a"</em>. Since Rust 2018, the compiler infers both bounds automatically on structs like <code>Parser&lt;'p, 's&gt;</code> and <code>RefWrapper&lt;'a, T&gt;</code>, while explicit bounds remain handy on trait objects (<code>dyn Trait + 'a</code>) and clarity:</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified outlives &amp; type lifetime bounds</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">struct Context&lt;'s&gt; { buffer: &amp;'s str }
+struct Parser&lt;'p, 's: 'p&gt; { context: &amp;'p Context&lt;'s&gt; }
+struct RefWrapper&lt;'a, T: 'a&gt; { reference: &amp;'a T }
+
+fn main() {
+    let data = String::from("header=ok");
+    let ctx = Context { buffer: &amp;data };
+    let parser = Parser { context: &amp;ctx };
+    let wrapped = RefWrapper { reference: &amp;parser.context.buffer };
+    println!("parsed buffer: {}", wrapped.reference);
+}</code></pre>
+        <div class="code-output">parsed buffer: header=ok</div>
+      </div>
+    </article>
+
+    <!-- Section 4: UTF-8 vs UTF-16 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Safe String Slicing: Rust UTF-8 vs. Java UTF-16</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>Rust forbids splitting inside a multi-byte UTF-8 character, whereas Java silently returns a broken surrogate half. Use <code>char_indices()</code> to slice safely by character count:</p>
+
+      <div class="svg-stepper" id="stepper-utf8">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: "&#129408; Rustacean" Slicing</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Java UTF-16</button>
+          <button type="button" class="stepper-btn" role="tab">2. Rust UTF-8</button>
+          <button type="button" class="stepper-btn" role="tab">3. char_indices()</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 156" width="100%" role="img" aria-label="Java UTF-16: crab emoji has length 2 and charAt(0) silently returns unpaired high surrogate U+D83E">
+              <rect x="6" y="6" width="408" height="144" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="34" rx="6" fill="#232938"/>
+              <text x="210" y="41" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.4" fill="#ffd1d1">Java UTF-16: "&#129408;".length() == 2</text>
+
+              <rect x="20" y="68" width="380" height="66" rx="8" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">"&#129408;".charAt(0) &#8594; '\uD83E'</text>
+              <text x="210" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#5c2828">Silently returns broken surrogate half!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Java (UTF-16):</strong> Characters outside the BMP consume 2 code units, so indexing by <code>charAt(0)</code> corrupts emoji silently.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 156" width="100%" role="img" aria-label="Rust UTF-8: crab emoji takes 4 bytes (0..4); total string length is 14 bytes and 11 chars; slicing &amp;text[..2] panics">
+              <rect x="6" y="6" width="408" height="144" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="34" rx="6" fill="#232938"/>
+              <text x="210" y="41" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#ffe1a8">"&#129408; Rustacean": 14 B | 11 chars</text>
+
+              <rect x="20" y="68" width="136" height="38" rx="6" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="88" y="91" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">&#129408; [0..4] (4B)</text>
+
+              <rect x="164" y="68" width="236" height="38" rx="6" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="282" y="91" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#1e3563">" Rustacean" [4..14] (10B)</text>
+
+              <text x="210" y="132" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8b2626">&amp;text[..2] &#8594; PANICS (mid-UTF-8 char!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rust (UTF-8):</strong> Raw byte slicing refuses to corrupt text; landing inside <code>0..4</code> panics immediately at runtime.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 156" width="100%" role="img" aria-label="char_indices().nth(1) returns Some((4, ' ')) so safe_slice(text, 1) cleanly returns the crab emoji slice">
+              <rect x="6" y="6" width="408" height="144" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="34" rx="6" fill="#232938"/>
+              <text x="210" y="41" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#a8e6b8">s.char_indices().nth(1) &#8594; Some((4, ' '))</text>
+
+              <rect x="20" y="68" width="380" height="66" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#185227">safe_slice(text, 1) = "&#129408;"</text>
+              <text x="210" y="114" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">None (past end) &#8594; returns whole &amp;str!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Safe helper:</strong> <code>char_indices()</code> always hands you valid UTF-8 byte offsets, guaranteeing zero panics and zero surrogate corruption.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">UTF-16 vs. UTF-8 slicing</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified safe_slice() with char_indices()</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn safe_slice(s: &amp;str, char_count: usize) -&gt; &amp;str {
+    match s.char_indices().nth(char_count) {
+        Some((byte_idx, _)) =&gt; &amp;s[..byte_idx],
+        None =&gt; s,
+    }
+}
+
+fn main() {
+    let text = "&#129408; Rustacean";
+    println!("bytes={}, chars={}", text.len(), text.chars().count());
+    println!("safe_slice(1) = {:?}", safe_slice(text, 1));
+    println!("safe_slice(5) = {:?}", safe_slice(text, 5));
+    println!("safe_slice(99) = {:?}", safe_slice(text, 99));
+}</code></pre>
+        <div class="code-output">bytes=14, chars=11
+safe_slice(1) = "&#129408;"
+safe_slice(5) = "&#129408; Rus"
+safe_slice(99) = "&#129408; Rustacean"</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why does <code>CoupledPair { first: &amp;long, second: &amp;short }</code> still compile?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Because <code>&amp;'a str</code> is covariant, Rust shrinks <code>&amp;long</code>'s lifetime down to <code>&amp;short</code>'s overlap. The pain only appears when extracting <code>coupled.first</code> outside the inner block!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>fn(&amp;'a T)</code> contravariant over <code>'a</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">A callback that accepts <em>any</em> short-lived <code>&amp;'short str</code> can safely be given a longer-lived <code>&amp;'static str</code>, reversing the subtyping direction.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What does <code>'s: 'p</code> mean in <code>struct Parser&lt;'p, 's: 'p&gt;</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Lifetime <code>'s</code> outlives lifetime <code>'p</code> (the buffer stays valid at least as long as the reference borrowing <code>Context&lt;'s&gt;</code>). Rust 2018+ infers this automatically on structs!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>"🦀".len()</code> return in Rust vs. <code>"🦀".length()</code> in Java?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><strong>4</strong> (UTF-8 bytes) in Rust (with <code>chars().count() == 1</code>), vs. <strong>2</strong> (UTF-16 code units) in Java.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Independent Lifetimes</div>
+        <div class="ex-q">Why prefer <code>IndependentPair&lt;'a, 'b&gt;</code> over <code>CoupledPair&lt;'a&gt;</code> when returning <code>first</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>CoupledPair</code> fails to build.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Uses half the stack bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Keeps <code>'a</code> free from <code>'b</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Makes both fields mutable.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Separate lifetime parameters stop a short-lived <code>second</code> field from shrinking the lifetime of the extracted <code>first</code> reference.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Lifetime Subtyping</div>
+        <div class="ex-q">If lifetime <code>'long</code> outlives <code>'short</code> (<code>'long: 'short</code>), which subtyping relation holds?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>'long</code> subtypes <code>'short</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>'short</code> subtypes <code>'long</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>Dog</code> subtypes <code>Animal</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Only <code>'static</code> allows it.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>A longer-lived reference is safe anywhere a shorter-lived reference is expected, so <code>'long</code> is a subtype of <code>'short</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Invariance Soundness</div>
+        <div class="ex-q">Which set of Rust types is <em>invariant</em> over its lifetime/type parameter?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>&amp;'a T</code>, <code>Box&lt;T&gt;</code>, <code>Vec&lt;T&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>fn(&amp;'a T)</code> callbacks</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>&amp;'static str</code> literals</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>&amp;'a mut T</code>, <code>Cell</code>, <code>RefCell</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Writable slots must remain invariant so you cannot store a short-lived reference inside a variable expected to live longer.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Contravariance</div>
+        <div class="ex-q">Which coercion is sound due to <em>contravariance</em> of function arguments?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>fn(&amp;'static)</code> &#8594; <code>fn(&amp;'short)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>fn(&amp;'short)</code> &#8594; <code>fn(&amp;'static)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>&amp;'short str</code> &#8594; <code>&amp;'static str</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>&amp;mut &amp;'static</code> &#8594; <code>&amp;mut &amp;'short</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>A function that handles any short-lived slice safely handles a <code>'static</code> slice (reversing the subtyping direction).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Outlives Bound</div>
+        <div class="ex-q">How do you read the bound <code>'s: 'p</code> in <code>struct Parser&lt;'p, 's: 'p&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>'s</code> outlives <code>'p</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>'p</code> outlives <code>'s</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>'s</code> implements <code>'p</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Both must be <code>'static</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>The buffer lifetime <code>'s</code> must live at least as long as the reference lifetime <code>'p</code> borrowing <code>Context&lt;'s&gt;</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Type Lifetime Bound</div>
+        <div class="ex-q">What does the inferred bound <code>T: 'a</code> guarantee on <code>RefWrapper&lt;'a, T&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>T</code> lives on the heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>T</code> implements <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>No refs shorter than <code>'a</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>T</code> cannot be generic.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>T: 'a</code> ensures any references inside <code>T</code> stay valid for at least <code>'a</code>, preventing dangling nested references.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; UTF-8 vs. UTF-16</div>
+        <div class="ex-q">What do <code>"&#129408;".length()</code> (Java) and <code>"&#129408;".len()</code> (Rust) return respectively?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>1 and 1</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>2 and 4</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>4 and 2</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>2 and 1</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Java counts UTF-16 code units (<code>2</code>); Rust's <code>.len()</code> counts UTF-8 bytes (<code>4</code>), while <code>.chars().count()</code> is <code>1</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; safe_slice Edge Case</div>
+        <div class="ex-q">In <code>safe_slice("&#129408; Rustacean", 99)</code>, what does <code>s.char_indices().nth(99)</code> hit and return?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Panics out of bounds.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Returns empty <code>""</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Returns <code>None</code> Option.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Returns full <code>&amp;str</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>.nth(99)</code> returns <code>None</code>, matching the <code>None =&gt; s</code> arm so the whole slice is returned cleanly with zero panic.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="05-lifetimes.html">&larr; Topic 3.5: Lifetimes</a>
+      <a href="index.html">Day 03 Hub (7/7 Complete!)</a>
+      <a href="07-java-developers-visual-guide.html">Review Visual Guide: 3.7 &rarr;</a>
+    </nav>
+
+    <p class="disc">Day 03 Complete! Mobile-first Aquascope steppers with pure JetBrains Mono diagrams. Systems-oriented Rust notes for Java &amp; Python engineers.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
