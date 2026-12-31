@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 2.7: Type System Mastery for Java Developers &middot; Day 02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=3" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 02</a>
+        <span>&middot;</span>
+        <span>Topic 2.7</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 02 &middot; Topic 2.7 of 2.8 &middot; Deep Dive for Java Engineers</div>
+      <h1>Type System <span class="accent">Mastery</span></h1>
+      <p class="hero-intro">How Rust turns runtime defensive checks into compile-time proofs: algebraic data types (product vs. sum), zero-cost newtypes, <code>PhantomData</code> state machines, type-safe builders, zero-copy parsing, zero-sized capability tokens, affine move semantics, lifetime variance vs. Java PECS, and niche filling optimization.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">4 Aquascope SVGs</span>
+        <span class="meta-pill">10 Verified Rust Runs</span>
+        <span class="meta-pill">5 Self-Checks</span>
+        <span class="meta-pill accent">4 Design Prompts + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 2.7</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Paradigm Shift: Objects to Types</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Algebra of Types (ADTs &amp; Type Math)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Newtype Pattern (Zero-Cost Safety)</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Phantom Types, Builders &amp; Zero-Copy</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Typestate Connection Lifecycle</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Zero-Sized Types &amp; Capabilities</span></a>
+        <a class="toc-item" href="#sec-7"><span class="toc-sec">&sect;7</span><span>Best Practices &amp; Affine Types</span></a>
+        <a class="toc-item" href="#sec-8"><span class="toc-sec">&sect;8</span><span>Variance (PECS vs. Lifetimes)</span></a>
+        <a class="toc-item" href="#sec-9"><span class="toc-sec">&sect;9</span><span>Niche Optimization &amp; Reference Table</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>4 Architecture Prompts &amp; Checklist</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Why Rust's Type System Feels Different</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Java says <em>"make sure you pass a valid value"</em> (trust + runtime checks). Rust says <em>"you cannot even construct an invalid value and pass it in"</em> (compile-time proof).</div>
+
+      <p>Mastering Rust's types pays dividends even when you return to Java, TypeScript, or Go. The mental shift is moving from <strong>class-centric runtime contracts</strong> to <strong>algebraic compile-time invariants</strong>:</p>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Dimension</th><th>Java (Object-Oriented)</th><th>Rust (Algebraic)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Primary abstraction</td><td>Classes with <code>extends</code> / <code>implements</code></td><td>Types + traits (composition, no inheritance)</td></tr>
+            <tr><td>Interfaces vs. Traits</td><td>Contracts with default methods</td><td>Compositional contracts + blanket impls</td></tr>
+            <tr><td>Generics</td><td>Type erasure (runtime casts)</td><td>Monomorphization (compile-time specialized)</td></tr>
+            <tr><td>Exhaustive checks</td><td><code>instanceof</code> (sealed classes in Java 17+)</td><td>Exhaustive <code>match</code> by default</td></tr>
+            <tr><td>Type-level programming</td><td>Limited (mostly enums &amp; annotations)</td><td>Full: <code>PhantomData</code>, ZSTs, lifetimes</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Trust-based runtime validation</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">// Runtime validation required
+public class Email {
+    private final String value;
+
+    public Email(String value) {
+        if (!value.contains("@")) {
+            throw new IllegalArgumentException("Invalid email");
+        }
+        this.value = value;
+    }
+}
+
+public void sendEmail(Email email) {
+    // Trust caller did not pass null!
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Validated at construction, zero null</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">mod mail {
+    #[derive(Debug)]
+    pub struct Email(String); // private field!
+
+    impl Email {
+        pub fn new(address: String) -&gt; Result&lt;Self, String&gt; {
+            if address.contains('@') {
+                Ok(Email(address))
+            } else {
+                Err("Invalid email".to_string())
+            }
+        }
+        pub fn as_str(&amp;self) -&gt; &amp;str { &amp;self.0 }
+    }
+}
+
+fn send_email(email: &amp;mail::Email) {
+    println!("Sending to {}", email.as_str());
+}
+
+fn main() {
+    let ok = mail::Email::new("alice@example.org".to_string()).unwrap();
+    send_email(&amp;ok);
+    let bad = mail::Email::new("not-an-email".to_string());
+    println!("Invalid attempt: {bad:?}");
+}</code></pre>
+          <div class="code-output">Sending to alice@example.org
+Invalid attempt: Err("Invalid email")</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Module privacy makes the guarantee airtight:</strong> Keeping the inner <code>String</code> private inside <code>mod mail</code> ensures callers outside <code>mail</code> can only obtain an <code>Email</code> through <code>Email::new</code>. Inside <code>send_email</code>, there is no null check and no redundant <code>contains('@')</code> check.</div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Algebra of Types: Type Math Every Engineer Should Know</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> A <code>struct</code> is an <strong>AND</strong> type (multiply possibilities &amp; add field sizes). An <code>enum</code> is an <strong>OR</strong> type (add possibilities &amp; take the <em>largest</em> variant plus a small tag).</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 176" width="100%" role="img" aria-label="Algebraic data types memory layout: Product type Point(f64, f64) is 16 bytes with both fields live simultaneously; Sum type Shape(Circle or Rectangle) is 24 bytes with 1-byte discriminant tag, 7-byte alignment padding, and 16-byte shared payload union">
+          <rect x="8" y="8" width="664" height="160" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="24" y="30" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#2c4980">PRODUCT TYPE (AND: A x B)   VS.   SUM TYPE (OR: A + B)</text>
+
+          <!-- Product type -->
+          <rect x="24" y="42" width="278" height="110" rx="8" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="38" y="62" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">struct Point { x: f64, y: f64 }</text>
+          <text x="38" y="78" font-family="Noto Sans, sans-serif" font-size="8.6" fill="#46587b">Total = 16 bytes (8 + 8)</text>
+          <rect x="38" y="90" width="120" height="36" rx="5" fill="#ffffff" stroke="#7d97cc" stroke-width="1.2"/>
+          <text x="98" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="600" fill="#1e3563">x: f64</text>
+          <text x="98" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#5d584f">8 bytes</text>
+          <rect x="164" y="90" width="120" height="36" rx="5" fill="#ffffff" stroke="#7d97cc" stroke-width="1.2"/>
+          <text x="224" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="600" fill="#1e3563">y: f64</text>
+          <text x="224" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#5d584f">8 bytes</text>
+          <text x="38" y="142" font-family="Noto Sans, sans-serif" font-size="8.2" fill="#1e3563">Both fields exist at the same time.</text>
+
+          <!-- Sum type -->
+          <rect x="320" y="42" width="336" height="110" rx="8" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="334" y="62" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">enum Shape { Circle | Rectangle }</text>
+          <text x="334" y="78" font-family="Noto Sans, sans-serif" font-size="8.6" fill="#7c5222">Total = 24 bytes (1B tag + 7B pad + 16B payload)</text>
+          <rect x="334" y="90" width="44" height="36" rx="5" fill="#ffffff" stroke="#d99a56" stroke-width="1.2"/>
+          <text x="356" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" font-weight="600" fill="#85450b">tag</text>
+          <text x="356" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#5d584f">1B</text>
+          <rect x="382" y="90" width="52" height="36" rx="5" fill="#f3ece0" stroke="#c8b89d" stroke-dasharray="3,2"/>
+          <text x="408" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#7a6f5e">pad</text>
+          <text x="408" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#7a6f5e">7B</text>
+          <rect x="438" y="90" width="204" height="36" rx="5" fill="#ffffff" stroke="#d99a56" stroke-width="1.2"/>
+          <text x="540" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" font-weight="600" fill="#85450b">radius (8B) OR w+h (16B)</text>
+          <text x="540" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#5d584f">max variant = 16 bytes</text>
+          <text x="334" y="142" font-family="Noto Sans, sans-serif" font-size="8.2" fill="#85450b">Only ONE variant active; compiler forces exhaustive match.</text>
+        </svg>
+      </div>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Type</th><th>Rust Syntax</th><th>Type Math</th><th>Distinct Values</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Unit</td><td><code>()</code></td><td><code>1</code></td><td>Exactly 1 possible value (<code>()</code>)</td></tr>
+            <tr><td>Never (Void)</td><td><code>!</code></td><td><code>0</code></td><td>0 possible values (function never returns)</td></tr>
+            <tr><td>Tuple / Struct</td><td><code>(A, B)</code></td><td><code>A &times; B</code></td><td>Both <code>A</code> AND <code>B</code></td></tr>
+            <tr><td>Enum</td><td><code>enum { A, B }</code></td><td><code>A + B</code></td><td>Either <code>A</code> OR <code>B</code></td></tr>
+            <tr><td>Function</td><td><code>fn(A) -&gt; B</code></td><td><code>B^A</code></td><td>One choice of <code>B</code> for every input <code>A</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Open inheritance hierarchy</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">interface Shape {
+    double area();
+}
+
+class Circle implements Shape {
+    double radius;
+    public double area() {
+        return Math.PI * radius * radius;
+    }
+}
+
+class Rectangle implements Shape {
+    double width, height;
+    public double area() {
+        return width * height;
+    }
+}
+// Easy to forget a new subclass in instanceof chains</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Closed ADT + exhaustive match</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::mem::size_of;
+
+struct Point { x: f64, y: f64 }
+
+enum Shape {
+    Circle { radius: f64 },
+    Rectangle { width: f64, height: f64 },
+}
+
+fn area(shape: &amp;Shape) -&gt; f64 {
+    match shape {
+        Shape::Circle { radius } =&gt; std::f64::consts::PI * radius * radius,
+        Shape::Rectangle { width, height } =&gt; width * height,
+    }
+}
+
+fn main() {
+    let p = Point { x: 3.0, y: 4.0 };
+    let c = Shape::Circle { radius: 2.0 };
+    let r = Shape::Rectangle { width: 3.0, height: 5.0 };
+    println!("Point size: {} bytes ({}, {})", size_of::&lt;Point&gt;(), p.x, p.y);
+    println!("Shape size: {} bytes", size_of::&lt;Shape&gt;());
+    println!("Circle area: {:.2}", area(&amp;c));
+    println!("Rect area: {:.2}", area(&amp;r));
+}</code></pre>
+          <div class="code-output">Point size: 16 bytes (3, 4)
+Shape size: 24 bytes
+Circle area: 12.57
+Rect area: 15.00</div>
+        </div>
+      </div>
+
+      <div class="callout-note"><strong>Modern Java bridge:</strong> Java 17+ <code>sealed interface Shape permits Circle, Rectangle</code> plus pattern-matching <code>switch</code> brings closed ADTs to the JVM. Rust makes them <strong>stack-allocated, zero-vtable, and the default</strong> for every <code>enum</code>.</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. The Newtype Pattern: Zero-Cost Type Safety</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Wrap raw primitives (<code>f64</code>, <code>u64</code>, <code>String</code>) inside single-field tuple structs like <code>struct AccountId(u64);</code>. The compiler rejects swapped arguments, and the wrapper disappears completely in machine code.</div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> Primitive obsession bug waiting to happen</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">// Nothing stops swapping fromAccount and toAccount,
+// or passing a userId where accountId is expected!
+public void transfer(
+    double amount,    // USD? EUR?
+    long fromAccount, // Account ID or User ID?
+    long toAccount
+) { /* ... */ }</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Newtypes + size_of proof (8 bytes each!)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::mem::size_of;
+
+#[derive(Debug, Clone, Copy)]
+struct Amount(f64);
+#[derive(Debug, Clone, Copy)]
+struct AccountId(u64);
+#[derive(Debug, Clone, Copy)]
+struct UserId(u64);
+
+fn transfer(amount: Amount, from: AccountId, to: AccountId) {
+    println!("Transfer ${:.2} from #{} to #{}", amount.0, from.0, to.0);
+}
+
+fn main() {
+    assert_eq!(size_of::&lt;f64&gt;(), size_of::&lt;Amount&gt;());
+    assert_eq!(size_of::&lt;u64&gt;(), size_of::&lt;AccountId&gt;());
+    assert_eq!(size_of::&lt;u64&gt;(), size_of::&lt;UserId&gt;());
+    let amount = Amount(100.0);
+    let from = AccountId(12345);
+    let to = AccountId(67890);
+    transfer(amount, from, to);
+    // transfer(from, amount, to); // COMPILE ERROR!
+    println!("All same size: {} bytes", size_of::&lt;f64&gt;());
+}</code></pre>
+          <div class="code-output">Transfer $100.00 from #12345 to #67890
+All same size: 8 bytes</div>
+        </div>
+      </div>
+
+      <p><strong>Real-world uses:</strong> wrap distinct secrets/endpoints (<code>struct ApiEndpoint(String);</code>, <code>struct ApiKey(String);</code>, <code>struct ApiSecret(String);</code>) so keys can never be logged as endpoints or swapped, and build explicit config structs like <code>DatabaseConnection::new(host, port).with_credentials(user, pass)</code>. Bonus from Topic 2.2: newtypes also let you bypass the <strong>Orphan Rule</strong> to implement foreign traits (like <code>Display</code>) on wrapped foreign types (like <code>Vec&lt;T&gt;</code>).</p>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Phantom Types, Type-Safe Builders &amp; Zero-Copy Parsing</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> A <strong>phantom type</strong> parameter exists strictly for the compiler. Using <code>PhantomData&lt;T&gt;</code> costs <strong>0 bytes</strong> at runtime while unlocking compile-time state transitions and mandatory builder fields.</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 148" width="100%" role="img" aria-label="PhantomData typestate flow: Order moves from Pending to Paid to Shipped by consuming self, while keeping exact runtime size of 16 bytes because PhantomData takes 0 bytes">
+          <rect x="8" y="8" width="664" height="132" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="24" y="30" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#2c4980">PHANTOMDATA TYPESTATE: 3 COMPILE-TIME STATES, 0 BYTES OVERHEAD</text>
+
+          <rect x="24" y="46" width="176" height="58" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="112" y="69" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#1e3563">Order&lt;Pending&gt;</text>
+          <text x="112" y="86" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.2" fill="#46587b">only .pay(self) exists</text>
+          <text x="112" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.3" fill="#5d584f">16 bytes runtime</text>
+
+          <line x1="200" y1="75" x2="246" y2="75" stroke="#2c4980" stroke-width="1.7"/>
+          <polygon points="242,71 250,75 242,79" fill="#2c4980"/>
+          <text x="225" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.4" fill="#2c4980">.pay()</text>
+
+          <rect x="252" y="46" width="176" height="58" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
+          <text x="340" y="69" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#85450b">Order&lt;Paid&gt;</text>
+          <text x="340" y="86" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.2" fill="#7c5222">only .ship(self) exists</text>
+          <text x="340" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.3" fill="#5d584f">16 bytes runtime</text>
+
+          <line x1="428" y1="75" x2="474" y2="75" stroke="#1f6b33" stroke-width="1.7"/>
+          <polygon points="470,71 478,75 470,79" fill="#1f6b33"/>
+          <text x="453" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.4" fill="#1f6b33">.ship()</text>
+
+          <rect x="480" y="46" width="176" height="58" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="568" y="69" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#185227">Order&lt;Shipped&gt;</text>
+          <text x="568" y="86" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.2" fill="#185227">.pay() does NOT exist!</text>
+          <text x="568" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.3" fill="#185227">16 bytes runtime</text>
+
+          <rect x="130" y="114" width="420" height="19" rx="4" fill="#f3ece0"/>
+          <text x="340" y="127" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#524d44">Runtime layout: id (u64, 8B) + total (f64, 8B) + _state (PhantomData&lt;T&gt;, 0B) = 16B</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Zero-cost Order state machine (replaces Java IllegalStateException)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomData;
+use std::mem::size_of;
+
+struct Pending;
+struct Paid;
+struct Shipped;
+
+struct Order&lt;T&gt; {
+    id: u64,
+    total: f64,
+    _state: PhantomData&lt;T&gt;,
+}
+
+impl Order&lt;Pending&gt; {
+    fn new(id: u64, total: f64) -&gt; Self {
+        Order { id, total, _state: PhantomData }
+    }
+    fn pay(self) -&gt; Order&lt;Paid&gt; {
+        println!("Order {} paid ${:.2}", self.id, self.total);
+        Order { id: self.id, total: self.total, _state: PhantomData }
+    }
+}
+
+impl Order&lt;Paid&gt; {
+    fn ship(self) -&gt; Order&lt;Shipped&gt; {
+        println!("Order {} shipped", self.id);
+        Order { id: self.id, total: self.total, _state: PhantomData }
+    }
+}
+
+fn main() {
+    let order = Order::new(1, 99.99);
+    let paid = order.pay();
+    let _shipped = paid.ship();
+    // _shipped.pay(); // COMPILE ERROR: no method `pay` on Order&lt;Shipped&gt;
+    println!("Order&lt;Pending&gt; size: {} bytes", size_of::&lt;Order&lt;Pending&gt;&gt;());
+    println!("Order&lt;Shipped&gt; size: {} bytes", size_of::&lt;Order&lt;Shipped&gt;&gt;());
+}</code></pre>
+        <div class="code-output">Order 1 paid $99.99
+Order 1 shipped
+Order&lt;Pending&gt; size: 16 bytes
+Order&lt;Shipped&gt; size: 16 bytes</div>
+      </div>
+
+      <h3>4.1 Type-Safe Builder (Mandatory Fields at Compile Time)</h3>
+      <p>In Java, forgetting a required field on a Lombok/hand-written builder throws at runtime inside <code>.build()</code>. Here, <code>.build()</code> literally only exists on <code>UserBuilder&lt;HasName, HasEmail&gt;</code>:</p>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Compile-time enforced UserBuilder</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub struct User { pub name: String, pub email: String }
+pub struct NoName;
+pub struct HasName(String);
+pub struct NoEmail;
+pub struct HasEmail(String);
+
+pub struct UserBuilder&lt;N, E&gt; { name: N, email: E }
+
+impl UserBuilder&lt;NoName, NoEmail&gt; {
+    pub fn new() -&gt; Self { UserBuilder { name: NoName, email: NoEmail } }
+}
+impl&lt;E&gt; UserBuilder&lt;NoName, E&gt; {
+    pub fn name(self, name: impl Into&lt;String&gt;) -&gt; UserBuilder&lt;HasName, E&gt; {
+        UserBuilder { name: HasName(name.into()), email: self.email }
+    }
+}
+impl&lt;N&gt; UserBuilder&lt;N, NoEmail&gt; {
+    pub fn email(self, email: impl Into&lt;String&gt;) -&gt; UserBuilder&lt;N, HasEmail&gt; {
+        UserBuilder { name: self.name, email: HasEmail(email.into()) }
+    }
+}
+impl UserBuilder&lt;HasName, HasEmail&gt; {
+    pub fn build(self) -&gt; User {
+        User { name: self.name.0, email: self.email.0 }
+    }
+}
+
+fn main() {
+    // UserBuilder::new().build();              // COMPILE ERROR!
+    // UserBuilder::new().name("Alice").build(); // COMPILE ERROR!
+    let user = UserBuilder::new()
+        .name("Alice")
+        .email("alice@work.com")
+        .build();
+    println!("Built user: {} &lt;{}&gt;", user.name, user.email);
+}</code></pre>
+        <div class="code-output">Built user: Alice &lt;alice@work.com&gt;</div>
+      </div>
+
+      <h3>4.2 Zero-Copy Parsing with Lifetimes</h3>
+      <p>Notice <code>ParsedJson&lt;'a&gt;</code> borrows directly from the input slice with <strong>zero heap allocations</strong>, and only validated object slices can construct it:</p>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Minimal flat JSON object slicer (0 allocations)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn is_valid_json(s: &amp;str) -&gt; bool {
+    let trimmed = s.trim();
+    trimmed.starts_with('{') &amp;&amp; trimmed.ends_with('}') &amp;&amp; trimmed.len() &gt;= 2
+}
+
+struct ParsedJson&lt;'a&gt; { value: &amp;'a str }
+
+impl&lt;'a&gt; ParsedJson&lt;'a&gt; {
+    pub fn parse(s: &amp;'a str) -&gt; Option&lt;Self&gt; {
+        if is_valid_json(s) {
+            Some(ParsedJson { value: s.trim() })
+        } else {
+            None
+        }
+    }
+
+    pub fn get(&amp;self, key: &amp;str) -&gt; Option&lt;&amp;'a str&gt; {
+        let body = self.value.strip_prefix('{')?.strip_suffix('}')?;
+        for pair in body.split(',') {
+            let (raw_k, raw_v) = pair.split_once(':')?;
+            let k = raw_k.trim().strip_prefix('"')?.strip_suffix('"')?;
+            if k == key {
+                return raw_v.trim().strip_prefix('"')?.strip_suffix('"');
+            }
+        }
+        None
+    }
+}
+
+fn main() {
+    let raw = r#"{"name": "Alice", "role": "engineer"}"#;
+    let parsed = ParsedJson::parse(raw).expect("valid JSON object");
+    println!("name = {:?}", parsed.get("name"));
+    println!("role = {:?}", parsed.get("role"));
+    println!("missing = {:?}", parsed.get("missing"));
+    println!("invalid ok? {}", ParsedJson::parse("invalid").is_some());
+}</code></pre>
+        <div class="code-output">name = Some("Alice")
+role = Some("engineer")
+missing = None
+invalid ok? false</div>
+      </div>
+      <div class="callout-note"><strong>Scope note:</strong> This minimal parser teaches lifetime-tied zero-copy slicing on flat string-valued objects (not escaped quotes or nested objects; use <code>serde_json</code> for full RFC 8259 JSON).</div>
+    </article>
+
+    <!-- Section 5 -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Type State Pattern: Database Connection Lifecycle</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <p>Each transition consumes <code>self</code> <strong>by value</strong>, which means the previous handle is <em>invalidated</em> immediately. You cannot reuse a closed or half-connected handle even by accident:</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Disconnected &rarr; Connecting &rarr; Connected &rarr; Closed &rarr; Disconnected</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomData;
+
+struct Disconnected;
+struct Connecting;
+struct Connected;
+struct Closed;
+
+struct Connection&lt;S&gt; { host: String, port: u16, _state: PhantomData&lt;S&gt; }
+
+impl Connection&lt;Disconnected&gt; {
+    fn new(host: String, port: u16) -&gt; Self {
+        Connection { host, port, _state: PhantomData }
+    }
+    fn connect(self) -&gt; Connection&lt;Connecting&gt; {
+        println!("Connecting to {}:{}...", self.host, self.port);
+        Connection { host: self.host, port: self.port, _state: PhantomData }
+    }
+}
+impl Connection&lt;Connecting&gt; {
+    fn complete_connect(self) -&gt; Connection&lt;Connected&gt; {
+        println!("Connected!");
+        Connection { host: self.host, port: self.port, _state: PhantomData }
+    }
+}
+impl Connection&lt;Connected&gt; {
+    fn execute_query(&amp;self, query: &amp;str) -&gt; String {
+        println!("Executing: {query}");
+        "results".to_string()
+    }
+    fn close(self) -&gt; Connection&lt;Closed&gt; {
+        println!("Connection closed");
+        Connection { host: self.host, port: self.port, _state: PhantomData }
+    }
+}
+impl Connection&lt;Closed&gt; {
+    fn reconnect(self) -&gt; Connection&lt;Disconnected&gt; {
+        println!("Reconnecting...");
+        Connection { host: self.host, port: self.port, _state: PhantomData }
+    }
+}
+
+fn main() {
+    let conn = Connection::new("localhost".to_string(), 5432);
+    let connecting = conn.connect();
+    let connected = connecting.complete_connect();
+    let _res = connected.execute_query("SELECT * FROM users");
+    let closed = connected.close();
+    let _reconnected = closed.reconnect();
+}</code></pre>
+        <div class="code-output">Connecting to localhost:5432...
+Connected!
+Executing: SELECT * FROM users
+Connection closed
+Reconnecting...</div>
+      </div>
+
+      <div class="terms-strip">
+        <div class="term-pill"><strong>Prevented:</strong> calling <code>execute_query()</code> before connecting.</div>
+        <div class="term-pill"><strong>Prevented:</strong> calling <code>connect()</code> twice on an active socket.</div>
+        <div class="term-pill"><strong>Prevented:</strong> reconnecting a connection that is not <code>Closed</code>.</div>
+      </div>
+      <div class="callout-note"><strong>Companion crate:</strong> See the full e-commerce lifecycle in <code>exercises/day2_typestate_order/src/lib.rs</code> (walked through in Topic 2.8!).</div>
+    </article>
+
+    <!-- Section 6 -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. Zero-Sized Types (ZSTs) &amp; Capability-Based Security</h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+      <p>Empty unit-like structs and <code>PhantomData&lt;T&gt;</code> occupy <strong>0 bytes</strong> at runtime. You can attach them as unforgeable capability tokens so destructive operations literally do not exist on lower-privilege handles:</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> ZST size proof + AdminToken vs. UserToken</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomData;
+use std::mem::size_of;
+
+struct Locked;
+struct Unlocked;
+struct AdminToken;
+struct UserToken;
+
+struct SecureDatabase&lt;Token&gt; {
+    data: Vec&lt;String&gt;,
+    _token: PhantomData&lt;Token&gt;,
+}
+
+impl SecureDatabase&lt;AdminToken&gt; {
+    fn delete_all(mut self) {
+        println!("Admin: Deleting all data!");
+        self.data.clear();
+    }
+}
+impl&lt;T&gt; SecureDatabase&lt;T&gt; {
+    fn read(&amp;self) -&gt; &amp;[String] { &amp;self.data }
+}
+
+fn main() {
+    assert_eq!(size_of::&lt;Locked&gt;(), 0);
+    assert_eq!(size_of::&lt;Unlocked&gt;(), 0);
+    assert_eq!(size_of::&lt;PhantomData&lt;i32&gt;&gt;(), 0);
+    println!("ZST sizes: Locked={}, Unlocked={}, ()={}", size_of::&lt;Locked&gt;(), size_of::&lt;Unlocked&gt;(), size_of::&lt;()&gt;());
+
+    let admin_db = SecureDatabase::&lt;AdminToken&gt; {
+        data: vec!["secret".to_string()],
+        _token: PhantomData,
+    };
+    let user_db = SecureDatabase::&lt;UserToken&gt; {
+        data: vec!["public".to_string()],
+        _token: PhantomData,
+    };
+    println!("user reads: {:?}", user_db.read());
+    admin_db.delete_all();
+    // user_db.delete_all(); // COMPILE ERROR!
+}</code></pre>
+        <div class="code-output">ZST sizes: Locked=0, Unlocked=0, ()=0
+user reads: ["public"]
+Admin: Deleting all data!</div>
+      </div>
+
+      <div class="callout-warn"><strong>Production caveat:</strong> In a single file, callers can construct <code>SecureDatabase::&lt;AdminToken&gt; { ... }</code> directly. In real libraries, put <code>SecureDatabase</code> in its own module with <strong>private fields</strong> and only return <code>SecureDatabase&lt;AdminToken&gt;</code> from an authenticated constructor.</div>
+    </article>
+
+    <!-- Section 7 -->
+    <article class="section-card" id="sec-7">
+      <div class="section-head">
+        <h2>7. Best Practices &amp; Affine Types (Why Moves Stop Races)</h2>
+        <span class="sec-num">&sect;7</span>
+      </div>
+      <div class="terms-strip">
+        <div class="term-pill"><strong>1. Newtypes over primitives:</strong> Group <code>SmtpConfig { host, port, credentials }</code> and wrap <code>EmailRecipient(String)</code> / <code>EmailBody(String)</code>.</div>
+        <div class="term-pill"><strong>2. Enums for "One Of":</strong> Replace Java <code>{ status, data, error }</code> bags with exhaustive <code>Result&lt;T, E&gt;</code>.</div>
+        <div class="term-pill"><strong>3. Phantom API states:</strong> Tag responses with <code>Unverified</code>, <code>Verified</code>, <code>Processed</code>.</div>
+        <div class="term-pill"><strong>4. ZST config markers:</strong> Parameterize <code>Logger&lt;DebugMode&gt;</code> vs. <code>Logger&lt;ReleaseMode&gt;</code> with zero runtime branch.</div>
+      </div>
+
+      <h3>7.1 Substructural Type Taxonomy</h3>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 144" width="100%" role="img" aria-label="Affine type ownership: Java allows unrestricted aliasing where two threads race on one Socket; Rust affine types move TcpStream into thread::spawn so the caller cannot close or touch it afterward">
+          <rect x="8" y="8" width="664" height="128" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="24" y="30" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#2c4980">CARTESIAN ALIASING (JAVA)   VS.   AFFINE MOVE (RUST)</text>
+
+          <rect x="24" y="42" width="306" height="80" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.4"/>
+          <text x="38" y="62" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#8b2626">Java: Unrestricted (duplicate OK)</text>
+          <text x="38" y="81" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#5c2828">pool.submit(() -&gt; handle(socket));</text>
+          <text x="38" y="96" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#5c2828">socket.close(); // RACES at runtime!</text>
+          <text x="38" y="112" font-family="Noto Sans, sans-serif" font-size="8" fill="#8b2626">Two live handles to same mutable Socket</text>
+
+          <rect x="350" y="42" width="306" height="80" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="364" y="62" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#185227">Rust: Affine (at most once)</text>
+          <text x="364" y="81" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">thread::spawn(move || handle(socket));</text>
+          <text x="364" y="96" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">// socket.shutdown() -&gt; COMPILE ERROR!</text>
+          <text x="364" y="112" font-family="Noto Sans, sans-serif" font-size="8" fill="#185227">Moved into worker; Drop cleans up automatically</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li><strong>Cartesian / Unrestricted (Java, Python, C++):</strong> Values may be discarded (<em>weakening</em>) or freely duplicated/aliased (<em>contraction</em>). Aliasing + mutation opens the door to data races and stale state.</li>
+        <li><strong>Linear types:</strong> Every value must be consumed <em>exactly once</em> (neither discarded nor duplicated).</li>
+        <li><strong>Affine types (Rust):</strong> Every non-<code>Copy</code> value is used <em>at most once</em>. Moving invalidates the old binding; if never moved, <code>Drop</code> cleans it up deterministically at scope exit.</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Affine socket transfer (compile-time race freedom)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::io;
+use std::net::{TcpListener, TcpStream};
+use std::thread;
+
+fn handle(_socket: TcpStream) {}
+
+#[allow(dead_code)]
+fn accept_and_spawn(listener: &amp;TcpListener) -&gt; io::Result&lt;()&gt; {
+    let (socket, _addr) = listener.accept()?;
+    thread::spawn(move || handle(socket));
+    // socket.shutdown(std::net::Shutdown::Both)?; // COMPILE ERROR: value used after move
+    Ok(())
+}
+
+fn main() {
+    println!("affine_tcp compiles cleanly!");
+}</code></pre>
+        <div class="code-output">affine_tcp compiles cleanly!</div>
+      </div>
+    </article>
+
+    <!-- Section 8 -->
+    <article class="section-card" id="sec-8">
+      <div class="section-head">
+        <h2>8. Subtyping &amp; Variance: Java PECS vs. Rust Lifetimes</h2>
+        <span class="sec-num">&sect;8</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Rust has <strong>zero class/struct subtyping</strong> (<code>Dog</code> never subtypes <code>Animal</code>). The only subtyping is <strong>lifetime outlives</strong> (<code>'a: 'b</code>): a longer-lived reference can stand in for a shorter-lived one, <em>except</em> inside <code>&amp;mut T</code>!</div>
+
+      <p>Java engineers know <strong>PECS</strong> (<em>Producer Extends, Consumer Super</em>): <code>List&lt;? extends Animal&gt;</code> is covariant (read-only), and <code>List&lt;? super Dog&gt;</code> is contravariant (write-only). Here is Rust's exact variance matrix:</p>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Type Constructor</th><th>Over <code>'a</code></th><th>Over <code>T</code></th><th>Reason</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>&amp;'a T</code></td><td><strong>Covariant</strong></td><td><strong>Covariant</strong></td><td>Read-only: safe to shorten lifetime or substitute longer-lived <code>T</code>.</td></tr>
+            <tr><td><code>&amp;'a mut T</code></td><td><strong>Covariant</strong></td><td><strong>INVARIANT</strong></td><td>Read/Write: must stay invariant over <code>T</code> to prevent dangling pointers.</td></tr>
+            <tr><td><code>fn(T) -&gt; U</code></td><td>&ndash;</td><td><code>T</code> <strong>Contravariant</strong>, <code>U</code> <strong>Covariant</strong></td><td>Functions accept more general inputs and return more specific outputs.</td></tr>
+            <tr><td><code>*const T</code></td><td>&ndash;</td><td><strong>Covariant</strong></td><td>Raw read pointer.</td></tr>
+            <tr><td><code>*mut T</code></td><td>&ndash;</td><td><strong>INVARIANT</strong></td><td>Raw read/write pointer.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Why &amp;mut T MUST be invariant (hypothetical unsound code)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">// REJECTED by rustc if you try passing &amp;mut &amp;'static str:
+fn evil_overwrite&lt;'a&gt;(slot: &amp;mut &amp;'a str, short_lived: &amp;'a str) {
+    *slot = short_lived;
+}
+
+// If &amp;mut T were covariant over T:
+//   `slot` could point to a `&amp;'static str` variable while `short_lived`
+//   points to a local stack String that is dropped when the block ends!
+// Invariance blocks that dangling-reference bug at compile time.</code></pre>
+      </div>
+
+      <div class="terms-strip">
+        <div class="term-pill"><strong>Covariant marker:</strong> <code>PhantomData&lt;fn() -&gt; T&gt;</code> (produces <code>T</code>; doesn't imply drop ownership).</div>
+        <div class="term-pill"><strong>Contravariant marker:</strong> <code>PhantomData&lt;fn(T)&gt;</code> (consumes <code>T</code>).</div>
+        <div class="term-pill"><strong>Invariant marker:</strong> <code>PhantomData&lt;fn(T) -&gt; T&gt;</code> (both reads &amp; writes <code>T</code>).</div>
+      </div>
+    </article>
+
+    <!-- Section 9 -->
+    <article class="section-card" id="sec-9">
+      <div class="section-head">
+        <h2>9. Niche Filling Optimization &amp; Master Comparison</h2>
+        <span class="sec-num">&sect;9</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> If a type has an impossible bit pattern (a "niche", like <code>0x0</code> for a non-null reference or <code>NonZeroU64</code>), Rust reuses that bit pattern to represent <code>None</code> so <code>Option&lt;T&gt;</code> costs <strong>0 extra bytes</strong>.</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 156" width="100%" role="img" aria-label="Niche optimization: Java Optional&lt;Long&gt; chains an Optional wrapper, boxed Long object, and reference (48 to 56 bytes on heap), whereas Rust Option&lt;&amp;T&gt; uses the null address 0x0000...0000 as None and fits in exactly 8 bytes">
+          <rect x="8" y="8" width="664" height="140" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="24" y="30" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#2c4980">NICHE FILLING: JAVA Optional&lt;Long&gt;   VS.   RUST Option&lt;&amp;T&gt;</text>
+
+          <!-- Java -->
+          <rect x="24" y="44" width="632" height="40" rx="6" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.3"/>
+          <text x="38" y="61" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#8b2626">Java Optional&lt;Long&gt;:</text>
+          <rect x="196" y="51" width="128" height="26" rx="4" fill="#ffffff" stroke="#c96b6b"/>
+          <text x="260" y="68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#8b2626">Optional (16-24B)</text>
+          <line x1="324" y1="64" x2="348" y2="64" stroke="#8b2626" stroke-width="1.3"/><polygon points="344,61 351,64 344,67" fill="#8b2626"/>
+          <rect x="352" y="51" width="124" height="26" rx="4" fill="#ffffff" stroke="#c96b6b"/>
+          <text x="414" y="68" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#8b2626">Long box (24B)</text>
+          <text x="492" y="68" font-family="JetBrains Mono, monospace" font-size="8" font-weight="600" fill="#8b2626">= ~48-56B + GC!</text>
+
+          <!-- Rust -->
+          <rect x="24" y="96" width="632" height="40" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="38" y="113" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#185227">Rust Option&lt;&amp;i32&gt;:</text>
+          <rect x="196" y="103" width="166" height="26" rx="4" fill="#ffffff" stroke="#5fa675"/>
+          <text x="279" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#185227">Non-zero ptr = Some(&amp;i32)</text>
+          <rect x="372" y="103" width="122" height="26" rx="4" fill="#d8eedf" stroke="#5fa675"/>
+          <text x="433" y="120" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#185227">0x0000... = None</text>
+          <text x="506" y="120" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="#185227">= 8B (0B overhead!)</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified niche sizes (64-bit Apple Silicon, rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomData;
+use std::mem::size_of;
+use std::num::NonZeroU64;
+use std::ptr::NonNull;
+
+#[allow(dead_code)]
+struct Covariant&lt;T&gt;(PhantomData&lt;fn() -&gt; T&gt;);
+#[allow(dead_code)]
+struct Contravariant&lt;T&gt;(PhantomData&lt;fn(T)&gt;);
+#[allow(dead_code)]
+struct Invariant&lt;T&gt;(PhantomData&lt;fn(T) -&gt; T&gt;);
+
+fn shorten&lt;'a&gt;(r: &amp;'a str) -&gt; &amp;'a str { r }
+
+fn main() {
+    let s: &amp;'static str = "hello";
+    println!("shortened: {}", shorten(s));
+    println!("Option&lt;&amp;str&gt;      = {} bytes", size_of::&lt;Option&lt;&amp;str&gt;&gt;());
+    println!("Option&lt;&amp;i32&gt;      = {} bytes", size_of::&lt;Option&lt;&amp;i32&gt;&gt;());
+    println!("Option&lt;NonNull&gt;   = {} bytes", size_of::&lt;Option&lt;NonNull&lt;i32&gt;&gt;&gt;());
+    println!("Option&lt;NonZeroU64&gt;= {} bytes", size_of::&lt;Option&lt;NonZeroU64&gt;&gt;());
+    println!("Result&lt;NonNull,()&gt;= {} bytes", size_of::&lt;Result&lt;NonNull&lt;i32&gt;, ()&gt;&gt;());
+    println!("Option&lt;u64&gt;       = {} bytes (no niche!)", size_of::&lt;Option&lt;u64&gt;&gt;());
+}</code></pre>
+        <div class="code-output">shortened: hello
+Option&lt;&amp;str&gt;      = 16 bytes
+Option&lt;&amp;i32&gt;      = 8 bytes
+Option&lt;NonNull&gt;   = 8 bytes
+Option&lt;NonZeroU64&gt;= 8 bytes
+Result&lt;NonNull,()&gt;= 8 bytes
+Option&lt;u64&gt;       = 16 bytes (no niche!)</div>
+      </div>
+
+      <div class="callout-note"><strong>Companion crate:</strong> Unit tests proving <code>CovariantWrapper</code>, <code>InvariantWrapper</code>, fat pointers, and niches live in <code>exercises/day2_variance_and_generics/src/lib.rs</code> (covered next in Topic 2.8!).</div>
+
+      <h3>Java vs. Rust Type Systems at a Glance</h3>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Feature</th><th>Java</th><th>Rust</th><th>Rust Advantage</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Default</strong></td><td>Mutable, nullable</td><td>Immutable, non-nullable</td><td>Safety by default</td></tr>
+            <tr><td><strong>Polymorphism</strong></td><td>Inheritance + interfaces</td><td>Traits + generics</td><td>Composition over inheritance</td></tr>
+            <tr><td><strong>Generics</strong></td><td>Type erasure (runtime)</td><td>Monomorphization (compile-time)</td><td>Zero runtime overhead</td></tr>
+            <tr><td><strong>Type-level programming</strong></td><td>Limited (enums)</td><td>Full (<code>PhantomData</code>, ZSTs)</td><td>Compile-time state machines</td></tr>
+            <tr><td><strong>Error handling</strong></td><td>Exceptions</td><td><code>Result&lt;T, E&gt;</code></td><td>Exhaustive, composable</td></tr>
+            <tr><td><strong>Memory model</strong></td><td>Garbage collection</td><td>Ownership + affine moves</td><td>No GC pauses</td></tr>
+            <tr><td><strong>Unsafe operations</strong></td><td>Hidden (reflection, JNI)</td><td>Explicit <code>unsafe</code> blocks</td><td>Auditability &amp; transparency</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Quick Pattern Reference</h3>
+      <div class="table-wrap">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Pattern</th><th>Use Case</th><th>Example</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Newtype</strong></td><td>Type-safe primitives &amp; Orphan Rule</td><td><code>struct Email(String);</code></td></tr>
+            <tr><td><strong>PhantomData</strong></td><td>Type-level state machines</td><td><code>struct Order&lt;T&gt;</code></td></tr>
+            <tr><td><strong>Zero-Sized Type</strong></td><td>Compile-time capability tokens</td><td><code>struct AdminToken;</code></td></tr>
+            <tr><td><strong>Associated Types</strong></td><td>One output type per impl</td><td><code>trait Iterator { type Item; }</code></td></tr>
+            <tr><td><strong>GATs</strong></td><td>Generics inside associated types</td><td><code>type Item&lt;'a&gt; where Self: 'a;</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (5, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why is <code>Shape { Circle { radius: f64 }, Rectangle { width: f64, height: f64 } }</code> 24 bytes instead of 17?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Largest variant is 16 bytes, tag is 1 byte, and alignment to 8 bytes adds 7 bytes of padding: 1 + 7 + 16 = 24 bytes.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why does <code>UserBuilder::new().name("Alice").build()</code> fail to compile?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Its type is <code>UserBuilder&lt;HasName, NoEmail&gt;</code>, and <code>.build()</code> is only implemented on <code>UserBuilder&lt;HasName, HasEmail&gt;</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What separates affine types (Rust) from linear types?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Linear values must be used <em>exactly once</em>; affine values are used <em>at most once</em> (unused values are cleaned up by <code>Drop</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why must <code>&amp;'a mut T</code> be invariant over <code>T</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Because it allows writing through the reference. Covariance would let you overwrite a <code>&amp;'static str</code> slot with a short-lived local reference.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-5"><span><strong>5.</strong> Why is <code>Option&lt;NonZeroU64&gt;</code> 8 bytes while <code>Option&lt;u64&gt;</code> is 16 bytes?</span><span>+</span></button>
+          <div class="sc-a" id="sc-5"><code>NonZeroU64</code> reserves <code>0</code> as a niche to encode <code>None</code>. Every 64-bit pattern is valid for <code>u64</code>, so Rust needs a separate tag plus padding.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Design Prompts & Mental Model Checklist -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Design Prompts &amp; Mental Model Checklist</h2>
+        <span class="sec-num lab">Practice</span>
+      </div>
+      <p>Before moving to the final Day 02 topic (Topic 2.8), sketch these 4 designs to make illegal states unrepresentable in your own code (these same instincts transfer cleanly to TypeScript unions, Java sealed classes, and Go newtypes):</p>
+      <div class="terms-strip">
+        <div class="term-pill"><strong>1. Type-Safe HTTP Client:</strong> Cannot send before building, cannot mutate after sending, auth method encoded in type.</div>
+        <div class="term-pill"><strong>2. File Downloader:</strong> <code>Ready &rarr; Downloading &rarr; Completed</code> where each state exposes only valid methods.</div>
+        <div class="term-pill"><strong>3. Zero-Copy Binary Parser:</strong> Phantom types track parse stage while lifetimes borrow the original byte slice.</div>
+        <div class="term-pill"><strong>4. Capability-Based DB:</strong> Encode user roles as ZST tokens inside a private-field module so extra permissions are unconstructable.</div>
+      </div>
+      <div class="callout-note"><strong>4-question design checklist:</strong> (1) Can an illegal state be represented at all? (2) Are only valid operations exposed in the current state? (3) Can a Newtype or <code>PhantomData</code> encode it with zero runtime cost? (4) Can the compiler enforce it instead of a doc comment?</div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Algebraic Data Types</div>
+        <div class="ex-q">Why is <code>enum Shape { Circle { radius: f64 }, Rectangle { width: f64, height: f64 } }</code> 24 bytes on a 64-bit machine?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>It stores all three fields at once.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>It embeds an 8-byte vtable pointer.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>1B tag + 7B padding + 16B payload.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Rust boxes enum variants on heap.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>A sum type holds only the largest variant (<code>Rectangle</code> = 16 bytes), plus a 1-byte discriminant tag padded to 8-byte alignment (1 + 7 + 16 = 24 bytes).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Newtype Pattern</div>
+        <div class="ex-q">Given <code>struct AccountId(u64);</code> and <code>struct UserId(u64);</code>, what is the runtime size and behavior of passing a <code>UserId</code> to a function expecting <code>AccountId</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>8 bytes each; compile-time error.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>16 bytes each; compiles fine.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>8 bytes each; panics at runtime.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>16 bytes each; auto-converts u64.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Newtypes are nominal distinct types to the compiler yet have the exact same memory representation (8 bytes) as the wrapped <code>u64</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Phantom Types</div>
+        <div class="ex-q">Adding <code>_state: PhantomData&lt;T&gt;</code> to <code>struct Order&lt;T&gt; { id: u64, total: f64, _state: PhantomData&lt;T&gt; }</code> adds how many bytes at runtime?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>8 bytes (a type-info pointer).</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>0 bytes (completely erased).</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>1 byte (an enum state tag).</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Equal to <code>size_of::&lt;T&gt;()</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (B)</strong></p><p><code>PhantomData&lt;T&gt;</code> is a zero-sized marker type, so <code>Order&lt;Pending&gt;</code> and <code>Order&lt;Shipped&gt;</code> are both exactly 16 bytes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Typestate Builder</div>
+        <div class="ex-q">In <code>UserBuilder&lt;N, E&gt;</code>, what happens when you call <code>UserBuilder::new().name("Alice").build()</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Returns <code>Err("Missing email")</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Sets <code>email</code> to empty string.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Panics with missing-field error.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Compile error: no <code>build</code> method.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>.build()</code> is implemented strictly on <code>UserBuilder&lt;HasName, HasEmail&gt;</code>, so omitting <code>.email(...)</code> cannot even compile.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Capability Security</div>
+        <div class="ex-q">To stop external callers from forging a <code>SecureDatabase&lt;AdminToken&gt;</code>, what else is required alongside the ZST marker?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Private fields + checked constructor.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Marking <code>AdminToken</code> as <code>unsafe</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Boxing the token on the heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Deriving <code>Eq</code> and <code>Copy</code> on it.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Type-level capability tokens only prevent forgery when the struct's fields are private to its defining module so callers must go through a verified constructor.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Affine Types</div>
+        <div class="ex-q">After <code>thread::spawn(move || handle(socket));</code>, why does calling <code>socket.shutdown(...)</code> on the next line fail to compile?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>TcpStream</code> lacks a <code>shutdown</code> method.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>thread::spawn</code> locks the socket.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Affine move invalidated <code>socket</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Closures clone sockets lazily.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>Under Rust's affine move semantics, moving a non-<code>Copy</code> value transfers ownership into the spawned thread and makes the original binding unusable.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Variance Soundness</div>
+        <div class="ex-q">Why does Rust make <code>&amp;'a mut T</code> <em>invariant</em> over <code>T</code> instead of covariant like <code>&amp;'a T</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Mutable refs cannot use lifetimes.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Prevents storing short refs in long slots.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Matches Java's <code>extends</code> wildcard.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Saves space inside fat pointers.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Because <code>&amp;mut T</code> allows writes, covariance would let a function write a short-lived local <code>&amp;str</code> into a <code>&amp;'static str</code> slot, creating a dangling reference.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Niche Optimization</div>
+        <div class="ex-q">Compare <code>size_of::&lt;Option&lt;NonZeroU64&gt;&gt;()</code> and <code>size_of::&lt;Option&lt;u64&gt;&gt;()</code> on a 64-bit platform:</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Both are 8 bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Both are 16 bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>9 bytes and 16 bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>8 bytes and 16 bytes.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>NonZeroU64</code> guarantees its value is never <code>0</code>, so Rust encodes <code>None</code> as <code>0</code> (8 bytes total). <code>u64</code> uses every bit pattern, forcing a separate tag plus padding (16 bytes).</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="06-standard-library-traits.html">&larr; Topic 2.6: Stdlib Traits</a>
+      <a href="index.html">Day 02 Hub</a>
+      <a href="index.html">Next: Topic 2.8 (Final Day 02!) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=3"></script>
+</body>
+</html>
