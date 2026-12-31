@@ -411,7 +411,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day2_logger_trait</code></pre
         <div class="ex-q">Why can <code>#[derive(Debug)]</code> be auto-generated while <code>std::fmt::Display</code> must be implemented manually?</div>
         <div class="ex-opts">
           <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Display</code> only works on integers.</span></button>
-          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>User-facing format is domain-specific.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Domain-specific format choice.</span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Debug</code> runs only in release mode.</span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>Display</code> allocates on the heap.</span></button>
         </div>
@@ -437,7 +437,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day2_logger_trait</code></pre
           <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>They extend a common base class.</span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>It uses runtime reflection casting.</span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Logger</code> is a special compiler macro.</span></button>
-          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Generic <code>L: Logger</code> + impls <code>Logger</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Holds <code>L</code> + impls <code>Logger</code>.</span></button>
         </div>
         <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>VerbosityFilter&lt;L: Logger&gt;</code> accepts any <code>Logger</code> and implements <code>Logger</code> itself: zero-cost recursive composition without inheritance or vtables!</p></div>
       </div>

@@ -60,3 +60,20 @@ Before finishing any study card, verify it clearly answers:
   - Zero syntax errors, balanced CSS braces, all DOM IDs matched
   - Zero duplicate IDs/stems/options, balanced `A/B/C/D`
   - Update hub card counts in root `index.html` and `ddia/index.html`
+
+## 7. Concept-First Headers, Eyebrows, Intros & Footers (No UI Self-Promotion!)
+Every hub, topic eyebrow, `hero-intro`, and `.disc` footer must sell the **engineering concepts** and real Java/Python traps, never the website chrome:
+- **DO NOT write:** *"Every diagram uses portrait-friendly Aquascope SVGs with zero horizontal panning, copy buttons, and tap-to-zoom lightbox."*
+- **DO write (Gold-Standard Example):** *"Keeping independent lifetimes uncoupled (`IndependentPair<'a, 'b>`), lifetime subtyping & variance (covariant, invariant, contravariant), outlives bounds (`'s: 'p` and `T: 'a`), and UTF-8-safe slicing vs. Java's UTF-16 surrogate trap."*
+- **Eyebrow format:** `Day XX · Topic X.Y of X.N · Full Self-Contained Walkthrough` (or domain-specific subtitle like `Deep Dive for Java Engineers` / `Java-to-Rust Mental Model`).
+- **Footer (`.disc`) format:** Explain how the page helps the reader (e.g., *"Built to help Java and Python engineers trade garbage-collector guesswork for compile-time ownership, deterministic cleanup, and zero-copy memory safety."*).
+
+## 8. Rust / Multi-Step Topic Page Standard (`rust/dayXX/*.html`)
+- **Typography:** `Newsreader` serif on body prose, `.toc-item`, `.section-card h3`, callouts, and `.stepper-caption`; **pure `JetBrains Mono, monospace`** inside every `<svg>` `<text>` element (no `Noto Sans` mixed inside diagrams).
+- **Mobile-first portrait SVGs:** Use `viewBox="0 0 420 ..."` (auto-capped at `max-width: 460px` centered on desktop via `topic.css`, full-width on phones with zero sideways panning). Use Unicode arrows (`&#8594;`, `&#8595;`, `&#8593;`, `&#8800;`) in prose labels, keeping literal `->` only for Rust return-type syntax.
+- **Interactive steppers (`.svg-stepper`):** Match tab button count to `.step-panel` count exactly, and keep every `<svg>` valid XML (`ET.fromstring` check, escape `&` as `&amp;` in `aria-label`, zero `<strong>` inside `<svg>`).
+- **Quiz rigor (8 Qs per deep topic page):** Exact `[2, 2, 2, 2]` `A/B/C/D` balance, `strictLongest <= 25%`, zero bloated answers, and verify `data-ans` matches the written `Correct answer: (X)` explanation.
+- **2-step verification before reporting done:**
+  1. Line-by-line completeness review against source `.md` and companion crate(s).
+  2. Automated checks: SVG XML (`ET.fromstring`), tag balance, internal `#anchor` and link checks, copy hygiene (`hasMd: false`, `emDashes: false`, zero UI hype), `rustc --edition 2024` for every runnable snippet, and `cargo test -p <crate>`.
+- **Safe file editing:** Never rewrite a file in Python with `open(p, "w").write(open(p).read())` (truncates to 0 bytes before reading!). Always read first into a variable or use surgical edits.

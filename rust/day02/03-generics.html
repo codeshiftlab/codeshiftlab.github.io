@@ -319,7 +319,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day2_generic_min</code></pre>
         <div class="ex-q">What is the main trade-off of Rust's monomorphization compared to Java's type erasure?</div>
         <div class="ex-opts">
           <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Requires runtime GC tracing.</span></button>
-          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Faster code; larger binary size.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Faster code; larger binary.</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Boxes all primitives on heap.</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Slower calls via <code>checkcast</code>.</span></button>
         </div>
@@ -332,7 +332,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day2_generic_min</code></pre>
         <div class="ex-opts">
           <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Yes; auto-casts <code>i32</code> to <code>f64</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Compiles, panics at runtime.</span></button>
-          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>No; exists only on <code>Point&lt;f64&gt;</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>No; only on <code>Point&lt;f64&gt;</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Yes, in release builds only.</span></button>
         </div>
         <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>Inherent <code>impl Point&lt;f64&gt;</code> blocks attach methods exclusively to that concrete specialization.</p></div>
@@ -392,7 +392,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day2_generic_min</code></pre>
         <div class="ex-opts">
           <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Floats are 8 bytes wide.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Floats live on the heap.</span></button>
-          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>IEEE-754 <code>NaN</code> lacks total order.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>NaN</code> breaks total order.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Ord</code> forbids negative numbers.</span></button>
         </div>
         <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Because <code>NaN &lt;= NaN</code> and <code>NaN &gt;= NaN</code> are both false, floats cannot satisfy total ordering.</p></div>

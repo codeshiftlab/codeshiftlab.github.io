@@ -386,7 +386,7 @@ Hobbies: ["Rust", "Java"]</div>
         <div class="ex-q">Which fix keeps <code>s1</code> usable after calling <code>takes_string(s1)</code>?</div>
         <div class="ex-opts">
           <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Add <code>mut</code> to <code>s1</code>.</span></button>
-          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Borrow <code>&amp;s1</code> or call <code>.clone()</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Borrow <code>&amp;s1</code> or <code>.clone()</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Call <code>drop(s1)</code> first.</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Use <code>static s1</code> inside main.</span></button>
         </div>
@@ -459,7 +459,7 @@ Hobbies: ["Rust", "Java"]</div>
         <div class="ex-opts">
           <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>format!</code> cannot use <code>self</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>&amp;str</code> cannot hold punctuation.</span></button>
-          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>msg</code> drops when function returns.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>msg</code> drops on return.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Missing <code>mut</code> before <code>let msg</code>.</span></button>
         </div>
         <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Returning <code>&amp;msg</code> would dangle immediately. Return an owned <code>String</code> when constructing brand-new text inside a function.</p></div>

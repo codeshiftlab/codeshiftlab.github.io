@@ -32,6 +32,10 @@ Follow these rules for **DDIA**, **Comprehensive Python**, **Rust**, and all fut
 4. **No illegal HTML tags inside `<svg>`:** Use `<tspan font-weight="700">` instead of `<strong>` inside SVG `<text>` elements.
 5. **Test locally before pushing:** Preview with `python3 -m http.server 8000` and run `node scripts/verify.mjs`.
 6. **Honest attribution footer:** Keep prose, diagrams, and benchmark experiments 100% original, and include a brief unofficial study-companion attribution crediting the book's authors and publisher.
+7. **Concept-first headers, eyebrows, intros & footers (no UI self-promotion):** Lead with concrete language/system concepts, exact APIs, and real Java/Python traps instead of advertising site chrome (avoid phrases like "mobile-first", "portrait SVGs", "tap-to-zoom", "copy buttons", or "lightbox" in reader-facing copy).
+8. **Typography & pure-mono SVGs:** Use `Newsreader` serif on prose, `.toc-item`, `.section-card h3`, callouts, and `.stepper-caption`; use pure `JetBrains Mono, monospace` inside every `<svg>` `<text>` element with Unicode arrows (`&#8594;`, `&#8595;`, `&#8593;`, `&#8800;`), keeping literal `->` only for Rust return-type syntax. Validate every `<svg>` with `ET.fromstring` (escape `&` as `&amp;` in `aria-label`).
+9. **Quiz balance & 2-step verification:** Maintain exact `A/B/C/D` balance (`[2, 2, 2, 2]` on 8-Q pages), keep `strictLongest <= 25%`, zero bloated options, verify `data-ans` matches `Correct answer: (X)`, check internal links/#anchors, compile snippets (`rustc --edition 2024`), and run `cargo test -p <crate>`.
+10. **Safe in-place updates:** Never run `open(p, "w").write(open(p).read())` in Python (it truncates the file to 0 bytes before reading). Always read into a variable first or use targeted edits.
 
 - **Built-in Editorial Components:** `.terms-strip` (per-section acronym glossary), `.callout-watchout` (common-trap warning box), and `.read-progress` (2px top reading progress bar).
 

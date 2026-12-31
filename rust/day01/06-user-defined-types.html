@@ -482,7 +482,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
         <div class="ex-q">When can you write <code>Person { name, age }</code> instead of <code>Person { name: name, age: age }</code>?</div>
         <div class="ex-opts">
           <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Only when fields implement <code>Copy</code>.</span></button>
-          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>When variable names match field names.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>When names match field names.</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Only inside <code>main()</code> functions.</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Only for tuple structs.</span></button>
         </div>
@@ -493,7 +493,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
         <div class="ex-num">Exercise 2 &middot; Partial Move</div>
         <div class="ex-q">Given <code>struct User { name: String, email: String, age: u8 }</code>, after <code>let u2 = User { name: String::from("Bob"), ..u1 };</code>, what happens to <code>u1.email</code>?</div>
         <div class="ex-opts">
-          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Moved into <code>u2.email</code>; <code>u1.email</code> unusable.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Moved; <code>u1.email</code> unusable.</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Auto-cloned into <code>u2.email</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Borrowed immutably by <code>u2</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Compile error (<code>..</code> forbids <code>String</code>).</span></button>

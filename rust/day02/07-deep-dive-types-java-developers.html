@@ -934,7 +934,7 @@ Option&lt;u64&gt;       = 16 bytes (no niche!)</div>
         <div class="ex-num">Exercise 5 &middot; Capability Security</div>
         <div class="ex-q">To stop external callers from forging a <code>SecureDatabase&lt;AdminToken&gt;</code>, what else is required alongside the ZST marker?</div>
         <div class="ex-opts">
-          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Private fields + checked constructor.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Private fields + checked ctor.</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Marking <code>AdminToken</code> as <code>unsafe</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Boxing the token on the heap.</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Deriving <code>Eq</code> and <code>Copy</code> on it.</span></button>
@@ -959,7 +959,7 @@ Option&lt;u64&gt;       = 16 bytes (no niche!)</div>
         <div class="ex-q">Why does Rust make <code>&amp;'a mut T</code> <em>invariant</em> over <code>T</code> instead of covariant like <code>&amp;'a T</code>?</div>
         <div class="ex-opts">
           <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Mutable refs cannot use lifetimes.</span></button>
-          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Prevents storing short refs in long slots.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Blocks short refs in long slots.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Matches Java's <code>extends</code> wildcard.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Saves space inside fat pointers.</span></button>
         </div>

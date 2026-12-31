@@ -548,7 +548,7 @@ fn main() {
         <div class="ex-num">Exercise 7 &middot; RefCell Safety</div>
         <div class="ex-q">According to the standard library <code>Send</code>/<code>Sync</code> table, which statement about <code>RefCell&lt;T&gt;</code> is true?</div>
         <div class="ex-opts">
-          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>Send</code> if <code>T: Send</code>; never <code>Sync</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>Send</code> only; never <code>Sync</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Always both <code>Send</code> and <code>Sync</code></span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Never <code>Send</code>; always <code>Sync</code></span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Atomic lock under the hood</span></button>
@@ -563,7 +563,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>An <code>if</code> check throwing an error</span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>A runtime enum tag panic</span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Mutex</code> lock contention</span></button>
-          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>No <code>approve</code> method on <code>Approved</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>No <code>approve</code> on <code>Approved</code>.</span></button>
         </div>
         <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>approve</code> is implemented exclusively inside <code>impl Document&lt;Pending&gt;</code>, so calling it on <code>Document&lt;Approved&gt;</code> fails to compile with zero runtime cost.</p></div>
       </div>
