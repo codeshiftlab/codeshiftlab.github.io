@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 3.5: Lifetimes, Structs &amp; Elision Rules &middot; Day 03</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 03</a>
+        <span>&middot;</span>
+        <span>Topic 3.5</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 03 &middot; Topic 3.5 of 3.7 &middot; Mobile-First Aquascope Steppers</div>
+      <h1>Lifetimes, Structs &amp; <span class="accent">Elision Rules</span></h1>
+      <p class="hero-intro">Connect input and output references statically with <code>'a</code>, learn the <strong>3 deterministic elision rules</strong> that save you from writing annotations everywhere, store slices inside structs (<code>Highlight&lt;'a&gt;</code> &amp; <code>'_</code>), distinguish <code>&amp;'static str</code> from <code>T: 'static</code>, and build the UTF-8-safe zero-copy <code>day3_protobuf_parsing</code> decoder.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Interactive Steppers</span>
+        <span class="meta-pill">7 Mobile SVG Frames</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day3_protobuf_parsing (6/6) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 3.5</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Why Lifetime Annotations Exist</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>The 3 Elision Rules (Stepper)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Structs, impl&lt;'a&gt; &amp; Anonymous '_</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>&amp;'static str vs. T: 'static</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Zero-Copy TLV Parser (6/6 Tests)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Why Lifetime Annotations Exist</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Writing <code>fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str</code> never extends how long <code>x</code> or <code>y</code> live. It promises the compiler that the returned reference is valid only for the <strong>overlap (intersection)</strong> of both inputs.</div>
+
+      <p>Without <code>'a</code>, the compiler refuses <code>fn longest(x: &amp;str, y: &amp;str) -&gt; &amp;str</code> because it cannot tell statically whether the return value comes from <code>x</code> (say, alive for 10 lines) or <code>y</code> (alive for 3 lines). Need a visual refresher? Jump to <a href="07-java-developers-visual-guide.html#fig-lifetimes"><strong>Topic 3.7's Lifetime Overlap Diagram</strong></a>.</p>
+    </article>
+
+    <!-- Section 2: 3 Elision Rules -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. The Three Lifetime Elision Rules</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>You rarely type <code>'a</code> manually in everyday Rust because the compiler applies three deterministic rules in order. If any output lifetime stays ambiguous afterward, compilation halts and asks you to annotate:</p>
+
+      <div class="svg-stepper" id="stepper-elision">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: 3 Lifetime Elision Rules</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">Rule 1: Inputs</button>
+          <button type="button" class="stepper-btn" role="tab">Rule 2: One Input</button>
+          <button type="button" class="stepper-btn" role="tab">Rule 3: &amp;self</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Rule 1: Each elided input reference receives its own unique lifetime parameter">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.4" font-weight="700" fill="#1e3563">RULE 1: UNIQUE INPUT LIFETIMES</text>
+
+              <rect x="20" y="70" width="380" height="44" rx="6" fill="#232938"/>
+              <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#e6ecf7">fn f(x: &amp;i32, y: &amp;str)</text>
+
+              <text x="210" y="132" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#2c4980">&#8595;</text>
+
+              <rect x="20" y="140" width="380" height="42" rx="6" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="165" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#185227">fn f&lt;'a, 'b&gt;(x: &amp;'a i32, y: &amp;'b str)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rule 1:</strong> Every elided input reference parameter gets its own distinct lifetime (<code>'a</code>, <code>'b</code>, ...).</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 198" width="100%" role="img" aria-label="Rule 2: If there is exactly one input lifetime, it is assigned to all elided output lifetimes">
+              <rect x="6" y="6" width="408" height="186" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#85450b">RULE 2: SINGLE INPUT &#8594; OUTPUTS</text>
+
+              <rect x="20" y="70" width="380" height="44" rx="6" fill="#232938"/>
+              <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.4" fill="#ffe1a8">fn first_word(s: &amp;str) -&gt; &amp;str</text>
+
+              <text x="210" y="132" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#9a5514">&#8595;</text>
+
+              <rect x="20" y="140" width="380" height="42" rx="6" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="165" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">fn first_word&lt;'a&gt;(s: &amp;'a str) -&gt; &amp;'a str</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rule 2:</strong> When exactly one input lifetime exists, Rust copies it onto every elided output reference automatically.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 208" width="100%" role="img" aria-label="Rule 3: If multiple input lifetimes exist and one is &amp;self or &amp;mut self, self's lifetime is assigned to all elided outputs">
+              <rect x="6" y="6" width="408" height="196" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="210" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">RULE 3: &amp;self / &amp;mut self WINS</text>
+
+              <rect x="20" y="68" width="380" height="42" rx="6" fill="#232938"/>
+              <text x="210" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#a8e6b8">fn get(&amp;self, note: &amp;str) -&gt; &amp;str</text>
+
+              <rect x="20" y="122" width="380" height="32" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.2"/>
+              <text x="210" y="142" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#1e3563">Elided output gets lifetime of &amp;self!</text>
+
+              <rect x="20" y="162" width="380" height="30" rx="6" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.2"/>
+              <text x="210" y="181" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#85450b">Explicit -&gt; &amp;'b str overrides Rule 3!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rule 3:</strong> Methods with <code>&amp;self</code> or <code>&amp;mut self</code> assign <code>self</code>'s lifetime to <em>elided</em> outputs. Explicit annotations (like <code>-&gt; &amp;'b str</code>) override Rule 3.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Compiler applies 1 &#8594; 2 &#8594; 3</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3: Structs, impl<'a>, '_ -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Structs Holding References, <code>impl&lt;'a&gt;</code> &amp; <code>'_</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Any struct that borrows data must carry a lifetime parameter (<code>struct Highlight&lt;'a&gt;</code>), guaranteeing it can <strong>never outlive</strong> the underlying string. Use the anonymous lifetime <code>'_</code> in function return types to keep signatures crisp:</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified Highlight&lt;'a&gt; + Rule 3 + anonymous '_</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">struct Highlight&lt;'a&gt; { text: &amp;'a str }
+
+impl&lt;'a&gt; Highlight&lt;'a&gt; {
+    fn text(&amp;self) -&gt; &amp;'a str { self.text }
+    // Rule 3 assigns &amp;self's lifetime to the elided output &amp;str:
+    fn announce_and_return(&amp;self, announcement: &amp;str) -&gt; &amp;str {
+        println!("Attention: {announcement}");
+        self.text
+    }
+}
+
+fn first_word_highlight(input: &amp;str) -&gt; Highlight&lt;'_&gt; {
+    let first = input.split_whitespace().next().unwrap_or(input);
+    Highlight { text: first }
+}
+
+fn main() {
+    let novel = String::from("Call me Ishmael. Some years ago...");
+    let first_sentence = novel.split('.').next().expect("Could not find '.'");
+    let h = Highlight { text: first_sentence };
+    println!("Highlighted: {}", h.text());
+    let word = first_word_highlight(&amp;novel);
+    println!("First word: {}", word.announce_and_return("Reading excerpt"));
+}</code></pre>
+        <div class="code-output">Highlighted: Call me Ishmael
+Attention: Reading excerpt
+First word: Call</div>
+      </div>
+    </article>
+
+    <!-- Section 4: 'static -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. The <code>'static</code> Lifetime: References vs. Bounds</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-wrap" id="fig-static">
+        <svg viewBox="0 0 420 202" width="100%" role="img" aria-label="Comparing &amp;'static str (string literals stored in .rodata for the whole program) versus T: 'static trait bound (owned types like String and Vec contain no short-lived references)">
+          <rect x="6" y="6" width="408" height="190" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+
+          <rect x="20" y="20" width="380" height="72" rx="8" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+          <text x="34" y="42" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1e3563">&amp;'static str (Reference)</text>
+          <text x="34" y="62" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#46587b">Baked into .rodata segment</text>
+          <text x="34" y="79" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#1e3563">Valid for entire program run!</text>
+
+          <rect x="20" y="106" width="380" height="76" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+          <text x="34" y="128" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#185227">T: 'static (Trait Bound)</text>
+          <text x="34" y="148" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">"Contains NO non-static borrows!"</text>
+          <text x="34" y="166" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">Owned String, Vec, i32 ALL pass!</text>
+        </svg>
+        <div class="svg-zoom-hint">Tap diagram to zoom</div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Verified T: 'static bound (accepts owned String!)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::fmt::Debug;
+
+fn store_forever&lt;T: Debug + 'static&gt;(value: T) {
+    println!("Valid for 'static: {value:?}");
+}
+
+fn main() {
+    let s: &amp;'static str = "in .rodata forever";
+    let owned = String::from("I own my heap buffer");
+    store_forever(s);
+    store_forever(owned); // OK: String owns its buffer, no short borrows!
+}</code></pre>
+        <div class="code-output">Valid for 'static: "in .rodata forever"
+Valid for 'static: "I own my heap buffer"</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Does <code>'a</code> extend how long a caller's variable stays alive?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">No! Lifetimes are purely compile-time labels describing existing valid scopes; they never change runtime storage or drop timing.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why does <code>fn pick&lt;'b&gt;(&amp;self, other: &amp;'b str) -&gt; &amp;'b str</code> ignore Rule 3?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Because Rule 3 only fills in <em>elided</em> output lifetimes. An explicit <code>-&gt; &amp;'b str</code> annotation always wins!</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Does a local owned <code>String</code> satisfy <code>T: 'static</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><strong>Yes!</strong> <code>T: 'static</code> means <code>T</code> contains no borrowed non-static references; it does not mean the value must live in <code>.rodata</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why must <code>parse_field</code> check <code>!rest.is_char_boundary(len)</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Rust strings are valid UTF-8. Slicing inside a multi-byte character (like byte 2 of 4-byte <code>"🦀"</code>) panics at runtime unless guarded first.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: day3_protobuf_parsing -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Zero-Copy TLV Parser (<code>day3_protobuf_parsing</code>)</h2>
+        <span class="sec-num lab">Lab 3.5</span>
+      </div>
+      <p>Decode a simplified <code>"&lt;tag&gt;:&lt;len&gt;:&lt;value&gt;"</code> wire format into <code>Field&lt;'a&gt; { tag: u64, value: &amp;'a str }</code> plus the remaining buffer slice, with <strong>zero heap allocations</strong> and safe UTF-8 boundary checking.</p>
+
+      <div class="svg-stepper" id="stepper-tlv">
+        <div class="stepper-head">
+          <span class="stepper-title">Aquascope: Zero-Copy TLV Slice</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Parse Header</button>
+          <button type="button" class="stepper-btn" role="tab">2. UTF-8 Guard</button>
+          <button type="button" class="stepper-btn" role="tab">3. Zero-Copy Split</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 162" width="100%" role="img" aria-label="Step 1: split_once extracts tag 101 and length 4 from input wire buffer">
+              <rect x="6" y="6" width="408" height="150" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="6" fill="#232938"/>
+              <text x="210" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.4" fill="#e6ecf7">"101:4:PING102:4:PONG"</text>
+
+              <rect x="20" y="72" width="90" height="44" rx="6" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="65" y="91" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">tag: 101</text>
+              <text x="65" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#46587b">u64</text>
+
+              <rect x="118" y="72" width="84" height="44" rx="6" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="160" y="91" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#85450b">len: 4</text>
+              <text x="160" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#7c5222">usize</text>
+
+              <rect x="210" y="72" width="190" height="44" rx="6" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="305" y="91" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">rest: &amp;'a str</text>
+              <text x="305" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#185227">"PING102:4:PONG"</text>
+
+              <text x="210" y="140" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#5d584f">split_once(':') borrows in place (0 allocs!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 1 (Header):</strong> Two <code>split_once(':')?</code> calls parse <code>tag</code> and <code>len</code> and propagate <code>None</code> cleanly on malformed input.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 162" width="100%" role="img" aria-label="Step 2: Validate rest.len() &gt;= len and rest.is_char_boundary(len) to prevent panicking inside multi-byte UTF-8 characters like crab emoji">
+              <rect x="6" y="6" width="408" height="150" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="20" width="380" height="36" rx="6" fill="#232938"/>
+              <text x="210" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#ffe1a8">rest.len() &lt; len || !is_char_boundary</text>
+
+              <rect x="20" y="70" width="380" height="38" rx="6" fill="#fdf0f0" stroke="#e5b9b9" stroke-width="1.3"/>
+              <text x="210" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#8b2626">"1:2:&#129408;" (4-byte char) &#8594; None!</text>
+
+              <rect x="20" y="116" width="380" height="30" rx="6" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.3"/>
+              <text x="210" y="135" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="#185227">"1:4:&#129408;" (full 4 bytes) &#8594; Some(&#129408;)!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 2 (UTF-8 Guard):</strong> Checking both length and <code>is_char_boundary(len)</code> returns <code>None</code> safely instead of panicking on multi-byte slices.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 162" width="100%" role="img" aria-label="Step 3: Return Field&lt;'a&gt; borrowing PING and remainder slice 102:4:PONG directly from original wire buffer">
+              <rect x="6" y="6" width="408" height="150" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <text x="210" y="30" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#2c4980">BORROWED DIRECTLY FROM buffer: &amp;'a str</text>
+
+              <rect x="20" y="48" width="180" height="62" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.8"/>
+              <text x="110" y="72" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">Field { tag: 101,</text>
+              <text x="110" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">value: "PING" }</text>
+
+              <rect x="218" y="48" width="182" height="62" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="309" y="72" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#1e3563">remainder: &amp;'a str</text>
+              <text x="309" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#46587b">"102:4:PONG"</text>
+
+              <text x="210" y="138" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" font-weight="700" fill="#185227">0 String::clone()  |  0 heap allocations!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Step 3 (Zero-Copy Return):</strong> Both <code>Field::value</code> and <code>remainder</code> share lifetime <code>'a</code> with the input buffer, avoiding every heap copy.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Zero-copy slicing flow</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Chain two <code>split_once(':')?</code> calls with <code>.parse().ok()?</code>, guard with <code>if rest.len() &lt; len || !rest.is_char_boundary(len) { return None; }</code>, and return <code>Some((Field { tag, value: &amp;rest[..len] }, &amp;rest[len..]))</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day3_protobuf_parsing/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, PartialEq, Eq)]
+struct Field&lt;'a&gt; { tag: u64, value: &amp;'a str }
+
+fn parse_field&lt;'a&gt;(buffer: &amp;'a str) -&gt; Option&lt;(Field&lt;'a&gt;, &amp;'a str)&gt; {
+    let (tag_str, rest) = buffer.split_once(':')?;
+    let tag: u64 = tag_str.parse().ok()?;
+    let (len_str, rest) = rest.split_once(':')?;
+    let len: usize = len_str.parse().ok()?;
+    if rest.len() &lt; len || !rest.is_char_boundary(len) {
+        return None;
+    }
+    Some((Field { tag, value: &amp;rest[..len] }, &amp;rest[len..]))
+}
+
+fn main() {
+    let wire_data = "101:4:PING102:4:PONG";
+    let (f1, rest1) = parse_field(wire_data).unwrap();
+    let (f2, rest2) = parse_field(rest1).unwrap();
+    println!("f1={f1:?}, f2={f2:?}, rest2={rest2:?}");
+    println!("bad utf8 boundary -&gt; {:?}", parse_field("1:2:🦀"));
+}</code></pre>
+          <div class="code-output">f1=Field { tag: 101, value: "PING" }, f2=Field { tag: 102, value: "PONG" }, rest2=""
+bad utf8 boundary -&gt; None</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day3_protobuf_parsing (6/6 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day3_protobuf_parsing</code></pre>
+          <div class="code-output">running 6 tests
+test tests::test_empty_and_missing_colons ... ok
+test tests::test_multibyte_utf8_boundaries ... ok
+test tests::test_invalid_tag_or_length ... ok
+test tests::test_truncated_payload ... ok
+test tests::test_protobuf ... ok
+test tests::test_zero_length_payload ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; longest&lt;'a&gt;</div>
+        <div class="ex-q">In <code>fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str</code>, what does <code>'a</code> represent?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Union of <code>x</code> and <code>y</code> spans.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Overlap of <code>x</code> and <code>y</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>A heap clone lifetime.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Always equals <code>'static</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>The returned reference is guaranteed valid only while both <code>x</code> and <code>y</code> remain valid (their overlapping intersection).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Elision Rule 1</div>
+        <div class="ex-q">How does Rule 1 expand <code>fn f(x: &amp;i32, y: &amp;str)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Distinct <code>'a</code> and <code>'b</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Shares one <code>'a</code> for both.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Assigns <code>'static</code> to both.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Rejects without annotations.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Rule 1 assigns a separate lifetime parameter to each elided input reference: <code>fn f&lt;'a, 'b&gt;(x: &amp;'a i32, y: &amp;'b str)</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Elision Rule 2</div>
+        <div class="ex-q">Why does <code>fn first_word(s: &amp;str) -&gt; &amp;str</code> compile with zero explicit lifetimes?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>String slices are <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>&amp;str</code> is always <code>'static</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Rule 3 applies to free fns.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Rule 2 maps sole input out.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>When exactly one input lifetime exists, Rule 2 assigns it to every elided output reference.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Elision Rule 3 Override</div>
+        <div class="ex-q">In <code>fn pick&lt;'b&gt;(&amp;self, other: &amp;'b str) -&gt; &amp;'b str</code>, which lifetime does the return value get?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Always <code>&amp;self</code>'s lifetime.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Compile error (conflict).</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Explicit <code>'b</code> wins over Rule 3.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Intersection of <code>self</code> &amp; <code>'b</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Rule 3 only populates <em>elided</em> output lifetimes; an explicit <code>-&gt; &amp;'b str</code> annotation is respected as written.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Struct Lifetime</div>
+        <div class="ex-q">What invariant does <code>struct Highlight&lt;'a&gt; { text: &amp;'a str }</code> enforce?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Cannot outlive <code>text</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Clones <code>text</code> onto heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Must hold a <code>'static</code> str.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Freezes heap allocations.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>Highlight&lt;'a&gt;</code> becomes invalid as soon as the string backing <code>text</code> is dropped.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Anonymous Lifetime</div>
+        <div class="ex-q">What does <code>Highlight&lt;'_&gt;</code> mean in <code>fn first_word_highlight(input: &amp;str) -&gt; Highlight&lt;'_&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Ignores borrow checking.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Inferred from <code>input</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Leaks memory for <code>'static</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Allocates an owned <code>String</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>The anonymous lifetime <code>'_</code> tells readers and the compiler that the returned struct borrows from the elided input lifetime.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; T: 'static Bound</div>
+        <div class="ex-q">Why does <code>store_forever(String::from("hi"))</code> compile when <code>store_forever</code> requires <code>T: 'static</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Strings live in <code>.rodata</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Rust leaks the allocation.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Debug</code> waives <code>'static</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Holds no non-static refs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (D)</strong></p><p><code>T: 'static</code> permits owned types like <code>String</code> and <code>Vec&lt;T&gt;</code> because they own their data and contain no short-lived borrows.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; UTF-8 Boundary Safety</div>
+        <div class="ex-q">In <code>day3_protobuf_parsing</code>, what does <code>parse_field("1:2:&#129408;")</code> return?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Panics mid-character.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Some(Field("&#129408;"))</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>None</code> (invalid boundary).</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Replacement char <code>U+FFFD</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>"🦀"</code> spans 4 UTF-8 bytes, so <code>!rest.is_char_boundary(2)</code> catches the invalid split and returns <code>None</code> cleanly.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="04-borrowing-and-references.html">&larr; Topic 3.4: Borrowing &amp; NLL</a>
+      <a href="index.html">Day 03 Hub (6/7 Live)</a>
+      <a href="index.html">Next: Topic 3.6 (Final Day 03!) &rarr;</a>
+    </nav>
+
+    <p class="disc">Mobile-first Aquascope steppers with pure JetBrains Mono diagrams. Systems-oriented Rust notes for Java &amp; Python engineers.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
