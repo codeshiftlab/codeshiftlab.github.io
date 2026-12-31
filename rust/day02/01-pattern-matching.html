@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 2.1: Advanced Pattern Matching &amp; Control Flow &middot; Day 02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 02</a>
+        <span>&middot;</span>
+        <span>Topic 2.1</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 02 &middot; Topic 2.1 of 2.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Advanced Pattern Matching &amp; <span class="accent">Control Flow</span></h1>
+      <p class="hero-intro">Rust's pattern matching goes far beyond Java's <code>switch</code>: destructure nested structs and algebraic enums, match ranges and alternatives, bind sub-values with <code>@</code>, add <code>if</code> guards, flatten nesting with <code>if let</code> / <code>while let</code> / <code>let else</code>, and evaluate a recursive AST in the <code>day2_expression_eval</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day2_expression_eval Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 2.1</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Refutable vs. Irrefutable Patterns</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Ranges, Structs, @ Bindings &amp; Guards</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>if let, while let &amp; let else</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>AST Evaluator (day2_expression_eval)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Refutable vs. Irrefutable Patterns</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> An <strong>irrefutable</strong> pattern is guaranteed to match every possible value (<code>let (x, y) = point;</code>). A <strong>refutable</strong> pattern can fail for some values (<code>Some(x)</code> fails on <code>None</code>), so Rust only allows it in conditional constructs!</div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 144" width="100%" role="img" aria-label="Comparison of irrefutable patterns used in let, function params, and for loops versus refutable patterns used in match, if let, while let, and let else">
+          <rect x="8" y="8" width="664" height="128" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="32" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#2c4980">IRREFUTABLE (ALWAYS MATCHES)   VS.   REFUTABLE (CAN FAIL)</text>
+
+          <rect x="24" y="44" width="308" height="76" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="40" y="65" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">Irrefutable (never fails)</text>
+          <text x="40" y="86" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#185227">- Where: let, fn params, for loops</text>
+          <text x="40" y="105" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">let (x, y) = (10, 20);  // always OK</text>
+
+          <rect x="348" y="44" width="308" height="76" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.5"/>
+          <text x="364" y="65" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">Refutable (might not match)</text>
+          <text x="364" y="86" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#85450b">- Where: match, if let, while let, let else</text>
+          <text x="364" y="105" font-family="JetBrains Mono, monospace" font-size="9" fill="#8f2f1e">let Some(x) = opt; // COMPILE ERROR!</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Refutable pattern rejected in plain `let`</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let opt: Option&lt;i32&gt; = Some(5);
+    // let Some(x) = opt; // ERROR[E0005]: refutable pattern in local binding (`None` not covered)
+    let _ = opt;
+    println!("Use match, if let, while let, or let else for refutable patterns!");
+}</code></pre>
+        <div class="code-output">Use match, if let, while let, or let else for refutable patterns!</div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Ranges, Structs, <code>@</code> Bindings &amp; Match Guards</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <h3>2.1 Literals, Inclusive Ranges (<code>..=</code>) &amp; Alternatives (<code>|</code>)</h3>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Character classification</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn classify_char(c: char) -&gt; &amp;'static str {
+    match c {
+        'a'..='z' | 'A'..='Z' =&gt; "alphabetic letter",
+        '0'..='9'             =&gt; "decimal digit",
+        ' ' | '\t' | '\n'     =&gt; "whitespace",
+        _                     =&gt; "other symbol",
+    }
+}
+
+fn main() {
+    println!("'R' -&gt; {}", classify_char('R'));
+    println!("'7' -&gt; {}", classify_char('7'));
+}</code></pre>
+          <div class="code-output">'R' -> alphabetic letter
+'7' -> decimal digit</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Destructuring structs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct Point { x: i32, y: i32 }
+
+fn describe_point(p: Point) {
+    match p {
+        Point { x: 0, y: 0 } =&gt; println!("Origin"),
+        Point { x, y: 0 }    =&gt; println!("X axis: {x}"),
+        Point { x: 0, y }    =&gt; println!("Y axis: {y}"),
+        Point { x, .. }      =&gt; println!("Other x={x}"),
+    }
+}
+
+fn main() {
+    describe_point(Point { x: 0, y: 5 });
+    describe_point(Point { x: 4, y: 9 });
+}</code></pre>
+          <div class="code-output">Y axis: 5
+Other x=4</div>
+        </div>
+      </div>
+
+      <h3>2.2 <code>@</code> Bindings (Test <em>and</em> Capture) &amp; Match Guards (<code>if</code>)</h3>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> @ binds the matched value</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">enum Message { Hello { id: i32 } }
+
+fn inspect(msg: Message) {
+    match msg {
+        Message::Hello { id: id_var @ 3..=7 } =&gt; {
+            println!("Range [3,7]: {id_var}");
+        }
+        Message::Hello { id: 10 | 11 | 12 } =&gt; {
+            println!("Special fixed id");
+        }
+        Message::Hello { id } =&gt; {
+            println!("General id: {id}");
+        }
+    }
+}
+
+fn main() {
+    inspect(Message::Hello { id: 5 });
+    inspect(Message::Hello { id: 11 });
+}</code></pre>
+          <div class="code-output">Range [3,7]: 5
+Special fixed id</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Match guards add boolean tests</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn check_pair(pair: (i32, i32)) {
+    match pair {
+        (x, y) if x == y     =&gt; println!("Equal: {x}"),
+        (x, y) if x + y == 0 =&gt; println!("Opposite: {x}, {y}"),
+        (x, y)               =&gt; println!("Other: ({x}, {y})"),
+    }
+}
+
+fn main() {
+    check_pair((4, 4));
+    check_pair((-3, 3));
+    check_pair((1, 2));
+}</code></pre>
+          <div class="code-output">Equal: 4
+Opposite: -3, 3
+Other: (1, 2)</div>
+        </div>
+      </div>
+
+      <div class="callout-warn"><strong>Exhaustiveness Rule with Guards:</strong> <code>rustc</code> does <em>not</em> analyze the boolean logic inside <code>if</code> match guards for exhaustiveness, so you must still include an unguarded fallback arm (like <code>(x, y) =&gt; ...</code> or <code>_ =&gt; ...</code>).</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Concise Control Flow: <code>if let</code>, <code>while let</code> &amp; <code>let else</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>When you only care about <strong>one</strong> refutable pattern, Rust gives you three clean shortcuts that avoid noisy boilerplate <code>match</code> arms:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 124" width="100%" role="img" aria-label="Control flow diagram for let Some(val) = opt else { return 0; }: if opt matches Some(val) continue with val in outer scope; if None run diverging else block and exit">
+          <rect x="8" y="8" width="664" height="108" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="30" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">let Some(val) = opt else { return 0; };   (RUST 1.65+ GUARD CLAUSE)</text>
+
+          <rect x="24" y="44" width="144" height="54" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
+          <text x="96" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">opt: Option&lt;i32&gt;</text>
+          <text x="96" y="84" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.7" fill="#524d44">Test Some(val)</text>
+
+          <line x1="168" y1="60" x2="218" y2="60" stroke="#185227" stroke-width="1.8"/><polygon points="214,56 222,60 214,64" fill="#185227"/>
+          <rect x="222" y="42" width="212" height="30" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="328" y="61" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#185227">Some -&gt; `val` stays in scope!</text>
+
+          <line x1="168" y1="84" x2="218" y2="84" stroke="#8f2f1e" stroke-width="1.8"/><polygon points="214,80 222,84 214,88" fill="#8f2f1e"/>
+          <rect x="222" y="76" width="432" height="28" rx="6" fill="#fbeaea" stroke="#d4806e"/>
+          <text x="438" y="94" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="#8f2f1e">None -&gt; else MUST diverge (return / break / continue / panic!)</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> if let, while let &amp; let else side by side</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn process_integer(opt: Option&lt;i32&gt;) -&gt; i32 {
+    let Some(val) = opt else {
+        println!("Value was None! Exiting early.");
+        return 0; // MUST diverge!
+    };
+    val * 2 // `val` is directly in scope here (no extra indentation!)
+}
+
+fn main() {
+    // 1. if let: match one variant, ignore the rest
+    let config_max: Option&lt;u32&gt; = Some(100);
+    if let Some(max) = config_max {
+        println!("Maximum configured to {max}");
+    }
+
+    // 2. while let: loop while pattern continues matching
+    let mut stack = vec![1, 2, 3];
+    while let Some(top) = stack.pop() {
+        println!("Popped: {top}");
+    }
+
+    // 3. let else: flat early-exit guard clause
+    println!("process(Some(7)) = {}", process_integer(Some(7)));
+    println!("process(None)    = {}", process_integer(None));
+}</code></pre>
+        <div class="code-output">Maximum configured to 100
+Popped: 3
+Popped: 2
+Popped: 1
+process(Some(7)) = 14
+Value was None! Exiting early.
+process(None)    = 0</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why does <code>let Some(x) = opt;</code> fail to compile?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><code>Some(x)</code> is a <strong>refutable</strong> pattern (it fails on <code>None</code>); plain <code>let</code> only accepts irrefutable patterns.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What does the <code>@</code> operator do in <code>id: id_var @ 3..=7</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It checks that <code>id</code> matches the range <code>3..=7</code> <em>and</em> simultaneously binds that value to <code>id_var</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Does <code>rustc</code> treat match guards (<code>if x == y</code>) as exhaustive?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">No! The compiler does not analyze boolean guard logic for exhaustiveness, so you always need a fallback arm.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What must the <code>else</code> block in a <code>let else</code> statement always do?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><strong>Diverge</strong> (exit the current path via <code>return</code>, <code>break</code>, <code>continue</code>, or <code>panic!</code>), guaranteeing the bound variable is valid on the lines below.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Expression Evaluator (<code>day2_expression_eval</code>)</h2>
+        <span class="sec-num lab">Lab 2.1</span>
+      </div>
+      <p>Model arithmetic expressions as a recursive AST enum using <code>Box&lt;Expression&gt;</code>, and implement <code>eval(e: Expression) -&gt; Result&lt;i64, String&gt;</code> returning <code>Err(String::from("division by zero"))</code> on zero divisors!</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 154" width="100%" role="img" aria-label="AST diagram for 10 - (2 * 3) showing root Op Sub with left Value 10 and right Boxed Op Mul containing Value 2 and Value 3 evaluating to Ok(4)">
+          <rect x="8" y="8" width="664" height="138" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="30" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">AST FOR 10 - (2 * 3)  =&gt;  Ok(4)   (Box&lt;Expression&gt; = 8 B HEAP POINTER)</text>
+
+          <rect x="258" y="42" width="164" height="32" rx="6" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.5"/>
+          <text x="340" y="62" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">Op::Sub</text>
+
+          <line x1="295" y1="74" x2="180" y2="96" stroke="#5d584f" stroke-width="1.5"/>
+          <line x1="385" y1="74" x2="490" y2="96" stroke="#5d584f" stroke-width="1.5"/>
+
+          <rect x="108" y="96" width="144" height="32" rx="6" fill="#eaf5ed" stroke="#5fa675"/>
+          <text x="180" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">Value(10)</text>
+
+          <rect x="418" y="96" width="144" height="32" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="490" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">Box(Op::Mul: 2 * 3)</text>
+        </svg>
+      </div>
+
+      <div class="callout-note"><strong>Why <code>Box&lt;Expression&gt;</code>?</strong> Without <code>Box</code>, a recursive enum has infinite compile-time size and fails with <code>error[E0072]: recursive type has infinite size</code>. <code>Box</code> puts child nodes on the heap behind a fixed 8-byte pointer!</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day2_expression_eval</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[derive(Debug, PartialEq, Eq)]
+pub enum Op { Add, Sub, Mul, Div }
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Expression {
+    Value(i64),
+    Op { op: Op, left: Box&lt;Expression&gt;, right: Box&lt;Expression&gt; },
+}
+
+pub fn eval(e: Expression) -&gt; Result&lt;i64, String&gt; {
+    todo!("Evaluate recursive expression")
+}</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint-1" data-label-show="Hint 1: Unboxing" data-label-hide="Hide Hint 1">Hint 1: Unboxing</button>
+        <button type="button" class="reveal-btn" data-reveal="lab-hint-2" data-label-show="Hint 2: Error Prop" data-label-hide="Hide Hint 2">Hint 2: Error Prop</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint-1">Match on <code>e</code>. For <code>Expression::Op { op, left, right }</code>, unbox each child with <code>*left</code> and <code>*right</code> when recursing into <code>eval</code>.</div>
+      <div class="reveal-panel" id="lab-hint-2">Use the <code>?</code> operator (<code>let l = eval(*left)?;</code>) so division-by-zero errors from deeply nested sub-expressions bubble right back up!</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day2_expression_eval/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub fn eval(e: Expression) -&gt; Result&lt;i64, String&gt; {
+    match e {
+        Expression::Value(val) =&gt; Ok(val),
+        Expression::Op { op, left, right } =&gt; {
+            let l = eval(*left)?;
+            let r = eval(*right)?;
+            match op {
+                Op::Add =&gt; Ok(l + r),
+                Op::Sub =&gt; Ok(l - r),
+                Op::Mul =&gt; Ok(l * r),
+                Op::Div =&gt; {
+                    if r == 0 {
+                        Err(String::from("division by zero"))
+                    } else {
+                        Ok(l / r)
+                    }
+                }
+            }
+        }
+    }
+}</code></pre>
+          <div class="code-output">eval(10 - (2 * 3))      = Ok(4)
+eval((15 + 9) / 4)      = Ok(6)
+eval(100 + (5 / (3-3))) = Err("division by zero")</div>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day2_expression_eval</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Refutability</div>
+        <div class="ex-q">Which construct rejects a refutable pattern like <code>Some(x)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>if let Some(x) = opt</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>while let Some(x) = opt</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>let Some(x) = opt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>let Some(x) = opt else { return; };</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Plain <code>let</code> requires an irrefutable pattern that always matches; <code>Some(x)</code> fails when <code>opt</code> is <code>None</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; @ Binding</div>
+        <div class="ex-q">What does <code>id: id_var @ 3..=7</code> do inside a <code>match</code> arm?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Tests range &amp; binds to <code>id_var</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Creates a mutable range slice.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Clones <code>id</code> onto the heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Matches 3 or 7 only (exclusive).</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>@</code> tests a value against the pattern on the right while capturing it into the variable name on the left.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Match Guards</div>
+        <div class="ex-q">Why must a <code>match</code> using guards (<code>if x == y</code>) still include an unguarded fallback arm?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Guards only work on enums.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Guards run lazily at drop time.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Fall-through skips guard checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Compiler ignores guard booleans.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>rustc</code> cannot prove exhaustiveness from arbitrary boolean <code>if</code> conditions, so a catch-all arm is always required.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Struct Destructuring</div>
+        <div class="ex-q">In <code>match p { Point { x: 0, y } =&gt; ..., Point { x, .. } =&gt; ... }</code>, what does <code>..</code> do?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Matches only <code>y == 0</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Ignores remaining fields (<code>y</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Copies <code>p</code> from another struct.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Requires <code>y</code> to be <code>Copy</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>..</code> inside a struct pattern explicitly discards all other fields you didn't name.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; while let</div>
+        <div class="ex-q">What does <code>let mut stack = vec![1, 2, 3]; while let Some(t) = stack.pop() { print!("{t} "); }</code> print?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>3 2 1 </code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>1 2 3 </code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>3 2 1 None</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Panics on empty pop</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>pop()</code> removes from the end (LIFO): <code>Some(3)</code>, <code>Some(2)</code>, <code>Some(1)</code>, then <code>None</code> exits the loop cleanly.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; let else</div>
+        <div class="ex-q">What happens if the <code>else</code> block of a <code>let Some(v) = opt else { ... };</code> falls through without returning, breaking, continuing, or panicking?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Sets <code>v</code> to default <code>0</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Compile error (must diverge).</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Warns, keeps <code>v</code> as <code>Option</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Panics automatically at runtime.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>The <code>else</code> arm of <code>let else</code> must have the never type <code>!</code> (diverge) so the lines below can rely on <code>v</code> always being initialized.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Recursive Types</div>
+        <div class="ex-q">Why does <code>Expression::Op</code> wrap <code>left</code> and <code>right</code> in <code>Box&lt;Expression&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Enums cannot store structs.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Box</code> makes it thread-safe.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Prevents infinite size (<code>E0072</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Enables garbage collection.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Without pointer indirection, the compiler cannot compute a finite stack size for a type containing itself. <code>Box</code> gives it a fixed 8-byte pointer size.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Error Propagation</div>
+        <div class="ex-q">In <code>day2_expression_eval</code>, what does <code>let l = eval(*left)?;</code> do if evaluating the left sub-tree returns <code>Err("division by zero")</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Panics inside <code>eval</code> right away.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Substitutes <code>0</code> for <code>l</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Ignores error and evaluates <code>right</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Returns that <code>Err</code> immediately.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>The <code>?</code> operator short-circuits immediately, bubbling the nested <code>Err("division by zero")</code> right back up to the caller.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="../day01/08-debugging-java-developers.html">&larr; Day 01: Topic 1.8</a>
+      <a href="index.html">Day 02 Hub</a>
+      <a href="index.html">Next: Topic 2.2 (Coming Next) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=2"></script>
+</body>
+</html>
