@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 5.2: Channels &amp; Message Passing (mpsc) &middot; Module 05</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 05</a>
+        <span>&middot;</span>
+        <span>Topic 5.2</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 05 &middot; Topic 5.2 of 5.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Channels &amp; <span class="accent">Message Passing</span></h1>
+      <p class="hero-intro">Communicating by transferring ownership instead of sharing locked memory: unbounded <code>mpsc::channel</code> queues, cloning <code>Sender</code> across workers (and dropping the original <code>tx</code> so receivers close), backpressure via bounded <code>sync_channel(N)</code> and zero-capacity rendezvous handoffs, non-blocking <code>try_send</code> / <code>try_recv</code> / <code>recv_timeout</code>, disconnect ownership safety, and zero-clone borrowed URLs in <code>concurrency_link_checker</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">concurrency_link_checker (3/3) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 5.2</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Unbounded mpsc::channel &amp; Clones</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Bounded sync_channel &amp; Rendezvous</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Non-Blocking &amp; Timed Operations</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Disconnection &amp; Drain Guarantees</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>concurrency_link_checker (3/3)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Unbounded Channels (<code>mpsc::channel</code>)</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> <code>mpsc</code> stands for <strong>Multiple Producer, Single Consumer</strong>. You can clone <code>tx</code> (<code>Sender</code>) for as many producer threads as you need, while a single owner holds <code>rx</code> (<code>Receiver</code>) and drains messages cleanly with <code>for msg in rx</code>.</div>
+
+      <div class="svg-stepper" id="stepper-mpsc-basics">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Multiple Producers &amp; Closing rx</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Single tx &#8594; rx</button>
+          <button type="button" class="stepper-btn" role="tab">2. tx.clone()</button>
+          <button type="button" class="stepper-btn" role="tab">3. drop(tx)!</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Single worker thread owns tx, sends messages, and rx stops once tx is dropped">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">let (tx, rx) = mpsc::channel();</text>
+              <rect x="24" y="64" width="116" height="54" rx="7" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="82" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#185227">worker (tx)</text>
+              <text x="82" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#2c6b3f">tx.send(msg)</text>
+              <text x="155" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#2c4980">&#8594;</text>
+              <rect x="170" y="64" width="100" height="54" rx="7" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="220" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">unbounded</text>
+              <text x="220" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#7c5222">FIFO queue</text>
+              <text x="285" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#2c4980">&#8594;</text>
+              <rect x="300" y="64" width="96" height="54" rx="7" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="348" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#2c4980">main (rx)</text>
+              <text x="348" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">for m in rx</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">tx drops at thread end &#8594; loop exits cleanly</text>
+            </svg>
+            <div class="stepper-caption"><strong>Ownership move:</strong> <code>move ||</code> moves <code>tx</code> into the worker thread. When that thread exits, <code>tx</code> drops and <code>for received in rx</code> ends after draining all messages.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Three worker threads each hold a cloned Sender sending into one shared Receiver">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">MULTIPLE PRODUCERS (tx.clone())</text>
+              <rect x="24" y="60" width="120" height="24" rx="5" fill="#ffffff" stroke="#3b8855"/>
+              <text x="84" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">worker #1 (tx1)</text>
+              <rect x="24" y="90" width="120" height="24" rx="5" fill="#ffffff" stroke="#3b8855"/>
+              <text x="84" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">worker #2 (tx2)</text>
+              <rect x="24" y="120" width="120" height="24" rx="5" fill="#ffffff" stroke="#3b8855"/>
+              <text x="84" y="136" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#185227">worker #3 (tx3)</text>
+              <text x="176" y="107" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#3b8855">&#8594;</text>
+              <rect x="206" y="76" width="188" height="52" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.5"/>
+              <text x="300" y="99" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#2c4980">single consumer (rx)</text>
+              <text x="300" y="116" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">active senders: 3 + orig</text>
+            </svg>
+            <div class="stepper-caption"><strong>Watch the extra sender:</strong> While <code>main</code> still holds the original <code>tx</code>, there are <strong>4</strong> live senders, not 3!</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Forgetting drop(tx) causes for msg in rx to hang forever waiting on main's own sender">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8b2626">CLASSIC HANG: FORGETTING drop(tx)</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#232938"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#a8e6b8">drop(tx); // drops main's original Sender</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#ffe1a8">for msg in rx { ... } // ends when workers exit</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Skip drop(tx) &#8594; rx blocks forever waiting on itself!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Always <code>drop(tx)</code> before draining:</strong> Calling <code>drop(tx)</code> ensures <code>rx</code> closes the moment the last worker finishes.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">mpsc::channel &amp; drop(tx)</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Single producer (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    let (tx, rx) = mpsc::channel();
+    let handle = thread::spawn(move || {
+        for msg in ["Hello", "from", "worker", "thread"] {
+            tx.send(msg).unwrap();
+        }
+    }); // `tx` drops here when worker finishes
+
+    for received in rx {
+        println!("Received: {received}");
+    }
+    handle.join().unwrap();
+}</code></pre>
+          <div class="code-output">Received: Hello
+Received: from
+Received: worker
+Received: thread</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Multiple producers + drop(tx)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    let (tx, rx) = mpsc::channel();
+    for i in 1..=3 {
+        let thread_tx = tx.clone();
+        thread::spawn(move || {
+            thread_tx.send(format!("Message from worker #{i}")).unwrap();
+        });
+    }
+    drop(tx); // Crucial so `rx` knows when all workers finish!
+    for msg in rx { println!("{msg}"); }
+}</code></pre>
+          <div class="code-output">Message from worker #1
+Message from worker #2
+Message from worker #3</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Bounded Channels &amp; Backpressure (<code>mpsc::sync_channel</code>)</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>An unbounded <code>mpsc::channel</code> can exhaust RAM if a fast producer outpaces a slow consumer. A bounded <strong><code>mpsc::sync_channel(capacity)</code></strong> caps buffered items and applies natural <strong>backpressure</strong> by blocking <code>send()</code> when full.</p>
+
+      <div class="svg-stepper" id="stepper-sync-disconnect">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Backpressure &amp; Disconnect Safety</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. sync_channel(2)</button>
+          <button type="button" class="stepper-btn" role="tab">2. Rendezvous (0)</button>
+          <button type="button" class="stepper-btn" role="tab">3. Disconnects</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Bounded sync_channel(2) holds two items and blocks item 3 until consumer reads item 1">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">BOUNDED: mpsc::sync_channel(2)</text>
+              <rect x="24" y="66" width="108" height="52" rx="7" fill="#fdf0f0" stroke="#c96b6b"/>
+              <text x="78" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#8b2626">tx.send(3)</text>
+              <text x="78" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">BLOCKED!</text>
+              <text x="148" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#c96b6b">&#8800;</text>
+              <rect x="164" y="66" width="54" height="52" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="191" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#185227">[1]</text>
+              <rect x="224" y="66" width="54" height="52" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="251" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#185227">[2]</text>
+              <text x="296" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#2c4980">&#8594;</text>
+              <rect x="312" y="66" width="84" height="52" rx="7" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="354" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#2c4980">rx reads</text>
+              <text x="354" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">frees slot</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">Natural backpressure caps peak memory usage</text>
+            </svg>
+            <div class="stepper-caption"><strong>Bounded queue:</strong> Items 1 and 2 enqueue immediately; item 3 blocks until the consumer pops item 1.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="sync_channel(0) rendezvous channel forces sender to block until receiver takes the item">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">RENDEZVOUS: mpsc::sync_channel(0)</text>
+              <rect x="28" y="66" width="142" height="52" rx="7" fill="#ffffff" stroke="#2c4980"/>
+              <text x="99" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">sender waits</text>
+              <text x="99" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">0-slot buffer</text>
+              <text x="210" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#3b8855">&#8596;</text>
+              <rect x="250" y="66" width="142" height="52" rx="7" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="321" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">receiver ready</text>
+              <text x="321" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#2c6b3f">direct handoff</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Strict synchronization barrier between threads</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rendezvous (capacity 0):</strong> Neither thread proceeds past the handoff alone, guaranteeing strict synchronized delivery.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="rx dropped returns SendError(value) ownership; all tx dropped drains buffered items before RecvError">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">DISCONNECTION &amp; OWNERSHIP SAFETY</text>
+              <rect x="24" y="60" width="372" height="40" rx="6" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="36" y="77" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#8b2626">1. rx dropped &#8594; tx.send(val)</text>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5c2828">   returns Err(SendError(val)) (no data lost!)</text>
+              <rect x="24" y="108" width="372" height="46" rx="6" fill="#ffffff" stroke="#3b8855"/>
+              <text x="36" y="125" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">2. all tx dropped &#8594; rx.recv()</text>
+              <text x="36" y="140" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c6b3f">   drains remaining buffer, THEN Err(RecvError)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Zero silent drops:</strong> Unsent items come back in <code>SendError(value)</code>, and buffered items sent before producer exit are drained before <code>RecvError</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Backpressure &amp; Disconnect Guarantees</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Bounded sync_channel(2) with backpressure</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let (tx, rx) = mpsc::sync_channel(2);
+    let producer = thread::spawn(move || {
+        for i in 1..=5 {
+            println!("Producer sending item {i}...");
+            tx.send(i).unwrap(); // Blocks on item 3 until consumer reads item 1!
+        }
+    });
+    thread::sleep(Duration::from_millis(500));
+    for item in rx {
+        println!("Consumer read item: {item}");
+        thread::sleep(Duration::from_millis(100));
+    }
+    producer.join().unwrap();
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Non-Blocking &amp; Timed Operations</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Avoid blocking indefinitely by picking the non-blocking or timed variant that fits your latency budget:</p>
+      <ul>
+        <li><code>sync_tx.try_send(value)</code> returns <code>Err(TrySendError::Full(value))</code> or <code>Disconnected(value)</code> without blocking.</li>
+        <li><code>rx.try_recv()</code> polls immediately, returning <code>Err(TryRecvError::Empty)</code> or <code>Disconnected</code>.</li>
+        <li><code>rx.recv_timeout(duration)</code> waits up to <code>duration</code> before returning <code>Err(RecvTimeoutError::Timeout)</code> or <code>Disconnected</code>.</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> try_send, try_recv &amp; recv_timeout (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::sync::mpsc::{self, RecvTimeoutError, TryRecvError};
+use std::time::Duration;
+
+fn main() {
+    let (tx, rx) = mpsc::sync_channel(1);
+    tx.try_send("first").unwrap();
+    println!("full err: {:?}", tx.try_send("second"));
+
+    match rx.try_recv() {
+        Ok(msg) =&gt; println!("Got immediately: {msg}"),
+        Err(TryRecvError::Empty) =&gt; println!("Nothing ready yet"),
+        Err(TryRecvError::Disconnected) =&gt; println!("Channel closed"),
+    }
+
+    match rx.recv_timeout(Duration::from_millis(10)) {
+        Ok(msg) =&gt; println!("Got before timeout: {msg}"),
+        Err(RecvTimeoutError::Timeout) =&gt; println!("Timed out waiting for message"),
+        Err(RecvTimeoutError::Disconnected) =&gt; println!("All senders dropped"),
+    }
+}</code></pre>
+        <div class="code-output">full err: Err(TrySendError::Full(..))
+Got immediately: first
+Timed out waiting for message</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Disconnection &amp; Ownership Guarantees</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Sending after drop(rx) hands ownership back</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::sync::mpsc;
+
+fn main() {
+    let (tx, rx) = mpsc::channel();
+    drop(rx);
+    let returned = tx.send("unsent payload");
+    println!("send after drop(rx): {:?}", returned);
+}</code></pre>
+        <div class="code-output">send after drop(rx): Err(SendError { .. })</div>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why must you call <code>drop(tx)</code> after cloning <code>tx</code> into worker threads?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Because <code>main</code> still owns the original <code>tx</code>, <code>for msg in rx</code> would wait forever even after every worker finishes and drops its clone.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What happens when <code>mpsc::sync_channel(0)</code> calls <code>send()</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It acts as a <strong>rendezvous channel</strong>: the sender blocks until the receiver is actively waiting to accept the value.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What happens to buffered messages sent right before the last <code>tx</code> drops?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>rx.recv()</code> drains every remaining buffered message first and only returns <code>Err(RecvError)</code> once the channel is both disconnected <em>and</em> empty.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>tx.send(value)</code> return if <code>rx</code> has already been dropped?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>Err(SendError(value))</code>, returning ownership of the unsent value back to the sender so nothing is silently lost.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: concurrency_link_checker -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: <code>check_links</code> (<code>concurrency_link_checker</code>)</h2>
+        <span class="sec-num lab">Lab 5.2</span>
+      </div>
+      <p>Validate a slice of borrowed URLs (<code>&amp;[&amp;'a str]</code>) concurrently using up to 4 scoped worker threads and an <code>mpsc::channel</code>. Pairing <code>thread::scope</code> with <code>mpsc</code> lets workers borrow non-<code>'static</code> string slices with zero <code>String</code> cloning!</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Handle <code>links.is_empty()</code> early, split with <code>links.chunks(links.len().div_ceil(links.len().min(4)))</code>, clone <code>tx</code> per worker, call <code>drop(tx)</code> inside <code>thread::scope</code>, and finish with <code>rx.into_iter().collect()</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/concurrency_link_checker/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::sync::mpsc;
+use std::thread;
+
+fn is_valid_https_url(url: &amp;str) -&gt; bool {
+    url.strip_prefix("https://").is_some_and(|rest| !rest.is_empty())
+}
+
+pub fn check_links&lt;'a&gt;(links: &amp;[&amp;'a str]) -&gt; Vec&lt;(&amp;'a str, bool)&gt; {
+    if links.is_empty() { return Vec::new(); }
+    let (tx, rx) = mpsc::channel();
+    thread::scope(|scope| {
+        let worker_count = links.len().min(4);
+        let chunk_size = links.len().div_ceil(worker_count);
+        for chunk in links.chunks(chunk_size) {
+            let worker_tx = tx.clone();
+            scope.spawn(move || {
+                for &amp;link in chunk {
+                    worker_tx.send((link, is_valid_https_url(link))).unwrap();
+                }
+            });
+        }
+        drop(tx); // Close `rx` once all scoped workers exit
+        rx.into_iter().collect()
+    })
+}</code></pre>
+        </div>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; concurrency_link_checker (3/3 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p concurrency_link_checker</code></pre>
+          <div class="code-output">running 3 tests
+test tests::test_empty_links ... ok
+test tests::test_links ... ok
+test tests::test_non_static_borrowed_links ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; MPSC Meaning</div>
+        <div class="ex-q">What does the acronym <code>mpsc</code> in <code>std::sync::mpsc</code> stand for?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Multi-Port Shared Cache.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Mutable Pool, Safe Copy.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Many Writers, 1 Reader.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Message Pipe, Sync Clone.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Multiple Producer, Single Consumer: you can clone <code>Sender</code> across threads while one owner consumes from <code>Receiver</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Closing Receivers</div>
+        <div class="ex-q">After cloning <code>tx</code> into 3 worker threads, why must <code>main</code> call <code>drop(tx)</code> before <code>for msg in rx</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>So <code>rx</code> stops waiting.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>To flush OS TCP buffers.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>To free worker stacks.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Required for <code>tx.clone()</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Without dropping the original <code>tx</code>, one live sender remains in <code>main</code>, so <code>rx</code> hangs forever waiting for another message.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Backpressure</div>
+        <div class="ex-q">What happens when a producer calls <code>tx.send(3)</code> on a full <code>mpsc::sync_channel(2)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Overwrites item 1 silently.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Doubles buffer capacity.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Panics immediately.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Blocks until space frees.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Blocking <code>send()</code> enforces natural backpressure so fast producers cannot exhaust RAM ahead of slow consumers.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Zero-Capacity Channel</div>
+        <div class="ex-q">What kind of channel does <code>mpsc::sync_channel(0)</code> create?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>An unbounded queue.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>A rendezvous handoff.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>A closed dummy pipe.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>A 1-item ring buffer.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>A capacity of 0 requires the sender and receiver to meet directly for each item, enforcing strict synchronization.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Non-Blocking Send</div>
+        <div class="ex-q">What does <code>sync_tx.try_send(value)</code> return when the bounded buffer is full (and <code>rx</code> is still alive)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>TrySendError::Full</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>TryRecvError::Empty</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>RecvTimeoutError</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>Ok(())</code> after drop.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>try_send</code> returns <code>Err(TrySendError::Full(value))</code> immediately without blocking, handing <code>value</code> back.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Dropped Receiver</div>
+        <div class="ex-q">What happens when you call <code>tx.send(value)</code> after <code>rx</code> has been dropped?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Blocks forever safely.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Drops <code>value</code> silently.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>SendError(val)</code> back.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Spawns a new <code>rx</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>Returning <code>Err(SendError(value))</code> gives ownership of the unsent item back to the caller.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Drain Before Close</div>
+        <div class="ex-q">All senders drop while 2 messages remain buffered. What does calling <code>rx.recv()</code> do next?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Fails immediately.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Drains both, then <code>Err</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Returns <code>Ok(None)</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Panics on disconnect.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>rx.recv()</code> delivers every buffered message first and only returns <code>Err(RecvError)</code> once disconnected AND empty.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Borrowed Links Lab</div>
+        <div class="ex-q">Why can <code>check_links(&amp;[&amp;'a str])</code> validate non-<code>'static</code> slices without cloning into <code>String</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>mpsc</code> ignores lifetimes.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>URLs are always <code>'static</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>unsafe</code> skips borrowing.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>thread::scope</code> joins all.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>thread::scope</code> guarantees every worker exits before returning, keeping borrowed <code>&amp;'a str</code> slices valid across the channel.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-threads-and-scoped-threads.html">&larr; Topic 5.1: Threads &amp; Scope</a>
+      <a href="index.html">Module 05 Hub (2/8 Live)</a>
+      <a href="index.html">Next: Topic 5.3 (Send &amp; Sync) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers replace fragile shared queues with ownership-transferring mpsc channels, bounded backpressure, and lossless disconnect semantics.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

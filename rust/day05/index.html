@@ -57,7 +57,7 @@
       <p class="hero-intro">Compile-time prevention of data races without giving up native speed: 1:1 OS threads vs. <code>thread::scope</code> stack borrowing, bounded/unbounded <code>mpsc</code> channels, <code>Send</code> and <code>Sync</code> marker traits, <code>Arc&lt;Mutex&lt;T&gt;&gt;</code> and deadlock avoidance, async/await futures, <code>select!</code> control flow, cancellation safety pitfalls, and mapping Java executors and virtual threads onto Rust.</p>
       <div class="meta-pills">
         <span class="meta-pill">8 Deep Topics</span>
-        <span class="meta-pill">1 of 8 Live</span>
+        <span class="meta-pill">2 of 8 Live</span>
         <span class="meta-pill accent">3 Companion Crates</span>
       </div>
     </div>
@@ -80,19 +80,27 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 5.2</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Channels &amp; Message Passing (mpsc)</h2>
-        <p>Ownership transfer across unbounded and bounded sync_channel queues, multiple producers, and clean channel shutdown.</p>
+        <h2><a href="02-channels-and-message-passing.html">Channels &amp; Message Passing (mpsc)</a></h2>
+        <p>Unbounded mpsc::channel, tx.clone() + drop(tx), bounded sync_channel(N) backpressure, zero-capacity rendezvous handoffs, try_send/try_recv/recv_timeout, disconnect ownership safety, and concurrency_link_checker (3/3).</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill accent">concurrency_link_checker (3/3)</span>
+          </div>
+          <a class="open-btn" href="02-channels-and-message-passing.html">Read Topic 5.2 &rarr;</a>
+        </div>
       </article>
 
       <article class="topic-card planned">
         <div class="topic-top">
           <span class="topic-num">Topic 5.3</span>
-          <span class="status planned">Planned</span>
+          <span class="status next">Next Up</span>
         </div>
         <h2>Send &amp; Sync Marker Traits</h2>
         <p>Auto-traits, why Rc and RefCell fail Send/Sync checks, and safely crossing thread boundaries.</p>
@@ -124,7 +132,6 @@
         </div>
         <h2>Async Channels, join! &amp; select!</h2>
         <p>Coordinating concurrent tasks with tokio::sync channels, join!, and racing branches with select!.</p>
-        <div class="meta-pills"><span class="meta-pill accent">concurrency_link_checker</span></div>
       </article>
 
       <article class="topic-card planned">
