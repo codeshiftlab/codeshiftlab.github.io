@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 2.2: Methods, Traits &amp; Deriving &middot; Day 02</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=2" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Day 02</a>
+        <span>&middot;</span>
+        <span>Topic 2.2</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Day 02 &middot; Topic 2.2 of 2.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Methods, Traits &amp; <span class="accent">Deriving</span></h1>
+      <p class="hero-intro">Rust skips classes and inheritance completely, separating <strong>data</strong> (<code>struct</code> / <code>enum</code>) from <strong>behavior</strong> (<code>impl</code> blocks and <code>trait</code>s). Master all 4 receiver types, the Orphan Rule, supertraits, associated types vs. generic traits, <code>#[derive(...)]</code>, manual <code>Display</code>, and build a zero-cost decorator in the <code>day2_logger_trait</code> lab.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">3 Aquascope SVGs</span>
+        <span class="meta-pill">Copyable Runnable Code</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">day2_logger_trait Lab + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 2.2</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Methods &amp; Associated Functions</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Traits, Orphan Rule &amp; Associated Types</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Deriving Traits &amp; Manual Display</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Logger Decorator (day2_logger_trait)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Methods &amp; Associated Functions</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <p>Methods live inside <code>impl Type { ... }</code> blocks. The first parameter chooses how the method borrows or consumes the instance:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 124" width="100%" role="img" aria-label="Four Rust impl receiver types: associated function Self::new (no self), shared borrow &amp;self (read-only), exclusive borrow &amp;mut self (in-place mutation), and value receiver self (consumes instance)">
+          <rect x="8" y="8" width="664" height="108" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="30" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">THE 4 RECEIVER FORMS IN impl BLOCKS</text>
+
+          <rect x="22" y="42" width="150" height="58" rx="6" fill="#f3f1ec" stroke="#b9b09f"/>
+          <text x="97" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#272522">no self</text>
+          <text x="97" y="84" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.6" fill="#524d44">Self::new() factory</text>
+
+          <rect x="184" y="42" width="150" height="58" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="259" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">&amp;self</text>
+          <text x="259" y="84" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.6" fill="#1e3563">Read-only borrow</text>
+
+          <rect x="346" y="42" width="150" height="58" rx="6" fill="#fbf4e9" stroke="#d99a56"/>
+          <text x="421" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">&amp;mut self</text>
+          <text x="421" y="84" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.6" fill="#85450b">Mutate in place</text>
+
+          <rect x="508" y="42" width="150" height="58" rx="6" fill="#fbeaea" stroke="#d4806e"/>
+          <text x="583" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8f2f1e">self</text>
+          <text x="583" y="84" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.6" fill="#8f2f1e">Consumes / moves</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> All 4 receivers on Rectangle</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">struct Rectangle { width: f64, height: f64 }
+
+impl Rectangle {
+    // 1. Associated function (constructor): no `self`
+    fn new(width: f64, height: f64) -&gt; Self {
+        Rectangle { width, height }
+    }
+    // 2. Shared borrow: read-only
+    fn area(&amp;self) -&gt; f64 {
+        self.width * self.height
+    }
+    // 3. Exclusive borrow: mutates in place
+    fn scale(&amp;mut self, factor: f64) {
+        self.width *= factor;
+        self.height *= factor;
+    }
+    // 4. Value receiver: consumes instance (cannot use `r` afterward!)
+    fn destroy(self) {
+        println!("Destroying rectangle {}x{}", self.width, self.height);
+    }
+}
+
+fn main() {
+    let mut r = Rectangle::new(3.0, 4.0);
+    println!("area = {}", r.area());
+    r.scale(2.0);
+    println!("scaled area = {}", r.area());
+    r.destroy();
+    // r.area(); // COMPILE ERROR: borrow of moved value `r`
+}</code></pre>
+        <div class="code-output">area = 12
+scaled area = 48
+Destroying rectangle 6x8</div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Receiver</th><th>Semantics</th><th>Typical Use</th></tr>
+          <tr><td><code>&amp;self</code></td><td>Borrows immutably</td><td>Getters, queries, calculations</td></tr>
+          <tr><td><code>&amp;mut self</code></td><td>Borrows mutably</td><td>State updates, pushing items, scaling</td></tr>
+          <tr><td><code>self</code></td><td>Moves ownership</td><td>Builders (<code>.build()</code>), typestate transitions, cleanup</td></tr>
+          <tr><td>No <code>self</code> (<code>Self::fn</code>)</td><td>Associated function</td><td>Constructors (<code>new()</code>), factory helpers</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Traits, Orphan Rule, Supertraits &amp; Associated Types</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Trait with required &amp; default method</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">trait Describable {
+    fn describe(&amp;self) -&gt; String;
+    // Default implementation (like Java default interface methods):
+    fn print_description(&amp;self) {
+        println!("{}", self.describe());
+    }
+}
+
+struct Point { x: i32, y: i32 }
+
+impl Describable for Point {
+    fn describe(&amp;self) -&gt; String {
+        format!("Point at ({}, {})", self.x, self.y)
+    }
+}
+
+fn main() {
+    let p = Point { x: 2, y: 9 };
+    p.print_description();
+}</code></pre>
+        <div class="code-output">Point at (2, 9)</div>
+      </div>
+
+      <h3>2.1 The Orphan Rule (Trait Coherence)</h3>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 128" width="100%" role="img" aria-label="Orphan rule matrix: impl Trait for Type is allowed if either Trait or Type is local to your crate; implementing a foreign trait directly for a foreign type is rejected unless wrapped in a local newtype">
+          <rect x="8" y="8" width="664" height="112" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <text x="26" y="31" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#2c4980">THE ORPHAN RULE: AT LEAST ONE SIDE MUST BE LOCAL</text>
+
+          <rect x="24" y="42" width="308" height="64" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.4"/>
+          <text x="40" y="63" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">ALLOWED</text>
+          <text x="40" y="81" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">impl LocalTrait for Vec&lt;i32&gt;</text>
+          <text x="40" y="96" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">impl Display for LocalStruct</text>
+
+          <rect x="348" y="42" width="308" height="64" rx="7" fill="#fbeaea" stroke="#d4806e" stroke-width="1.4"/>
+          <text x="364" y="63" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8f2f1e">REJECTED (wrap in Newtype!)</text>
+          <text x="364" y="81" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8f2f1e">impl Display for Vec&lt;i32&gt;  // error!</text>
+          <text x="364" y="96" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#185227">Fix: struct DisplayVec(Vec&lt;i32&gt;);</text>
+        </svg>
+      </div>
+      <p>The Orphan Rule guarantees <strong>coherence</strong>: two upstream dependencies can never accidentally provide conflicting implementations of the same trait for the same type. (Note: blanket impls like <code>impl&lt;T&gt; ForeignTrait for T</code> are also forbidden unless the trait is local.)</p>
+
+      <h3>2.2 Supertraits &amp; Associated Types vs. Generic Traits</h3>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Supertrait (Person: Display) &amp; associated type</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">// Any type implementing `Person` must also implement `std::fmt::Display`:
+trait Person: std::fmt::Display {
+    fn age(&amp;self) -&gt; u32;
+}
+
+// Associated type: at most ONE `impl Iterator` per type (fixes `Item` once)
+trait SimpleIter {
+    type Item;
+    fn next_item(&amp;mut self) -&gt; Option&lt;Self::Item&gt;;
+}</code></pre>
+      </div>
+      <ul>
+        <li><strong>Associated type (<code>trait Iterator { type Item; }</code>):</strong> A type implements <code>Iterator</code> <strong>once</strong>, fixing <code>Item</code> to a single concrete type so callers don't have to repeat it everywhere.</li>
+        <li><strong>Generic trait (<code>trait From&lt;T&gt;</code>):</strong> A type can implement <code>From&lt;T&gt;</code> <strong>many times</strong> for different inputs (e.g., <code>impl From&lt;u16&gt; for u64</code> and <code>impl From&lt;u32&gt; for u64</code>).</li>
+      </ul>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Deriving Traits &amp; Manual <code>Display</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Add <code>#[derive(...)]</code> to let the compiler auto-generate boilerplate implementations for the 9 core stdlib traits:</p>
+      <ul>
+        <li><code>Debug</code> (<code>{:?}</code> / <code>{:#?}</code>), <code>Clone</code> (<code>.clone()</code>), <code>Copy</code> (implicit bitwise copy), <code>PartialEq</code> / <code>Eq</code> (<code>==</code>, <code>!=</code>), <code>PartialOrd</code> / <code>Ord</code> (<code>&lt;</code>, <code>&gt;</code>), <code>Default</code> (<code>Type::default()</code>), and <code>Hash</code> (<code>HashMap</code> / <code>HashSet</code> keys).</li>
+      </ul>
+
+      <div class="callout-warn"><strong><code>Copy</code> Requires <code>Clone</code>!</strong> Because <code>pub trait Copy: Clone</code> is a supertrait relationship, you write <code>#[derive(Clone, Copy)]</code> (not <code>Copy</code> alone). Also, every field inside must be <code>Copy</code> (structs holding <code>String</code> or <code>Vec&lt;T&gt;</code> cannot derive <code>Copy</code>).</div>
+
+      <h3>Manual <code>std::fmt::Display</code> vs. <code>#[derive(Debug)]</code></h3>
+      <p><code>Debug</code> is auto-derivable for developers; <code>Display</code> (<code>{}</code>) is user-facing and domain-specific, so you implement it manually:</p>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Derived Debug ({:?}) vs. manual Display ({})</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Hash)]
+struct Coordinate { x: i32, y: i32 }
+
+impl fmt::Display for Coordinate {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        write!(f, "({}, {})", self.x, self.y)
+    }
+}
+
+fn main() {
+    let c = Coordinate { x: 3, y: 4 };
+    println!("Debug:   {c:?}");
+    println!("Display: {c}");
+    println!("Default: {:?}", Coordinate::default());
+}</code></pre>
+        <div class="code-output">Debug:   Coordinate { x: 3, y: 4 }
+Display: (3, 4)
+Default: Coordinate { x: 0, y: 0 }</div>
+      </div>
+
+      <div class="sc-box">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Which receiver consumes an instance so it cannot be used again?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><code>self</code> by value (used for builders like <code>.build()</code>, typestate transitions, or cleanup).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why does <code>impl Display for Vec&lt;i32&gt;</code> fail to compile?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><strong>Orphan Rule:</strong> both <code>Display</code> and <code>Vec</code> are foreign to your crate. Wrap it in a local newtype: <code>struct DisplayVec(Vec&lt;i32&gt;);</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why must you write <code>#[derive(Clone, Copy)]</code> instead of <code>#[derive(Copy)]</code> alone?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>Clone</code> is a supertrait of <code>Copy</code> (<code>pub trait Copy: Clone</code>), so <code>Copy</code> cannot exist without <code>Clone</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> When should a trait use an associated type (<code>type Item;</code>) instead of a generic parameter?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">When each implementing type should have <strong>one</strong> logical output type (e.g., <code>Iterator</code>), rather than multiple impls for different types (like <code>From&lt;T&gt;</code>).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Inline Practice Lab -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Logger Trait &amp; Decorator (<code>day2_logger_trait</code>)</h2>
+        <span class="sec-num lab">Lab 2.2</span>
+      </div>
+      <p>Build a zero-cost <strong>Decorator Pattern</strong> through generic trait composition:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 680 100" width="100%" role="img" aria-label="Decorator pipeline: caller calls log(v, msg) on VerbosityFilter&lt;L&gt; which checks v &lt;= max_verbosity and forwards to inner StderrLogger or MemoryLogger">
+          <rect x="8" y="8" width="664" height="84" rx="10" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+          <rect x="26" y="26" width="144" height="48" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
+          <text x="98" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#1e3563">.log(v, msg)</text>
+          <line x1="170" y1="50" x2="210" y2="50" stroke="#5d584f" stroke-width="1.8"/><polygon points="206,46 214,50 206,54" fill="#5d584f"/>
+          <rect x="214" y="22" width="222" height="56" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.5"/>
+          <text x="325" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">VerbosityFilter&lt;L&gt;</text>
+          <text x="325" y="64" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#85450b">if v &lt;= max_verbosity</text>
+          <line x1="436" y1="50" x2="476" y2="50" stroke="#185227" stroke-width="1.8"/><polygon points="472,46 480,50 472,54" fill="#185227"/>
+          <rect x="480" y="22" width="174" height="56" rx="7" fill="#eaf5ed" stroke="#5fa675" stroke-width="1.5"/>
+          <text x="567" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">inner: L</text>
+          <text x="567" y="64" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="8.6" fill="#185227">StderrLogger / MemoryLogger</text>
+        </svg>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Starter code &middot; day2_logger_trait</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub trait Logger {
+    fn log(&amp;self, verbosity: u8, message: &amp;str);
+}
+
+pub struct StderrLogger;
+
+pub struct VerbosityFilter&lt;L: Logger&gt; {
+    pub max_verbosity: u8,
+    pub inner: L,
+}
+
+// TODO: impl Logger for StderrLogger
+// TODO: impl&lt;L: Logger&gt; Logger for VerbosityFilter&lt;L&gt;</code></pre>
+      </div>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">For <code>StderrLogger</code>, call <code>eprintln!("[v{verbosity}] {message}");</code>. For <code>VerbosityFilter&lt;L&gt;</code>, forward with <code>self.inner.log(verbosity, message);</code> only when <code>verbosity &lt;= self.max_verbosity</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Solution &middot; exercises/day2_logger_trait/src/lib.rs</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">impl Logger for StderrLogger {
+    fn log(&amp;self, verbosity: u8, message: &amp;str) {
+        eprintln!("[v{verbosity}] {message}");
+    }
+}
+
+impl&lt;L: Logger&gt; Logger for VerbosityFilter&lt;L&gt; {
+    fn log(&amp;self, verbosity: u8, message: &amp;str) {
+        if verbosity &lt;= self.max_verbosity {
+            self.inner.log(verbosity, message);
+        }
+    }
+}</code></pre>
+          <div class="code-output">[v1] Critical info: shown
+[v2] Standard notice: shown
+(verbosity 5 suppressed by VerbosityFilter!)</div>
+        </div>
+        <p style="font-size:0.89rem;"><strong>Testable sinks:</strong> In the companion crate, <code>MemoryLogger</code> implements the exact same <code>Logger</code> trait using <code>Mutex&lt;Vec&lt;(u8, String)&gt;&gt;</code> so unit tests inspect exact filtered logs without touching <code>stderr</code>!</p>
+        <div class="code-block" style="margin-bottom:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cargo test --manifest-path exercises/Cargo.toml -p day2_logger_trait</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Receiver Types</div>
+        <div class="ex-q">Which method signature in an <code>impl Rectangle</code> block takes ownership and prevents calling methods on <code>r</code> afterward?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>fn destroy(&amp;self)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>fn destroy(&amp;mut self)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>fn destroy(self)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>fn destroy() -&gt; Self</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Taking <code>self</code> by value moves the instance into the method, consuming it cleanly (great for <code>.build()</code> and typestate transitions).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Orphan Rule</div>
+        <div class="ex-q">How do you work around the Orphan Rule if you want to implement <code>std::fmt::Display</code> for <code>Vec&lt;i32&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Wrap it in a local newtype struct.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Add <code>#[allow(orphan_rules)]</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Use a <code>type</code> alias for <code>Vec&lt;i32&gt;</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Mark the <code>impl</code> block <code>pub</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>struct DisplayVec(Vec&lt;i32&gt;);</code> creates a local type in your crate, satisfying coherence with zero runtime overhead. A <code>type</code> alias is still foreign!</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Supertraits</div>
+        <div class="ex-q">What does <code>trait Person: std::fmt::Display { fn age(&amp;self) -&gt; u32; }</code> require?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Person</code> inherits fields from <code>Display</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Types must also implement <code>Display</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Display</code> is derived automatically.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>age()</code> must return a <code>String</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (B)</strong></p><p>Supertraits declare prerequisite trait bounds: any type implementing <code>Person</code> must also provide a <code>Display</code> impl.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Associated vs. Generic</div>
+        <div class="ex-q">How many times can a single concrete struct implement <code>Iterator</code> (associated <code>type Item;</code>) vs. <code>From&lt;T&gt;</code> (generic trait)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Many times for both traits.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Once for both traits.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Many for <code>Iterator</code>; once for <code>From</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Once for <code>Iterator</code>; many for <code>From</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Associated types fix one unique output type per implementation; generic trait parameters allow multiple distinct impls like <code>From&lt;u16&gt;</code> and <code>From&lt;u32&gt;</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Derive Copy</div>
+        <div class="ex-q">Which struct can legally derive <code>#[derive(Clone, Copy)]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>struct Point { x: i32, y: i32 }</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>struct User { name: String }</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>struct Bag { items: Vec&lt;u8&gt; }</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>struct Note { text: String, id: u8 }</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Every field must be <code>Copy</code>. <code>String</code> and <code>Vec&lt;u8&gt;</code> own heap allocations and cannot be bitwise copied safely.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Display vs. Debug</div>
+        <div class="ex-q">Why can <code>#[derive(Debug)]</code> be auto-generated while <code>std::fmt::Display</code> must be implemented manually?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Display</code> only works on integers.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>User-facing format is domain-specific.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Debug</code> runs only in release mode.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>Display</code> allocates on the heap.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>There is one canonical debug format for developers, whereas user-facing formatting (like <code>(3, 4)</code>) depends on your application.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Supertrait Copy: Clone</div>
+        <div class="ex-q">Why does writing <code>#[derive(Copy)]</code> alone fail to compile on <code>struct S(i32);</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Tuple structs cannot be <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>i32</code> is not a <code>Copy</code> type.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>Copy</code> requires <code>Clone</code> supertrait.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Copy</code> also requires <code>Debug</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p><code>pub trait Copy: Clone</code> means every <code>Copy</code> type must also implement <code>Clone</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Decorator Pattern</div>
+        <div class="ex-q">In <code>day2_logger_trait</code>, why can <code>VerbosityFilter</code> wrap <em>either</em> <code>StderrLogger</code> or <code>MemoryLogger</code> (or even another <code>VerbosityFilter</code>)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>They extend a common base class.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>It uses runtime reflection casting.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Logger</code> is a special compiler macro.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Generic <code>L: Logger</code> + impls <code>Logger</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>VerbosityFilter&lt;L: Logger&gt;</code> accepts any <code>Logger</code> and implements <code>Logger</code> itself: zero-cost recursive composition without inheritance or vtables!</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-pattern-matching.html">&larr; Topic 2.1: Pattern Matching</a>
+      <a href="index.html">Day 02 Hub</a>
+      <a href="index.html">Next: Topic 2.3 (Coming Next) &rarr;</a>
+    </nav>
+
+    <p class="disc">Systems-oriented Rust notes for Java and Python engineers. Self-contained walkthroughs, copyable code, and compiler-verified quizzes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=2"></script>
+</body>
+</html>
