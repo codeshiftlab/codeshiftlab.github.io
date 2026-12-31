@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#faf8f4" />
-  <title>Comprehensive Rust (Java &rarr; Rust) &middot; 7-Module Track</title>
+  <title>Comprehensive Rust (Java &rarr; Rust) &middot; 8-Module Track</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -104,7 +104,7 @@
         <span>&middot;</span>
         <span>Comprehensive Rust</span>
         <span>&middot;</span>
-        <span>7 Modules + Bridge</span>
+        <span>8 Modules + Bridge</span>
       </div>
       <div class="nav-actions">
         <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
@@ -125,7 +125,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; Comprehensive Rust</span>
-    <span>Mod. 00 Bridge + Day 01 (8/8) + Day 02 (8/8) + Day 03 (7/7) + Day 04 (6/6) &middot; 272 quiz questions</span>
+    <span>Mod. 00 Bridge + Day 01 (8/8) + Day 02 (8/8) + Day 03 (7/7) + Day 04 (6/6) + Mod. 05 (1/8) &middot; 280 quiz questions</span>
   </footer>
 
   <script>
@@ -193,11 +193,15 @@
       },
       {
         num: "05",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · Topic 5.1/8",
         title: "Concurrency, Send/Sync & Async Rust",
-        desc: "Scoped threads, mpsc channels, Send/Sync compile-time safety, Arc<Mutex<T>>, async/await, select!, and cancellation pitfalls.",
-        pills: ["Send/Sync", "Channels", "Async", "tokio"]
+        desc: "Module 05 underway! Topic 5.1 (1:1 OS threads, 'static, Builder naming, thread::scope) live. Channels, Send/Sync, Mutex, Tokio async, select!, cancellation, and Java concurrency guide next.",
+        pills: ["5.1 Live", "6 Diagrams", "8 Qs"],
+        labPill: "3 Cargo Crates",
+        href: "day05/index.html",
+        quizHref: "day05/01-threads-and-scoped-threads.html",
+        quizLabel: "Open Topic 5.1 →"
       },
       {
         num: "06",
@@ -214,6 +218,14 @@
         title: "Unsafe Deep Dive: Preconditions, MaybeUninit, Pin & FFI",
         desc: "Safety invariants, uninitialized memory (MaybeUninit), pinning semantics (Pin), and sound C/Python FFI wrappers.",
         pills: ["unsafe", "MaybeUninit", "Pin", "FFI"]
+      },
+      {
+        num: "08",
+        status: "planned",
+        statusLabel: "Planned",
+        title: "High-Assurance Testing & Verification (Mutation, Fuzzing & Lean 4)",
+        desc: "Beyond unit tests: cargo-mutants (Java Pitest equivalent), proptest & cargo-fuzz for parsers, Miri & cargo-nextest, and formal verification with Kani and Lean 4 (Aeneas/Charon, Hax) using the thin I/O shell + pure verified core pattern.",
+        pills: ["cargo-mutants", "proptest", "cargo-fuzz", "Miri", "Kani", "Lean 4"]
       }
     ];
 

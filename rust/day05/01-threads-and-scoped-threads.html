@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 5.1: Threads &amp; Scoped Threads &middot; Module 05</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 05</a>
+        <span>&middot;</span>
+        <span>Topic 5.1</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 05 &middot; Topic 5.1 of 5.8 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Threads &amp; <span class="accent">Scoped Threads</span></h1>
+      <p class="hero-intro">Fearless concurrency starts at the OS thread boundary: spawning 1:1 native threads with <code>thread::spawn</code> and <code>JoinHandle::join</code>, why plain threads demand <code>'static</code> and <code>move ||</code> ownership transfers, naming workers with <code>thread::Builder</code> and sizing pools with <code>available_parallelism()</code>, and borrowing stack data safely without <code>Arc</code> via Rust 1.63+ <code>thread::scope</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 5.1</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>OS Threads, JoinHandle &amp; 'static</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Builder Naming &amp; Host Core Count</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Scoped Threads (thread::scope)</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>spawn vs. scope Comparison Table</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Operating System Threads (<code>std::thread::spawn</code>)</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Rust's ownership rules stop data races at compile time, not just crashes. <code>thread::spawn</code> launches a <strong>1:1 native OS thread</strong> (pthreads on POSIX, Windows threads on Windows) and returns a <code>JoinHandle&lt;T&gt;</code> you wait on with <code>.join()</code>.</div>
+
+      <div class="svg-stepper" id="stepper-spawn-static">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Plain OS Threads &amp; 'static</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. JoinHandle</button>
+          <button type="button" class="stepper-btn" role="tab">2. Why 'static</button>
+          <button type="button" class="stepper-btn" role="tab">3. move ||</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="thread::spawn creates a 1:1 native OS thread and returns a JoinHandle joined from main">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">1:1 OS THREAD + JoinHandle&lt;&amp;str&gt;</text>
+              <rect x="24" y="64" width="142" height="58" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="95" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#2c4980">main thread</text>
+              <text x="95" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">counts 1..=3</text>
+              <text x="208" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#2c4980">&#8594;</text>
+              <rect x="250" y="64" width="146" height="58" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.5"/>
+              <text x="323" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#185227">child thread</text>
+              <text x="323" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#2c6b3f">counts 1..=5</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">handle.join() blocks &#8594; returns Ok("Work finished")</text>
+            </svg>
+            <div class="stepper-caption"><strong>Wait &amp; retrieve:</strong> Always call <code>handle.join()</code> so <code>main</code> doesn't exit early and to catch any panic payload inside <code>Err(...)</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Parent stack frame can drop while child thread still runs, explaining the 'static bound">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#8b2626">WHY thread::spawn REQUIRES 'static</text>
+              <rect x="24" y="64" width="170" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9" stroke-dasharray="4 3"/>
+              <text x="109" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#8b2626">parent stack frame</text>
+              <text x="109" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#8b2626">may drop early!</text>
+              <text x="209" y="96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#c96b6b">&#8800;</text>
+              <rect x="224" y="64" width="172" height="58" rx="7" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="310" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#85450b">child OS thread</text>
+              <text x="310" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#7c5222">could run 1ms or 10y</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Compiler forbids borrowing local &amp;data here</text>
+            </svg>
+            <div class="stepper-caption"><strong>The <code>'static</code> bound:</strong> Because <code>rustc</code> cannot guarantee when a detached OS thread finishes, it rejects borrowed references to parent stack locals.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="move closure transfers ownership of Vec into the spawned thread cleanly">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">FIX: move || TRANSFERS OWNERSHIP</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#ffe1a8">let data = vec![1, 2, 3];</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#a8e6b8">thread::spawn(move || println!("{data:?}"));</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">data now belongs to child thread (zero dangling ref)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Ownership move:</strong> Adding <code>move</code> transfers <code>data</code> directly into the child thread closure, satisfying <code>'static</code> with zero extra allocation.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">spawn, join, 'static &amp; move</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Spawning &amp; joining (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let handle = thread::spawn(|| {
+        for i in 1..=5 {
+            println!("Spawned thread: count {i}");
+            thread::sleep(Duration::from_millis(5));
+        }
+        "Work finished successfully"
+    });
+    for i in 1..=3 {
+        println!("Main thread: count {i}");
+        thread::sleep(Duration::from_millis(5));
+    }
+    let result = handle.join().expect("Spawned thread panicked!");
+    println!("Thread returned: {result}");
+}</code></pre>
+          <div class="code-output">Main thread: count 1
+Spawned thread: count 1
+...
+Spawned thread: count 5
+Thread returned: Work finished successfully</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Moving ownership with move ||</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::thread;
+
+fn main() {
+    let data = vec![1, 2, 3];
+    let handle = thread::spawn(move || {
+        println!("Owned data in thread: {data:?}");
+    });
+
+    // `data` was moved; cannot use it in main now.
+    handle.join().unwrap();
+}</code></pre>
+          <div class="code-output">Owned data in thread: [1, 2, 3]</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Naming Threads &amp; Detecting CPU Cores</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>In production panics or thread dumps, unnamed threads all appear as <code>&lt;unnamed&gt;</code>. Use <code>std::thread::Builder</code> to assign clear names and optional stack sizes, and <code>thread::available_parallelism()</code> to size worker pools to the host machine.</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> thread::Builder &amp; available_parallelism (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::thread;
+
+fn main() {
+    let cores = thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+    println!("Suggested parallelism: {cores} threads");
+
+    let handle = thread::Builder::new()
+        .name("metrics-worker".to_string())
+        .stack_size(2 * 1024 * 1024) // 2 MiB stack
+        .spawn(|| {
+            let current = thread::current();
+            println!("Running on thread: {:?}", current.name());
+        })
+        .expect("Failed to spawn metrics-worker");
+
+    handle.join().unwrap();
+}</code></pre>
+        <div class="code-output">Suggested parallelism: 10 threads
+Running on thread: Some("metrics-worker")</div>
+      </div>
+      <div class="callout-note"><strong>Why <code>.expect(...)</code> on <code>Builder::spawn</code>?</strong> Unlike <code>thread::spawn</code> (which panics directly if the OS refuses to create a thread), <code>Builder::spawn</code> returns <code>io::Result&lt;JoinHandle&lt;T&gt;&gt;</code> so you can handle resource limits gracefully.</div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Scoped Threads (<code>std::thread::scope</code>)</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Added in <strong>Rust 1.63</strong>, <code>std::thread::scope</code> solves the <code>'static</code> restriction by guaranteeing every thread spawned inside the closure is joined <strong>before <code>thread::scope</code> returns</strong>. Child threads can therefore borrow local stack data directly with zero <code>Arc</code> heap allocations.</p>
+
+      <div class="svg-stepper" id="stepper-thread-scope">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: How thread::scope Borrows Stack Data</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Borrow Stack</button>
+          <button type="button" class="stepper-btn" role="tab">2. Scope Barrier</button>
+          <button type="button" class="stepper-btn" role="tab">3. Parent Resumes</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Two scoped threads borrow &amp;numbers directly from main's stack without Arc">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">STEP 1: BORROW &amp;numbers (NO Arc!)</text>
+              <rect x="130" y="60" width="160" height="34" rx="6" fill="#ffffff" stroke="#2c4980" stroke-width="1.5"/>
+              <text x="210" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">numbers = [1, 2, 3]</text>
+              <text x="148" y="109" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#2c4980">&#8595;</text>
+              <text x="272" y="109" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#2c4980">&#8595;</text>
+              <rect x="28" y="114" width="174" height="38" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="115" y="137" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">T1 reads numbers.len()</text>
+              <rect x="218" y="114" width="174" height="38" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="305" y="137" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">T2 reads numbers[0]</text>
+            </svg>
+            <div class="stepper-caption"><strong>Shared stack borrows:</strong> Multiple child threads read <code>&amp;numbers</code> concurrently with no <code>move</code> and no <code>Arc</code> allocation.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="Scope exit waits using AtomicUsize counter and thread::park/unpark until all scoped threads exit">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">STEP 2: IMPLICIT JOIN BARRIER</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#85450b">Under the hood at } of thread::scope:</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#7c5222">AtomicUsize active count + park() / unpark()</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">Guaranteed: T1 &amp; T2 exit before parent continues</text>
+            </svg>
+            <div class="stepper-caption"><strong>Lightweight barrier:</strong> Under the hood, <code>thread::scope</code> tracks active threads with an <code>AtomicUsize</code> and waits with <code>thread::park</code> / <code>unpark</code> until every child finishes.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 176" width="100%" role="img" aria-label="After thread::scope returns, main mutates numbers freely with push(4)">
+              <rect x="6" y="6" width="408" height="164" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">STEP 3: PARENT REGAINS &amp;mut ACCESS</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#a8e6b8">numbers.push(4);</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#ffe1a8">// =&gt; [1, 2, 3, 4]  (zero borrows remain!)</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">No manual .join() boilerplate required</text>
+            </svg>
+            <div class="stepper-caption"><strong>Back in <code>main</code>:</strong> Once the scope block returns, all shared borrows end cleanly and <code>numbers.push(4)</code> compiles immediately.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Rust 1.63+ Scoped Threads</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Scoped threads borrowing stack Vec (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::thread;
+
+fn main() {
+    let mut numbers = vec![1, 2, 3];
+
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            println!("Thread 1 sees length: {}", numbers.len());
+        });
+        scope.spawn(|| {
+            println!("Thread 2 reads first element: {}", numbers[0]);
+        });
+    }); // Implicit barrier: both threads joined here!
+
+    numbers.push(4);
+    println!("Main thread modified numbers: {numbers:?}");
+}</code></pre>
+        <div class="code-output">Thread 1 sees length: 3
+Thread 2 reads first element: 1
+Main thread modified numbers: [1, 2, 3, 4]</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. <code>thread::spawn</code> vs. <code>thread::scope</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th><code>thread::spawn</code></th>
+              <th><code>thread::scope</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Lifetime Bound</strong></td><td><code>'static</code> (no borrowing from stack)</td><td>Scoped to block (borrows local stack refs)</td></tr>
+            <tr><td><strong>Joining</strong></td><td>Manual via <code>handle.join()</code></td><td>Automatic and guaranteed at scope exit</td></tr>
+            <tr><td><strong>Overhead</strong></td><td>OS thread creation + <code>JoinHandle</code></td><td>OS thread creation; skips <code>Arc</code> heap alloc, uses <code>AtomicUsize</code> + <code>park</code>/<code>unpark</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why does <code>thread::spawn</code> reject borrowing a local stack variable?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">The closure must be <code>'static</code> because the child OS thread could outlive the parent stack frame, creating a dangling reference.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> How do you give a spawned thread a readable name for panic messages?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Use <code>std::thread::Builder::new().name("worker".into()).spawn(...)</code> (and remember it returns <code>io::Result</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What Rust version introduced <code>std::thread::scope</code>, and why is it sound?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><strong>Rust 1.63.</strong> It guarantees all spawned threads finish and join before the scope returns, so borrowed stack data stays alive.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Does <code>thread::scope</code> spawn zero OS threads?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><strong>No.</strong> It still spawns real OS threads; it avoids per-datum <code>Arc</code> heap allocations and coordinates exit with <code>AtomicUsize</code> + <code>park</code>/<code>unpark</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Thread Model</div>
+        <div class="ex-q">What kind of thread does <code>std::thread::spawn</code> create?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Green M:N fiber.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>1:1 native OS thread.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>JVM virtual thread.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Single-core coroutine.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Rust's standard library uses 1:1 native OS threads (pthreads on POSIX, Windows threads on Windows).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; 'static Requirement</div>
+        <div class="ex-q">Why does <code>std::thread::spawn</code> require its closure to satisfy <code>'static</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>May outlive parent.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Threads run forever.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>OS bans heap pointers.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>join()</code> leaks memory.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>The compiler cannot prove a plain spawned thread finishes before the parent frame unwinds, so borrowed stack refs are disallowed.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Moving Data</div>
+        <div class="ex-q">How do you pass an owned local <code>Vec&lt;i32&gt;</code> into <code>thread::spawn</code> without cloning into an <code>Arc</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Pass <code>&amp;data</code> by ref.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Mark <code>unsafe</code> block.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Store in <code>static mut</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>A <code>move ||</code> closure.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>A <code>move ||</code> closure transfers ownership of <code>data</code> directly into the spawned thread.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Thread Naming</div>
+        <div class="ex-q">What problem does <code>thread::Builder::new().name("metrics-worker".into())</code> solve?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Skips <code>'static</code> bounds.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Pins thread to core 0.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Clear thread names.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Auto-joins on panic.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Naming threads makes panics, logs, and OS thread dumps immediately identifiable instead of showing <code>&lt;unnamed&gt;</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Sizing Pools</div>
+        <div class="ex-q">Which <code>std::thread</code> function detects the suggested parallelism (CPU cores) for sizing a pool?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>available_parallelism()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>current().cpu_count()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>Builder::max_threads()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>scope::host_cores()</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>thread::available_parallelism()</code> returns a <code>Result&lt;NonZeroUsize, io::Error&gt;</code> reflecting available host parallelism.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Scoped Soundness</div>
+        <div class="ex-q">Why can threads spawned inside <code>thread::scope</code> borrow local stack references without <code>Arc</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>They run single-threaded.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>They clone the whole stack.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>GC keeps locals alive.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Joined before scope exits.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>thread::scope</code> guarantees every child finishes before returning, so no reference can outlive the parent frame.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Scope Internals</div>
+        <div class="ex-q">How does <code>thread::scope</code> wait for active child threads to finish at the end of its block?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Busy-spins in a loop.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>AtomicUsize</code> + <code>park</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Sleeps 10ms per thread.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Polls via OS signals.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>It counts active scoped threads with an <code>AtomicUsize</code> and coordinates waiting via <code>thread::park</code> / <code>unpark</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; JoinHandle Errors</div>
+        <div class="ex-q">What does <code>handle.join()</code> return if the spawned thread panicked while running?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Returns <code>None</code> quietly.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Aborts the OS instantly.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>Err</code> with panic payload.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>Ok(Default::default())</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>JoinHandle::join</code> catches an unwinding child panic and returns <code>Err(Box&lt;dyn Any + Send&gt;)</code> so the parent decides how to react.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="../day04/06-iterators-deep-dive.html">&larr; Day 04: Iterators (4.6)</a>
+      <a href="index.html">Module 05 Hub (1/8 Live)</a>
+      <a href="index.html">Next: Topic 5.2 (mpsc Channels) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers map OS threads, pool sizing, and structured lifetimes onto Rust's compile-time race-free thread::spawn and thread::scope APIs.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
