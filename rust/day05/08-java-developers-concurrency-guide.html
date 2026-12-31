@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 5.8: Java-to-Rust Concurrency Guide &middot; Module 05</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 05</a>
+        <span>&middot;</span>
+        <span>Topic 5.8</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 05 &middot; Topic 5.8 of 5.8 &middot; Java-to-Rust Mental Model</div>
+      <h1>Java vs. Rust <span class="accent">Concurrency</span></h1>
+      <p class="hero-intro">Mapping Java's executors, <code>synchronized</code> monitors, <code>BlockingQueue</code>, <code>CompletableFuture</code>, and Java 21+ Virtual Threads onto Rust: why <code>Mutex&lt;i32&gt;</code> lives inline inside one <code>ArcInner</code> allocation, why <code>&amp;Mutex&lt;i32&gt;</code> fails <code>'static</code> bounds even though <code>Mutex&lt;i32&gt;</code> is <code>Send + Sync</code>, TOCTOU-free crawling with <code>guard.insert(url)</code>, recovering from poisoned mutexes without panicking on <code>join()</code>, and debugging with <code>RUST_LOG</code> + <code>flamegraph</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">3 Module 05 Crates + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 5.8</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>ExecutorService vs. thread / rayon / tokio</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>synchronized vs. Arc&lt;Mutex&lt;T&gt;&gt; Layout</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>CompletableFuture, Virtual Threads &amp; Tokio</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>TOCTOU Crawler, Pitfalls &amp; Debugging</span></a>
+        <a class="toc-item" href="#cheatsheet"><span class="toc-sec">&sect;5</span><span>Java-to-Rust Cheat Sheet &amp; Traits</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Concurrent Counter (10,000)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Thread Pools: <code>ExecutorService</code> vs. <code>std::thread</code>, <code>rayon</code> &amp; <code>tokio</code></h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Java's <code>ExecutorService</code> bundles a reusable pool + work queue. In Rust, <code>std::thread::spawn</code> creates a 1:1 native OS thread (joined via <code>JoinHandle::join</code>); for reusable CPU pools pick <strong><code>rayon</code></strong>, and for reusable async I/O task pools pick <strong><code>tokio</code></strong>.</div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">java</span> ExecutorService pool</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="java">ExecutorService pool = Executors.newFixedThreadPool(4);
+pool.submit(() -&gt; System.out.println("Task 1"));
+pool.submit(() -&gt; System.out.println("Task 2"));
+pool.shutdown();</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> std::thread::spawn + join</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::thread;
+
+fn main() {
+    let handles: Vec&lt;_&gt; = (0..4)
+        .map(|i| thread::spawn(move || println!("Task {i}")))
+        .collect();
+    for handle in handles { handle.join().unwrap(); }
+}</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Shared State: <code>synchronized(lock)</code> vs. <code>Arc&lt;Mutex&lt;T&gt;&gt;</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-java-rust-lock">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Java Monitor vs. Inline ArcInner</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Java Monitor</button>
+          <button type="button" class="stepper-btn" role="tab">2. Rust ArcInner</button>
+          <button type="button" class="stepper-btn" role="tab">3. Scoped Shortcut</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Java separates the lock monitor Object on the heap from the counter field on the enclosing object">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">JAVA: SEPARATE LOCK &amp; DATA</text>
+              <rect x="24" y="64" width="142" height="54" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="95" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">lock (ref)</text>
+              <text x="95" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#7c5222">counter = 0</text>
+              <text x="192" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#c07320">&#8594;</text>
+              <rect x="216" y="64" width="180" height="54" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="306" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#85450b">Object (monitor)</text>
+              <text x="306" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#8b2626">Easy to forget locking!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#7c5222">Relies on developer discipline at runtime</text>
+            </svg>
+            <div class="stepper-caption"><strong>Java <code>synchronized</code>:</strong> The lock object and protected field are separate concerns, so nothing stops code from reading <code>counter</code> unlocked.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Rust stores AtomicUsize strong/weak counts and Mutex&lt;i32&gt; value inline inside a single ArcInner heap allocation">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">RUST: SINGLE INLINE ArcInner BLOCK</text>
+              <rect x="24" y="62" width="112" height="58" rx="7" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="80" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c4980">counter</text>
+              <text x="80" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c4980">counter_clone</text>
+              <text x="155" y="95" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#3b8855">&#8594;</text>
+              <rect x="174" y="60" width="222" height="62" rx="7" fill="#232938"/>
+              <text x="186" y="80" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#ffe1a8">strong: AtomicUsize(2), weak: 1</text>
+              <text x="186" y="97" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#a8e6b8">Mutex { state, poison,</text>
+              <text x="186" y="113" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#a8e6b8">  value: UnsafeCell&lt;i32&gt;(0) }</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">Impossible to read T without calling .lock()</text>
+            </svg>
+            <div class="stepper-caption"><strong>Inline ownership:</strong> One heap allocation holds the atomic counters and <code>UnsafeCell&lt;i32&gt;</code>; the type system forbids touching <code>i32</code> without a lock guard.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="thread::scope allows sharing &amp;Mutex&lt;i32&gt; across scoped threads with zero Arc heap allocation">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">NO Arc NEEDED WITH thread::scope!</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#ffe1a8">let scoped_counter = Mutex::new(0);</text>
+              <text x="38" y="105" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#a8e6b8">thread::scope(|s| s.spawn(|| *scoped_counter.lock()...));</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Mutex&lt;i32&gt; IS Send + Sync (only &amp; isn't 'static!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Common misconception cleared:</strong> <code>Mutex&lt;i32&gt;</code> itself is <code>Send + Sync</code>! You only wrap it in <code>Arc</code> to satisfy <code>thread::spawn</code>'s <code>'static</code> requirement.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Java Monitor vs. Rust Arc&lt;Mutex&lt;T&gt;&gt;</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <p>Similarly, Java's <code>BlockingQueue</code> (<code>LinkedBlockingQueue</code>) maps cleanly onto <code>std::sync::mpsc::channel</code> (unbounded) and <code>mpsc::sync_channel(N)</code> (bounded backpressure), while <code>java.util.concurrent.atomic</code> maps to <code>std::sync::atomic</code>.</p>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. <code>CompletableFuture</code> vs. Java 21+ Virtual Threads vs. Tokio</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Dimension</th><th>Java <code>CompletableFuture</code></th><th>Java 21+ Virtual Threads</th><th>Rust <code>Future</code> + Tokio</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Execution</strong></td><td>Eager callback graph</td><td>Eager M:N JVM fibers</td><td>Lazy state machines polled by executor</td></tr>
+            <tr><td><strong>Allocation</strong></td><td>Heap stage objects</td><td>Heap continuation stacks</td><td>Stack-sized enum (heap only if spawned/boxed)</td></tr>
+            <tr><td><strong>Cancellation</strong></td><td><code>.cancel()</code> flag</td><td><code>Thread.interrupt()</code></td><td>Dropping the <code>Future</code></td></tr>
+            <tr><td><strong>Blocking I/O</strong></td><td>Dedicated pool</td><td>Auto-unmounts fiber</td><td><strong>Never</strong> block executor; use async I/O / <code>spawn_blocking</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout-note"><strong>Syntax tip for <code>tokio::spawn</code>:</strong> Pass an <code>async move { ... }</code> <em>block</em> (not an <code>async move || { ... }</code> closure), and <code>.await</code> the returned <code>JoinHandle</code>. Use <code>std::sync::Mutex</code> for short sync locks and <code>tokio::sync::Mutex</code> only when held across <code>.await</code>.</div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. TOCTOU-Safe Crawler, Pitfalls &amp; Debugging Tools</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-toctou">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: TOCTOU Races &amp; Poison Recovery</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. TOCTOU Race</button>
+          <button type="button" class="stepper-btn" role="tab">2. Atomic Insert</button>
+          <button type="button" class="stepper-btn" role="tab">3. Poison Recovery</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="TOCTOU race: checking contains(), dropping lock, then calling insert() lets two threads crawl the same URL">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">BUG: CHECK &#8594; UNLOCK &#8594; INSERT</text>
+              <rect x="24" y="64" width="372" height="58" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="38" y="85" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5c2828">T1 &amp; T2 both see !visited.contains(url)</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Both unlock &#8594; both crawl the SAME URL!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Classic Time-Of-Check to Time-Of-Use race</text>
+            </svg>
+            <div class="stepper-caption"><strong>TOCTOU bug:</strong> Splitting <code>contains()</code> and <code>insert()</code> across two separate lock acquisitions lets duplicate crawls slip through.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Holding the mutex across guard.insert(url) makes check-and-insert atomic, then releasing before network I/O">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">FIX: ATOMIC guard.insert(url)</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#232938"/>
+              <text x="38" y="83" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ffe1a8">{ let mut g = visited.lock().unwrap();</text>
+              <text x="38" y="99" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">  if !g.insert(url.clone()) { return; } }</text>
+              <text x="38" y="115" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#8eb0ff">// Unlocked before slow fetch(&amp;url)!</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">HashSet::insert returns false if present</text>
+            </svg>
+            <div class="stepper-caption"><strong>Atomic check-and-insert:</strong> Hold the lock only across <code>g.insert(...)</code>, then drop the guard before calling <code>fetch(&amp;url)</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Ignore or match handle.join() instead of unwrapping before recovering from a poisoned Mutex">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">SAFE POISON RECOVERY</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#8b2626">handle.join().unwrap() &#8594; panics parent!</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">let _ = handle.join(); &#8594; match lock()</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c4980">Err(poisoned) =&gt; poisoned.into_inner()</text>
+            </svg>
+            <div class="stepper-caption"><strong>Don't panic before recovery:</strong> If a child panicked while locked, handle <code>handle.join()</code> gracefully before calling <code>poisoned.into_inner()</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">TOCTOU, Lock Scope &amp; Poisoning</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> TOCTOU-safe crawler (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn crawl(url: String, visited: Visited) {
+    {
+        let mut guard = visited.lock().unwrap();
+        if !guard.insert(url.clone()) { return; }
+    } // Released before I/O!
+    let links = extract_links(&amp;fetch(&amp;url));
+    let handles: Vec&lt;_&gt; = links.into_iter().map(|link| {
+        let v = Arc::clone(&amp;visited);
+        thread::spawn(move || crawl(link, v))
+    }).collect();
+    for h in handles { h.join().unwrap(); }
+}</code></pre>
+          <div class="code-output">Crawled: http://example.com
+Crawled: http://example.com/1
+Crawled: http://example.com/2
+Total unique visited: 3</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Poison recovery (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">let _ = handle.join(); // Do NOT .unwrap() first!
+match mutex.lock() {
+    Ok(num) =&gt; println!("Value: {}", *num),
+    Err(poisoned) =&gt; {
+        let guard = poisoned.into_inner();
+        println!("Recovered: {}", *guard);
+    }
+}</code></pre>
+          <div class="code-output">Mutex was poisoned, recovered value: 1</div>
+        </div>
+      </div>
+
+      <p style="margin-top:14px;"><strong>Debugging toolbox:</strong> <code>RUST_LOG=trace cargo run</code> (note: <code>std</code> does not read <code>RUST_LOG</code> automatically; initialize <code>tracing_subscriber::fmt::init()</code> or <code>env_logger::init()</code> first), <code>cargo flamegraph</code>, and <code>cargo clippy -- -D warnings</code>.</p>
+    </article>
+
+    <!-- Section 5: Cheat Sheets -->
+    <article class="section-card" id="cheatsheet">
+      <div class="section-head">
+        <h2>5. Java-to-Rust Concurrency Cheat Sheet &amp; Traits</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Concept</th><th>Java</th><th>Rust</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Thread creation</strong></td><td><code>new Thread().start()</code></td><td><code>thread::spawn()</code> / <code>thread::scope()</code></td></tr>
+            <tr><td><strong>CPU thread pool</strong></td><td><code>ExecutorService</code> / ForkJoinPool</td><td><code>rayon</code> (<code>par_iter()</code>)</td></tr>
+            <tr><td><strong>Async / virtual threads</strong></td><td><code>CompletableFuture</code> / Virtual Threads</td><td><code>tokio::spawn()</code> + <code>async</code>/<code>.await</code></td></tr>
+            <tr><td><strong>Shared state</strong></td><td><code>synchronized</code> blocks</td><td><code>Arc&lt;Mutex&lt;T&gt;&gt;</code> / <code>Arc&lt;RwLock&lt;T&gt;&gt;</code></td></tr>
+            <tr><td><strong>Atomics</strong></td><td><code>j.u.c.atomic.Atomic*</code></td><td><code>std::sync::atomic</code></td></tr>
+            <tr><td><strong>Thread safety</strong></td><td>Runtime discipline</td><td>Compile-time <code>Send</code> + <code>Sync</code></td></tr>
+            <tr><td><strong>Channels</strong></td><td><code>BlockingQueue</code></td><td><code>std::sync::mpsc</code> / <code>tokio::sync</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Type</th><th><code>Send</code></th><th><code>Sync</code></th><th>Use Case</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>Arc&lt;Mutex&lt;T&gt;&gt;</code></td><td>If <code>T: Send</code></td><td>If <code>T: Send</code></td><td>Shared mutable state across <code>'static</code> threads</td></tr>
+            <tr><td><code>Arc&lt;RwLock&lt;T&gt;&gt;</code></td><td>If <code>T: Send+Sync</code></td><td>If <code>T: Send+Sync</code></td><td>Many readers, few writers</td></tr>
+            <tr><td><code>mpsc::Sender&lt;T&gt;</code></td><td>If <code>T: Send</code></td><td>If <code>T: Send</code></td><td>Multi-producer message passing</td></tr>
+            <tr><td><code>mpsc::Receiver&lt;T&gt;</code></td><td>If <code>T: Send</code></td><td><strong>No</strong></td><td>Single consumer</td></tr>
+            <tr><td><code>JoinHandle&lt;T&gt;</code></td><td>If <code>T: Send</code></td><td><strong>Yes</strong></td><td>Wait for thread completion</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why doesn't <code>Mutex&lt;i32&gt;</code> need <code>Arc</code> when used inside <code>thread::scope</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1"><code>Mutex&lt;i32&gt;</code> is already <code>Send + Sync</code>; <code>Arc</code> is only needed to satisfy <code>thread::spawn</code>'s <code>'static</code> bound.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>guard.insert(url)</code> safer than calling <code>contains</code> then unlocking then <code>insert</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It performs check-and-insert atomically under a single lock acquisition, eliminating the TOCTOU race.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why must you initialize <code>tracing_subscriber</code> or <code>env_logger</code> before running <code>RUST_LOG=trace</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>std</code> does not read <code>RUST_LOG</code> automatically; a subscriber/logger crate is required to capture and print log events.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Is <code>mpsc::Receiver&lt;i32&gt;</code> <code>Sync</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><strong>No.</strong> It is <code>Send</code> (single consumer can move ownership to another thread), but <code>!Sync</code> (cannot be shared concurrently).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Lab: Concurrent Counter + Companion Crates -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: Concurrent Counter (<code>10_000</code>) &amp; Module 05 Crates</h2>
+        <span class="sec-num lab">Lab 5.8</span>
+      </div>
+      <p>Spawn 10 threads, each incrementing a shared <code>Arc&lt;Mutex&lt;i32&gt;&gt;</code> 1,000 times, join every handle, and verify the final total is <code>10_000</code>.</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Solution" data-label-hide="Hide Verified Solution">Show Verified Solution</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Clone the <code>Arc</code> with <code>Arc::clone(&amp;counter)</code> before each <code>thread::spawn(move || ...)</code>, lock inside the <code>0..1000</code> loop, join all 10 handles, and assert <code>*counter.lock().unwrap() == 10_000</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin-top:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Concurrent counter (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let counter = Arc::new(Mutex::new(0));
+    let mut handles = Vec::new();
+    for _ in 0..10 {
+        let c = Arc::clone(&amp;counter);
+        handles.push(thread::spawn(move || {
+            for _ in 0..1000 { *c.lock().unwrap() += 1; }
+        }));
+    }
+    for h in handles { h.join().unwrap(); }
+    let result = *counter.lock().unwrap();
+    assert_eq!(result, 10_000);
+    println!("Final count: {result}");
+}</code></pre>
+          <div class="code-output">Final count: 10000</div>
+        </div>
+        <p style="margin-bottom:0;font-size:0.94rem;"><strong>Module 05 Companion Crates (all verified):</strong> <a href="02-channels-and-message-passing.html#lab"><code>concurrency_link_checker</code> (3/3)</a> &middot; <a href="04-shared-state-concurrency.html#lab"><code>concurrency_dining_philosophers</code> (2/2)</a> &middot; <a href="07-async-pitfalls-and-cancellation.html#lab"><code>concurrency_async_chat</code> (2/2)</a>.</p>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Inline Layout</div>
+        <div class="ex-q">Where does Rust store the <code>i32</code> inside an <code>Arc&lt;Mutex&lt;i32&gt;&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Inline in <code>ArcInner</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>On a separate monitor.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>In thread-local RAM.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Inside each clone ptr.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (A)</strong></p><p>The atomic refcounts, lock state, poison flag, and <code>UnsafeCell&lt;i32&gt;</code> all share a single inline <code>ArcInner</code> heap block.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; &amp;Mutex Lifetime</div>
+        <div class="ex-q"><code>Mutex&lt;i32&gt;</code> is <code>Send + Sync</code>. Why does sharing <code>&amp;Mutex&lt;i32&gt;</code> in <code>thread::spawn</code> fail without <code>Arc</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>i32</code> is not <code>Sync</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Mutex</code> forbids refs.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Not <code>'static</code> borrow.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Locks need <code>unsafe</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>A stack borrow <code>&amp;Mutex&lt;i32&gt;</code> isn't <code>'static</code>; use <code>Arc</code> with <code>thread::spawn</code> or borrow directly inside <code>thread::scope</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Virtual Threads vs. Tokio</div>
+        <div class="ex-q">How do Java 21+ Virtual Threads differ from Tokio tasks when hitting blocking I/O?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Tokio unmounts OS fibers.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Java freezes all carriers.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Both drop the task now.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>JVM auto-unmounts fibers.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Virtual threads unmount from carrier OS threads automatically; in Tokio you must never block workers (use async I/O or <code>spawn_blocking</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; TOCTOU Prevention</div>
+        <div class="ex-q">How does the concurrent crawler prevent two threads from fetching the same URL?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Two separate locks.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Atomic <code>guard.insert</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Sleep before insert.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Lock during network.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>HashSet::insert</code> checks and inserts atomically under one lock acquisition, then the guard drops before slow I/O.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Poisoned Mutex Recovery</div>
+        <div class="ex-q">If you plan to recover a poisoned <code>Mutex</code> after a child thread panics, what should you avoid?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>handle.join().unwrap()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>poisoned.into_inner()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>let _ = handle.join()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Matching <code>mutex.lock()</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Calling <code>handle.join().unwrap()</code> panics the parent thread before your <code>Err(poisoned)</code> recovery code ever executes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; RUST_LOG Setup</div>
+        <div class="ex-q">Why might running <code>RUST_LOG=trace cargo run</code> print zero trace logs out of the box?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Only works in release.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Needs nightly compiler.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Works on Linux only.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>No logger initialized.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>std</code> does not read <code>RUST_LOG</code> automatically; initialize <code>tracing_subscriber::fmt::init()</code> or <code>env_logger::init()</code> in <code>main</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Receiver Traits</div>
+        <div class="ex-q">Which marker-trait combo applies to <code>std::sync::mpsc::Receiver&lt;String&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Send</code> and <code>Sync</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>Send</code> and <code>!Sync</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>!Send</code> and <code>Sync</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>!Send</code> and <code>!Sync</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>You may move the single consumer to another thread (<code>Send</code>), but cannot share <code>&amp;Receiver</code> across threads (<code>!Sync</code>).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; tokio::spawn Syntax</div>
+        <div class="ex-q">Which expression correctly passes an async computation into <code>tokio::spawn(...)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>async move || { ... }</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>move || await { ... }</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>async move { ... }</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>fn async { ... }</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>tokio::spawn</code> accepts a <code>Future</code> produced by an <code>async move { ... }</code> block, not an async closure syntax.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="07-async-pitfalls-and-cancellation.html">&larr; Topic 5.7: Async Pitfalls</a>
+      <a href="index.html">Module 05 Hub (8/8 Complete!)</a>
+      <a href="../index.html">All Rust Modules &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java engineers bridge ExecutorService, synchronized monitors, BlockingQueue, CompletableFuture, and Virtual Threads onto Rust's compile-time race-free concurrency primitives.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

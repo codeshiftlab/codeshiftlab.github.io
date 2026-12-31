@@ -57,7 +57,7 @@
       <p class="hero-intro">Compile-time prevention of data races without giving up native speed: 1:1 OS threads vs. <code>thread::scope</code> stack borrowing, bounded/unbounded <code>mpsc</code> channels, <code>Send</code> and <code>Sync</code> marker traits, <code>Arc&lt;Mutex&lt;T&gt;&gt;</code> and deadlock avoidance, async/await futures, <code>select!</code> control flow, cancellation safety pitfalls, and mapping Java executors and virtual threads onto Rust.</p>
       <div class="meta-pills">
         <span class="meta-pill">8 Deep Topics</span>
-        <span class="meta-pill">7 of 8 Live</span>
+        <span class="meta-pill">8 of 8 Live &middot; Complete</span>
         <span class="meta-pill accent">3 Companion Crates</span>
       </div>
     </div>
@@ -182,13 +182,21 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 5.8</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Java-to-Rust Concurrency Guide</h2>
-        <p>Mapping ExecutorService, CompletableFuture, synchronized, and Project Loom virtual threads to Rust.</p>
+        <h2><a href="08-java-developers-concurrency-guide.html">Java-to-Rust Concurrency Guide</a></h2>
+        <p>ExecutorService vs. thread/rayon/tokio, synchronized vs. inline ArcInner layout, CompletableFuture &amp; Java 21 Virtual Threads vs. Tokio, TOCTOU-safe crawling, poison recovery, and RUST_LOG/flamegraph debugging.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill accent">Concurrent Counter Lab</span>
+          </div>
+          <a class="open-btn" href="08-java-developers-concurrency-guide.html">Read Topic 5.8 &rarr;</a>
+        </div>
       </article>
     </div>
   </main>
