@@ -153,12 +153,32 @@ fn main() {
       </div>
 
       <div class="code-block">
-        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Reusable, exclusive &amp; single-use tokens (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
-        <pre><code data-lang="rust">let (audit, mut bus, migrate) = ops::issue_tokens();
-ops::read_audit_log(&amp;audit);
-ops::read_audit_log(&amp;audit);        // Reusable!
-ops::transfer_spi_frame(&amp;mut bus, 0xAA); // Exclusive!
-ops::run_schema_migration(migrate); // Consumed on first use!</code></pre>
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Complete runnable capability modes (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub mod ops {
+    pub struct AuditToken(());
+    pub struct BusLockToken(());
+    pub struct OneTimeMigrationToken(());
+
+    pub fn issue_tokens() -&gt; (AuditToken, BusLockToken, OneTimeMigrationToken) {
+        (AuditToken(()), BusLockToken(()), OneTimeMigrationToken(()))
+    }
+    pub fn read_audit_log(_t: &amp;AuditToken) { println!("Reading audit log..."); }
+    pub fn transfer_spi_frame(_t: &amp;mut BusLockToken, byte: u8) {
+        println!("Sending SPI byte {byte:#04x}");
+    }
+    pub fn run_schema_migration(_t: OneTimeMigrationToken) {
+        println!("Schema migration executed once!");
+    }
+}
+
+fn main() {
+    let (audit, mut bus, migrate) = ops::issue_tokens();
+    ops::read_audit_log(&amp;audit);
+    ops::read_audit_log(&amp;audit);            // Reusable!
+    ops::transfer_spi_frame(&amp;mut bus, 0xAA); // Exclusive!
+    ops::run_schema_migration(migrate);      // Consumed on first use!
+    // ops::run_schema_migration(migrate);   // COMPILE ERROR: moved!
+}</code></pre>
         <div class="code-output">Reading audit log...
 Reading audit log...
 Sending SPI byte 0xaa
@@ -255,15 +275,39 @@ Schema migration executed once!</div>
       </div>
 
       <div class="code-block">
-        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> BrandedVec&lt;'id, T&gt; (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
-        <pre><code data-lang="rust">#[derive(Clone, Copy)]
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Complete runnable BrandedVec&lt;'id, T&gt; (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomData;
+
+#[derive(Clone, Copy)]
 pub struct Brand&lt;'id&gt;(PhantomData&lt;fn(&amp;'id ()) -&gt; &amp;'id ()&gt;);
 #[derive(Clone, Copy)]
 pub struct ValidIndex&lt;'id&gt; { index: usize, _brand: Brand&lt;'id&gt; }
 pub struct BrandedVec&lt;'id, T&gt; { data: Vec&lt;T&gt;, _brand: Brand&lt;'id&gt; }
 
+impl&lt;'id, T&gt; BrandedVec&lt;'id, T&gt; {
+    pub fn push(&amp;mut self, value: T) -&gt; ValidIndex&lt;'id&gt; {
+        let index = self.data.len();
+        self.data.push(value);
+        ValidIndex { index, _brand: self._brand }
+    }
+    // No Option needed: type system proves `idx` came from this vec!
+    pub fn get(&amp;self, idx: ValidIndex&lt;'id&gt;) -&gt; &amp;T { &amp;self.data[idx.index] }
+}
+
 pub fn with_branded_vec&lt;T, R&gt;(f: impl for&lt;'id&gt; FnOnce(BrandedVec&lt;'id, T&gt;) -&gt; R) -&gt; R {
     f(BrandedVec { data: Vec::new(), _brand: Brand(PhantomData) })
+}
+
+fn main() {
+    with_branded_vec(|mut vec_a| {
+        let idx_a = vec_a.push("alpha");
+        println!("vec_a[idx_a] = {}", vec_a.get(idx_a));
+        with_branded_vec(|mut vec_b| {
+            let idx_b = vec_b.push("beta");
+            println!("vec_b[idx_b] = {}", vec_b.get(idx_b));
+            // vec_b.get(idx_a); // COMPILE ERROR: 'id mismatch!
+        });
+    });
 }</code></pre>
         <div class="code-output">vec_a[idx_a] = alpha
 vec_b[idx_b] = beta</div>
@@ -426,8 +470,8 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
 
     <nav class="ch-nav" aria-label="Topic Navigation">
       <a href="04-borrow-checker-invariants.html">&larr; Topic 6.4: Borrow Invariants</a>
-      <a href="index.html">Module 06 Hub (5/7 Live)</a>
-      <a href="index.html">Next: Topic 6.6 (Polymorphism) &rarr;</a>
+      <a href="index.html">Module 06 Hub (6/7 Live)</a>
+      <a href="06-polymorphism-composition.html">Next: Topic 6.6 (Polymorphism) &rarr;</a>
     </nav>
 
     <p class="disc">Built to help Java and Python engineers replace runtime permission flags and index bounds checks with zero-sized unforgeable capability tokens and branded lifetimes.</p>

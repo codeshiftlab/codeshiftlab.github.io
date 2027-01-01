@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 6.6: Polymorphism &amp; Composition Over Inheritance &middot; Module 06</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 06</a>
+        <span>&middot;</span>
+        <span>Topic 6.6</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 06 &middot; Topic 6.6 of 6.7 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Polymorphism &amp; <span class="accent">Composition</span></h1>
+      <p class="hero-intro">Building extensible Rust architectures without class inheritance: composing focused structs with traits (avoiding the fragile base-class trap), Strategy Pattern via static monomorphization vs. dynamic <code>Box&lt;dyn Trait&gt;</code> VTables, the four <code>dyn</code>-compatibility (object safety) rules plus <code>where Self: Sized</code> opt-outs, sealed traits, and safe runtime recovery via <code>std::any::Any</code> downcasting.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 6.6</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Composition + Traits (No Inheritance)</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Strategy: Static vs. Dynamic Dispatch</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>dyn-Compatibility &amp; Sealed Traits</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>std::any::Any Downcasting</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Struct Composition Over Class Inheritance</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Classical inheritance couples data and behavior tightly, causing fragile base classes and rigid hierarchies. Rust follows the Gang of Four rule: embed small focused structs (<code>Wings</code>, <code>Bill</code>) inside <code>Duck</code> and expose shared behavior via <strong>traits</strong>.</div>
+
+      <ul>
+        <li><strong>Fragile Base Class Problem:</strong> Changing a base class method can silently break invariants assumed by subclasses.</li>
+        <li><strong>Deep Hierarchies:</strong> Real-world domain models rarely fit into rigid single-inheritance trees.</li>
+        <li><strong>Tight Coupling:</strong> Subclasses inherit both fields and behavior together, making isolated testing and refactoring harder.</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Complete runnable composition example (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">trait Flyable { fn fly(&amp;self); }
+trait Quackable { fn quack(&amp;self); }
+
+struct Wings;
+impl Wings { fn flap(&amp;self) { println!("Flapping wings!"); } }
+
+struct Bill;
+impl Bill { fn vocalize(&amp;self) { println!("Quack!"); } }
+
+// Composition: Duck owns Wings and Bill
+struct Duck { wings: Wings, bill: Bill }
+impl Flyable for Duck { fn fly(&amp;self) { self.wings.flap(); } }
+impl Quackable for Duck { fn quack(&amp;self) { self.bill.vocalize(); } }
+
+fn main() {
+    let duck = Duck { wings: Wings, bill: Bill };
+    duck.fly();
+    duck.quack();
+}</code></pre>
+        <div class="code-output">Flapping wings!
+Quack!</div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Strategy Pattern: Static vs. Dynamic Dispatch</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-dispatch">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Static vs. Dynamic Dispatch</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Static (Generics)</button>
+          <button type="button" class="stepper-btn" role="tab">2. Dynamic (dyn)</button>
+          <button type="button" class="stepper-btn" role="tab">3. Composition</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Static dispatch monomorphizes generics per concrete type for direct inlined calls">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">STATIC: StaticArchive&lt;S&gt; (MONOMORPHIZED)</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">Direct call / fully inlined by LLVM</text>
+              <text x="210" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c6b3f">Fastest &#183; larger binary if many types</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">Single concrete type per Vec or struct</text>
+            </svg>
+            <div class="stepper-caption"><strong>Static dispatch:</strong> Best when the concrete type is known at compile time and peak inner-loop speed matters.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Dynamic dispatch uses Box&lt;dyn Trait&gt; VTable pointer for runtime swaps and heterogeneous Vec collections">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">DYNAMIC: Box&lt;dyn Trait&gt; (VTABLE)</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#2c4980">Fat ptr: (data ptr, vtable ptr)</text>
+              <text x="210" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">Swap at runtime &#183; Vec&lt;Box&lt;dyn Trait&gt;&gt;</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Smaller binary &#183; indirect call blocks inline</text>
+            </svg>
+            <div class="stepper-caption"><strong>Dynamic dispatch:</strong> Enables plugin lists, runtime strategy swaps, and smaller binaries at the cost of one VTable indirection.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Duck composes Wings and Bill fields and delegates Flyable and Quackable trait calls">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">COMPOSITION: struct Duck</text>
+              <rect x="24" y="64" width="174" height="54" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="111" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">wings: Wings</text>
+              <text x="111" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#7c5222">impl Flyable delegates</text>
+              <rect x="222" y="64" width="174" height="54" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="309" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">bill: Bill</text>
+              <text x="309" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#7c5222">impl Quackable delegates</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#85450b">No fragile base class or deep tree</text>
+            </svg>
+            <div class="stepper-caption"><strong>Clean reuse:</strong> Behavior is assembled horizontally via traits rather than vertically via inheritance.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Generics vs. dyn Trait vs. Composition</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Complete runnable Strategy Pattern (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">trait CompressionStrategy {
+    fn name(&amp;self) -&gt; &amp;'static str;
+    fn compress(&amp;self, data: &amp;[u8]) -&gt; Vec&lt;u8&gt;;
+}
+
+struct Gzip;
+impl CompressionStrategy for Gzip {
+    fn name(&amp;self) -&gt; &amp;'static str { "gzip" }
+    fn compress(&amp;self, data: &amp;[u8]) -&gt; Vec&lt;u8&gt; {
+        println!("Compressing with Gzip...");
+        data.to_vec()
+    }
+}
+
+struct Snappy;
+impl CompressionStrategy for Snappy {
+    fn name(&amp;self) -&gt; &amp;'static str { "snappy" }
+    fn compress(&amp;self, data: &amp;[u8]) -&gt; Vec&lt;u8&gt; {
+        println!("Compressing with Snappy (low latency)...");
+        data.to_vec()
+    }
+}
+
+struct StaticArchive&lt;S: CompressionStrategy&gt; { strategy: S }
+impl&lt;S: CompressionStrategy&gt; StaticArchive&lt;S&gt; {
+    fn new(strategy: S) -&gt; Self { Self { strategy } }
+    fn package(&amp;self, data: &amp;[u8]) -&gt; Vec&lt;u8&gt; { self.strategy.compress(data) }
+}
+
+struct DynamicArchive { strategy: Box&lt;dyn CompressionStrategy&gt; }
+impl DynamicArchive {
+    fn new(strategy: Box&lt;dyn CompressionStrategy&gt;) -&gt; Self { Self { strategy } }
+    fn set_strategy(&amp;mut self, strategy: Box&lt;dyn CompressionStrategy&gt;) { self.strategy = strategy; }
+    fn package(&amp;self, data: &amp;[u8]) -&gt; Vec&lt;u8&gt; { self.strategy.compress(data) }
+}
+
+fn main() {
+    let static_arch = StaticArchive::new(Gzip);
+    let _ = static_arch.package(b"hello");
+
+    let mut dyn_arch = DynamicArchive::new(Box::new(Gzip));
+    let _ = dyn_arch.package(b"hello");
+    dyn_arch.set_strategy(Box::new(Snappy)); // runtime swap!
+    let _ = dyn_arch.package(b"world");
+
+    let pipeline: Vec&lt;Box&lt;dyn CompressionStrategy&gt;&gt; = vec![Box::new(Gzip), Box::new(Snappy)];
+    for step in &amp;pipeline { println!("Pipeline stage: {}", step.name()); }
+}</code></pre>
+        <div class="code-output">Compressing with Gzip...
+Compressing with Gzip...
+Compressing with Snappy (low latency)...
+Pipeline stage: gzip
+Pipeline stage: snappy</div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Dimension</th><th>Static Dispatch (Generics / <code>impl Trait</code>)</th><th>Dynamic Dispatch (<code>dyn Trait</code>)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Mechanism</strong></td><td>Direct call / inlined machine code</td><td>Indirect call via VTable pointer</td></tr>
+            <tr><td><strong>Optimization</strong></td><td>Full LLVM inlining &amp; vectorization</td><td>Inlining blocked across VTable</td></tr>
+            <tr><td><strong>Heterogeneous <code>Vec</code></strong></td><td>No (single concrete type)</td><td>Yes (<code>Vec&lt;Box&lt;dyn Trait&gt;&gt;</code>)</td></tr>
+            <tr><td><strong>Binary Size</strong></td><td>Possible monomorphization bloat</td><td>Single shared code path</td></tr>
+            <tr><td><strong>Speed</strong></td><td><strong>Fastest</strong></td><td>Slightly slower (indirection)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. <code>dyn</code>-Compatibility Rules &amp; Sealed Traits</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-dyn-compat">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: dyn-Compatibility &amp; Any Downcasting</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. 4 Rules</button>
+          <button type="button" class="stepper-btn" role="tab">2. Self: Sized</button>
+          <button type="button" class="stepper-btn" role="tab">3. Any Downcast</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Four dyn-compatibility rules required to construct a VTable for dyn Trait">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">4 dyn-COMPATIBILITY RULES</text>
+              <rect x="24" y="58" width="372" height="72" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="36" y="76" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#7c5222">1. No Self: Sized supertrait bound</text>
+              <text x="36" y="92" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#7c5222">2. No returning Self by value (blocks Clone)</text>
+              <text x="36" y="108" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#7c5222">3. No generic type params on methods</text>
+              <text x="36" y="124" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#7c5222">4. Dispatchable receiver (&amp;self, &amp;mut, Box)</text>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#85450b">Formerly called "object safety"</text>
+            </svg>
+            <div class="stepper-caption"><strong>VTable requirement:</strong> The compiler must emit one fixed VTable entry per method without knowing the concrete <code>Self</code> type.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Adding where Self: Sized opts an associated function out of the dyn Trait VTable">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">OPT OUT WITH where Self: Sized</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="36" y="84" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#a8e6b8">fn name(&amp;self) -&gt; &amp;str; // in VTable</text>
+              <text x="36" y="104" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#ffe1a8">fn default_name() -&gt; &amp;str where Self: Sized</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">dyn Plugin still compiles &amp; skips constructor!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Opt-out trick:</strong> Adding <code>where Self: Sized</code> excludes associated functions or generic helpers from the VTable so <code>dyn Plugin</code> stays valid.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="std::any::Any enables safe runtime downcasting back to concrete 'static types">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">SAFE DOWNCAST: std::any::Any</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="36" y="84" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#a8e6b8">w.as_any().downcast_ref::&lt;Button&gt;() // Option</text>
+              <text x="36" y="104" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#ffe1a8">boxed.downcast::&lt;i32&gt;()             // Result</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Any is implemented for all 'static types</text>
+            </svg>
+            <div class="stepper-caption"><strong>Safe runtime recovery:</strong> Use <code>downcast_ref::&lt;T&gt;()</code> on <code>&amp;dyn Any</code> or <code>downcast::&lt;T&gt;()</code> on <code>Box&lt;dyn Any&gt;</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Object Safety &amp; Runtime Downcast</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="plain-anchor"><strong>Why these 4 rules exist:</strong> A <code>dyn Trait</code> value is dynamically sized (<code>!Sized</code>), so Rust must build one fixed VTable without knowing concrete <code>Self</code>. Methods cannot require <code>Self: Sized</code> as a supertrait, return <code>Self</code> by value (e.g., <code>Clone</code>), take generic type parameters (e.g., <code>fn log&lt;T: Debug&gt;(&amp;self, val: T)</code>), or omit a dispatchable receiver (<code>&amp;self</code>, <code>&amp;mut self</code>, <code>self: Box&lt;Self&gt;</code>, <code>self: Pin&lt;&amp;mut Self&gt;</code>) unless they opt out with <code>where Self: Sized</code>.</div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Plugin with where Self: Sized (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">trait Plugin {
+    fn name(&amp;self) -&gt; &amp;str;
+    fn default_name() -&gt; &amp;'static str
+    where
+        Self: Sized,
+    { "unnamed" }
+}
+struct LoggerPlugin;
+impl Plugin for LoggerPlugin {
+    fn name(&amp;self) -&gt; &amp;str { "logger" }
+}
+fn main() {
+    let p: Box&lt;dyn Plugin&gt; = Box::new(LoggerPlugin);
+    println!("plugin={}, default={}",
+        p.name(), LoggerPlugin::default_name());
+}</code></pre>
+          <div class="code-output">plugin=logger, default=unnamed</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Sealed public trait (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">mod private {
+    pub trait Sealed {}
+    impl Sealed for u32 {}
+    impl Sealed for String {}
+}
+pub trait SerializableId: private::Sealed {
+    fn to_wire_id(&amp;self) -&gt; String;
+}
+impl SerializableId for u32 {
+    fn to_wire_id(&amp;self) -&gt; String { self.to_string() }
+}
+impl SerializableId for String {
+    fn to_wire_id(&amp;self) -&gt; String { self.clone() }
+}
+fn send&lt;T: SerializableId&gt;(id: &amp;T) {
+    println!("wire_id={}", id.to_wire_id());
+}
+fn main() {
+    send(&amp;42_u32);
+    send(&amp;"req-7".to_owned());
+}</code></pre>
+          <div class="code-output">wire_id=42
+wire_id=req-7</div>
+        </div>
+      </div>
+
+      <div class="plain-anchor" style="margin-top:14px;"><strong>Sealed traits vs. Java 17 <code>sealed interface</code>:</strong> Because external crates cannot name <code>private::Sealed</code>, they can call <code>send(&amp;id)</code> using <code>SerializableId</code> as a bound, yet cannot implement new types for it. That lets library authors safely add methods or rely on closed-set invariants.</div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Runtime Type Recovery: <code>std::any::Any</code> Downcasting</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="plain-anchor"><strong>Java/Python mental model:</strong> Think of <code>as_any().downcast_ref::&lt;Button&gt;()</code> as Rust's explicit, opt-in <code>instanceof Button</code> check. Rust generates a runtime <code>TypeId</code> only for <code>'static</code> types because runtime type tags cannot verify arbitrary borrowed lifetimes.</div>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Complete runnable Widget + Any downcast (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::any::Any;
+
+trait Widget: Any {
+    fn render(&amp;self);
+    fn as_any(&amp;self) -&gt; &amp;dyn Any;
+}
+
+struct Button { label: String }
+impl Widget for Button {
+    fn render(&amp;self) { println!("[Button: {}]", self.label); }
+    fn as_any(&amp;self) -&gt; &amp;dyn Any { self }
+}
+
+struct Label(String);
+impl Widget for Label {
+    fn render(&amp;self) { println!("Label: {}", self.0); }
+    fn as_any(&amp;self) -&gt; &amp;dyn Any { self }
+}
+
+fn main() {
+    let widgets: Vec&lt;Box&lt;dyn Widget&gt;&gt; = vec![
+        Box::new(Button { label: "Submit".to_owned() }),
+        Box::new(Label("Welcome".to_owned())),
+    ];
+    for w in &amp;widgets {
+        w.render();
+        if let Some(btn) = w.as_any().downcast_ref::&lt;Button&gt;() {
+            println!("  -&gt; Found Button with label {:?}", btn.label);
+        }
+    }
+    let boxed: Box&lt;dyn Any&gt; = Box::new(42_i32);
+    if let Ok(num) = boxed.downcast::&lt;i32&gt;() {
+        println!("Downcast owned i32: {num}");
+    }
+}</code></pre>
+        <div class="code-output">[Button: Submit]
+  -&gt; Found Button with label "Submit"
+Label: Welcome
+Downcast owned i32: 42</div>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> When should you pick <code>Box&lt;dyn Trait&gt;</code> over generic static dispatch?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">When you need heterogeneous collections (<code>Vec&lt;Box&lt;dyn Trait&gt;&gt;</code>), runtime strategy swapping, or smaller compiled binaries.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>Clone</code> not <code>dyn</code>-compatible?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>fn clone(&amp;self) -&gt; Self</code> returns <code>Self</code> by value, and callers of <code>dyn Clone</code> wouldn't know how many bytes to allocate.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> How do you keep a trait <code>dyn</code>-compatible when it also has an associated function without <code>self</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Add <code>where Self: Sized</code> to that function so it opts out of the VTable.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What lifetime bound must a type satisfy to implement <code>std::any::Any</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>'static</code> (it cannot contain non-<code>'static</code> borrowed references).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; No Inheritance</div>
+        <div class="ex-q">How does idiomatic Rust share data and behavior instead of <code>class Dog extends Animal</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Virtual base structs.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Composition + traits.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Macro subclass trees.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Dynamic duck typing.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Rust composes small structs inside one another and implements shared trait contracts cleanly without fragile base classes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Heterogeneous Vec</div>
+        <div class="ex-q">Which dispatch mechanism lets you store both <code>Gzip</code> and <code>Snappy</code> in one <code>Vec</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Dynamic (<code>dyn Trait</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Static (<code>impl Trait</code>).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>PhantomData&lt;S&gt;</code> tag.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>where Self: Sized</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>Vec&lt;Box&lt;dyn CompressionStrategy&gt;&gt;</code> erases concrete types behind uniform fat pointers (data + VTable).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Monomorphization Cost</div>
+        <div class="ex-q">What is a downside of monomorphizing generic static dispatch across dozens of concrete types?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Blocks all inlining.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Forces GC pauses.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Requires VTable hit.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Larger binary size.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Each concrete type generates its own specialized machine code copy, trading binary size for peak speed.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Clone &amp; dyn</div>
+        <div class="ex-q">Why can't you write <code>Box&lt;dyn Clone&gt;</code> in Rust?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Clone</code> is private.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>Clone</code> is sealed.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Returns <code>Self</code> value.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Takes <code>&amp;mut self</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p><code>fn clone(&amp;self) -&gt; Self</code> returns an unsized-at-call-site <code>Self</code> by value, violating <code>dyn</code>-compatibility.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; VTable Opt-Out</div>
+        <div class="ex-q">Which bound excludes an associated function like <code>default_name()</code> from a <code>dyn Plugin</code> VTable?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>where Self: Sized</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>where Self: 'static</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>where Self: Send</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>where Self: Sync</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Because <code>dyn Plugin</code> is <code>!Sized</code>, adding <code>where Self: Sized</code> removes that function from dynamic dispatch.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Generic Methods</div>
+        <div class="ex-q">Why does <code>fn log&lt;T: Debug&gt;(&amp;self, val: T)</code> prevent a trait from being <code>dyn</code>-compatible?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>Debug</code> is <code>!Send</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Blocks borrowing.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Requires <code>unsafe</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Unbounded VTable.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>A VTable cannot store infinitely many monomorphized slots for every possible type parameter <code>T</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Any Requirement</div>
+        <div class="ex-q">Which bound enables the blanket <code>std::any::Any</code> implementation for a concrete type?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>Clone</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>'static</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Default</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>Copy</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>Any</code> is automatically implemented for all <code>'static</code> types because runtime type IDs cannot track arbitrary lifetimes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Safe Downcast</div>
+        <div class="ex-q">Which method safely recovers <code>Option&lt;&amp;Button&gt;</code> from <code>&amp;dyn Any</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>try_into::&lt;Button&gt;()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>as_mut::&lt;Button&gt;()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>downcast_ref::&lt;Button&gt;()</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>transmute::&lt;Button&gt;()</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>downcast_ref::&lt;Button&gt;()</code> checks the runtime <code>TypeId</code> safely; for owned <code>Box&lt;dyn Any&gt;</code>, use <code>downcast::&lt;T&gt;()</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="05-token-types-and-capabilities.html">&larr; Topic 6.5: Token Capabilities</a>
+      <a href="index.html">Module 06 Hub (6/7 Live)</a>
+      <a href="index.html">Next: Topic 6.7 (Declarative Macros) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java, C++, and Python engineers trade rigid inheritance trees for trait composition, fast generics, dyn-compatible VTables, and checked Any downcasting.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
