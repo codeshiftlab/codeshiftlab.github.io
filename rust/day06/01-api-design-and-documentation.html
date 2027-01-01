@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 6.1: API Design &amp; Documentation &middot; Module 06</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 06</a>
+        <span>&middot;</span>
+        <span>Topic 6.1</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 06 &middot; Topic 6.1 of 6.7 &middot; Full Self-Contained Walkthrough</div>
+      <h1>API Design &amp; <span class="accent">Documentation</span></h1>
+      <p class="hero-intro">Building predictable, SemVer-safe Rust libraries that follow the Rust API Guidelines: <code>///</code> vs. <code>//!</code> docs with runnable doctests, RFC 430 conversion prefixes (<code>as_</code>, <code>to_</code>, <code>into_</code>, plus why <code>to_le_bytes()</code> never heap-allocates), omitting <code>get_</code> on plain getters, custom domain newtypes (<code>Hostname</code>/<code>Port</code>/<code>Timeout</code>), <code>#[must_use]</code>, <code>#[non_exhaustive]</code>, and flexible <code>impl AsRef&lt;T&gt;</code> / <code>impl Into&lt;T&gt;</code> inputs.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 6.1</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Doc Comments &amp; Standard Sections</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>RFC 430 Naming: as_ / to_ / into_</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Getters &amp; Domain Newtypes</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Attributes, AsRef/Into &amp; Derives</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Meaningful Documentation Comments &amp; Doctests</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Rust builds documentation and executable tests straight into the toolchain: <strong><code>///</code></strong> documents the next item (struct, fn, enum, trait), while <strong><code>//!</code></strong> documents the enclosing module or crate root. Every fenced snippet under <code># Examples</code> runs automatically during <code>cargo test</code>.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Documented User API &amp; AuthError (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">//! # Authentication &amp; User Management Module
+//! Provides validated user creation and structured errors.
+
+use std::fmt;
+
+/// Errors returned when creating or authenticating a [`User`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AuthError { InvalidUsername }
+
+impl fmt::Display for AuthError {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        match self {
+            AuthError::InvalidUsername =&gt; {
+                write!(f, "username must be non-empty and free of control characters")
+            }
+        }
+    }
+}
+impl std::error::Error for AuthError {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct User { id: u64, username: String }
+
+impl User {
+    /// Creates a validated [`User`].
+    ///
+    /// # Arguments
+    /// * `id` - Unique numeric identifier for the account.
+    /// * `username` - Non-empty username containing no control characters.
+    ///
+    /// # Errors
+    /// Returns [`Err(AuthError::InvalidUsername)`](AuthError::InvalidUsername)
+    /// if `username` is empty or contains any control character.
+    ///
+    /// # Examples
+    /// ```
+    /// # /* hidden setup lines start with `# ` */
+    /// let user = User::new(1, "alice").unwrap();
+    /// assert_eq!(user.username(), "alice");
+    /// ```
+    pub fn new(id: u64, username: &amp;str) -&gt; Result&lt;Self, AuthError&gt; {
+        if username.is_empty() || username.chars().any(char::is_control) {
+            return Err(AuthError::InvalidUsername);
+        }
+        Ok(Self { id, username: username.to_owned() })
+    }
+    pub fn id(&amp;self) -&gt; u64 { self.id }
+    pub fn username(&amp;self) -&gt; &amp;str { &amp;self.username }
+}
+
+fn main() {
+    let user = User::new(42, "alice").expect("valid username");
+    println!("Created user #{}: {}", user.id(), user.username());
+    println!("Control char rejected: {:?}", User::new(43, "\n"));
+}</code></pre>
+        <div class="code-output">Created user #42: alice
+Control char rejected: Err(InvalidUsername)</div>
+      </div>
+
+      <p><strong>Four standard Markdown headers expected by Rust callers:</strong></p>
+      <ul>
+        <li><strong><code># Arguments</code></strong>: Optional parameter summary for multi-argument APIs.</li>
+        <li><strong><code># Examples</code></strong>: Executable doctests run by <code>cargo test</code> on library crates (<code>lib.rs</code>, not <code>main.rs</code>); lines starting with <code># </code> stay hidden in rendered HTML while still compiling.</li>
+        <li><strong><code># Errors</code></strong>: Error variants returned when a function returns <code>Result</code>.</li>
+        <li><strong><code># Panics</code></strong>: Scenarios where a function can panic (prefer returning <code>Result</code> for validation errors).</li>
+        <li><strong><code># Safety</code></strong>: Mandatory for every <code>unsafe fn</code>, documenting caller preconditions.</li>
+      </ul>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. RFC 430 Conversion Naming (<code>C-CONV</code>)</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-conv-names">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: as_ vs. to_ vs. into_</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. as_ (Free)</button>
+          <button type="button" class="stepper-btn" role="tab">2. to_ (Owned)</button>
+          <button type="button" class="stepper-btn" role="tab">3. into_ (Move)</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="as_ prefix performs a free O(1) borrowed-to-borrowed conversion such as as_bytes or as_str">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">as_ : BORROWED &#8594; BORROWED</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.7" fill="#185227">Cost: Free / O(1)  &#183;  Zero allocation</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c6b3f">Examples: as_bytes(), as_str(), as_ref()</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#5d584f">Original value stays intact and borrowed</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>as_</code>:</strong> Cheap view conversion from <code>&amp;self</code> to another borrowed reference with zero allocation.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="to_ prefix converts borrowed self to an owned value, which often allocates but can be stack-only like to_le_bytes">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">to_ : BORROWED &#8594; OWNED</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="210" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">Often allocates (to_string, to_vec)</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">Stack-only too: 42_u32.to_le_bytes() &#8594; [u8; 4]</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7c5222">Does NOT always mean heap allocation!</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>to_</code>:</strong> Takes <code>&amp;self</code> and produces a new owned value; Copy types like <code>u32::to_le_bytes</code> stay completely on the stack.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="into_ prefix consumes owned self and moves or converts it into a new owned type">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">into_ : OWNED &#8594; OWNED (MOVES self)</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#2c4980">Consumes self &#183; reuses existing buffer</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Examples: into_bytes(), into_vec(), into_iter()</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c4980">Often zero-copy (e.g. String &#8594; Vec&lt;u8&gt;)</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>into_</code>:</strong> Moves ownership of <code>self</code>, letting conversions like <code>String::into_bytes()</code> reuse the heap buffer directly.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">RFC 430 Conversion Prefixes</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Stack-only to_ conversion (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let bytes: [u8; 4] = 42_u32.to_le_bytes();
+    println!("42_u32.to_le_bytes() = {:?}", bytes);
+}</code></pre>
+        <div class="code-output">42_u32.to_le_bytes() = [42, 0, 0, 0]</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Getters (Omit <code>get_</code>) &amp; Domain Newtypes</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Unlike Java beans, plain Rust field getters <strong>omit the <code>get_</code> prefix</strong> (<code>client.timeout()</code>, not <code>client.get_timeout()</code>). Reserve <code>get</code> / <code>get_mut</code> for three idiomatic cases:</p>
+      <ul>
+        <li><strong>Slices (<code>slice::get</code>):</strong> Bounds-checked lookup returning <code>Option&lt;&amp;T&gt;</code>.</li>
+        <li><strong>Maps (<code>HashMap::get</code>):</strong> Key lookup returning <code>Option&lt;&amp;V&gt;</code>.</li>
+        <li><strong>Interior mutability (<code>Cell::get</code>):</strong> Copies a <code>Copy</code> value out of a <code>Cell&lt;T&gt;</code>.</li>
+      </ul>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Idiomatic getter (no get_ prefix)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">pub struct Client { timeout: Duration }
+
+impl Client {
+    // IDIOMATIC:
+    pub fn timeout(&amp;self) -&gt; Duration { self.timeout }
+
+    // UNIDIOMATIC:
+    // pub fn get_timeout(&amp;self) -&gt; Duration { ... }
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Domain types (C-CUSTOM-TYPE, verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hostname(pub String);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Port(pub u16);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Timeout(pub Duration);
+
+connect(Hostname("api.example.com".into()),
+        Port(443), Timeout(Duration::from_secs(5)));</code></pre>
+          <div class="code-output">Connecting to api.example.com:443 (timeout 5s)</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Attributes, Flexible Inputs &amp; Common Derives</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-api-attrs">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Library Ergonomics &amp; SemVer</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. #[must_use]</button>
+          <button type="button" class="stepper-btn" role="tab">2. #[non_exhaustive]</button>
+          <button type="button" class="stepper-btn" role="tab">3. AsRef vs Into</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="#[must_use] instructs rustc to warn when callers silently ignore a return value">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#85450b">#[must_use = "inspect validation"]</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#232938"/>
+              <text x="38" y="87" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#ff9e9e">is_valid_token("short"); // WARNING!</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.6" fill="#a8e6b8">let ok = is_valid_token(tok); // OK</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7c5222">std::result::Result is already #[must_use]</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>#[must_use]</code>:</strong> Prevents callers from discarding critical return values like validation booleans, guards, or <code>Result</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="#[non_exhaustive] blocks exhaustive external matches and struct literals for backwards-compatible evolution">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#2c4980">#[non_exhaustive] (SEMVER SAFETY)</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#2c4980">External match MUST include _ =&gt; ...</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5d584f">Add enum variants without breaking bump!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c4980">Also blocks struct literal construction outside</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>#[non_exhaustive]</code>:</strong> Lets library authors add new enum variants or private fields later without forcing a major SemVer bump.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Use impl AsRef for borrowed views and impl Into for owned data without redundant allocations">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#185227">impl AsRef&lt;T&gt; vs. impl Into&lt;T&gt;</text>
+              <rect x="24" y="60" width="372" height="40" rx="6" fill="#ffffff" stroke="#3b8855"/>
+              <text x="36" y="78" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#185227">impl AsRef&lt;Path&gt;  (borrowed view only)</text>
+              <text x="36" y="93" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c6b3f">Accepts &amp;str, String, Path, PathBuf</text>
+              <rect x="24" y="108" width="372" height="40" rx="6" fill="#ffffff" stroke="#2c4980"/>
+              <text x="36" y="126" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c4980">impl Into&lt;String&gt; (caller gives owned)</text>
+              <text x="36" y="141" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#5d584f">Converts &amp;str; moves String with 0 copy!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Ergonomic inputs:</strong> Accept <code>AsRef</code> for read-only views and <code>Into</code> when storing owned values so callers avoid needless allocations.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">must_use, non_exhaustive &amp; Generics</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side" style="margin-bottom:16px;">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> #[must_use] (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[must_use = "validation checks must be inspected"]
+pub fn is_valid_token(token: &amp;str) -&gt; bool {
+    token.len() &gt;= 16
+}
+
+fn main() {
+    is_valid_token("short"); // triggers warning!
+}</code></pre>
+          <div class="code-output">warning: unused return value of `is_valid_token` that must be used
+  = note: validation checks must be inspected</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> #[non_exhaustive] enum (SemVer-safe)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ParseError {
+    UnexpectedEof,
+    InvalidSyntax { line: usize },
+}
+// External callers must include `_ =&gt; ...` in match!</code></pre>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Flexible AsRef&lt;Path&gt; &amp; Into&lt;String&gt; (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::path::Path;
+
+fn print_extension(path: impl AsRef&lt;Path&gt;) {
+    println!("Extension: {:?}", path.as_ref().extension());
+}
+
+struct Greeting { message: String }
+impl Greeting {
+    fn new(message: impl Into&lt;String&gt;) -&gt; Self { Self { message: message.into() } }
+}
+
+fn main() {
+    print_extension("Cargo.toml");
+    print_extension(String::from("src/lib.rs"));
+    let g1 = Greeting::new("Hello");            // converts &amp;str -&gt; String
+    let g2 = Greeting::new(String::from("Hi")); // moves String (zero copy!)
+    println!("g1={}, g2={}", g1.message, g2.message);
+}</code></pre>
+        <div class="code-output">Extension: Some("toml")
+Extension: Some("rs")
+g1=Hello, g2=Hi</div>
+      </div>
+
+      <p><strong>Common derives (<code>C-COMMON-TRAITS</code>):</strong> Eagerly implement <code>Debug</code> on almost every public type; add <code>Clone</code>, <code>PartialEq</code>, <code>Eq</code>, <code>Hash</code>, and <code>Default</code> where sensible; and always implement <code>Display</code> + <code>std::error::Error</code> on public error types.</p>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> When do you use <code>//!</code> instead of <code>///</code> in Rust doc comments?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Use <code>//!</code> to document the enclosing module or crate root; use <code>///</code> for the item directly following the comment.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Does a <code>to_</code> conversion method always allocate on the heap?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><strong>No.</strong> <code>to_</code> means borrowed-to-owned; for <code>Copy</code> types like <code>42_u32.to_le_bytes()</code>, it returns a stack-allocated <code>[u8; 4]</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What are the three cases where <code>get</code> is idiomatic in Rust?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Bounds-checked slice indexing (<code>slice::get</code>), map lookups (<code>HashMap::get</code>), and reading interior-mutable wrappers (<code>Cell::get</code>).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> How does <code>#[non_exhaustive]</code> protect library SemVer compatibility?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">External callers must add a wildcard <code>_ =&gt; ...</code> arm in <code>match</code> (and cannot build structs via literals), letting you add variants/fields without a breaking release.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Doc Comments</div>
+        <div class="ex-q">Which comment style documents the enclosing module or crate root in <code>cargo doc</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>///</code> line doc</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>//</code> plain note</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>//!</code> inner doc</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>/* */</code> block</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p><code>//!</code> attaches documentation to the enclosing module or crate root, while <code>///</code> documents the item immediately below it.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; RFC 430 Prefixes</div>
+        <div class="ex-q">Which conversion prefix indicates an owned-to-owned conversion that consumes <code>self</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>into_</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>as_</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>to_</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>get_</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>into_</code> moves ownership of <code>self</code> (e.g., <code>String::into_bytes</code>), often reusing the underlying buffer with zero extra allocation.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; to_ Allocation Myth</div>
+        <div class="ex-q">Why is it inaccurate to say every <code>to_</code> method performs a heap allocation?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>to_</code> always borrows.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>to_</code> uses static RAM.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>to_</code> consumes <code>self</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>to_le_bytes</code> is stack.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>to_</code> means borrowed-to-owned; for <code>Copy</code> types like <code>42_u32.to_le_bytes()</code>, it returns a stack-allocated <code>[u8; 4]</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Getter Naming</div>
+        <div class="ex-q">What is the idiomatic Rust getter signature for a private field <code>timeout: Duration</code> on <code>Client</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>pub fn get_timeout(&amp;self)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>pub fn timeout(&amp;self)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>pub fn fetch_timeout(&amp;self)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>pub fn read_timeout(&amp;self)</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Rust omits the <code>get_</code> prefix on simple field accessors, reserving <code>get</code> for fallible lookups (<code>slice::get</code>, <code>HashMap::get</code>) and <code>Cell::get</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; #[non_exhaustive]</div>
+        <div class="ex-q">What must external crates include when matching on a <code>#[non_exhaustive]</code> public enum?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>A wildcard <code>_</code> arm.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>An <code>unsafe</code> block.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>#[must_use]</code> marker.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>Default</code> trait impl.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Requiring a wildcard arm lets library authors add new enum variants in minor SemVer updates without breaking downstream callers.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Flexible Parameters</div>
+        <div class="ex-q">Your function only inspects a file path's extension without storing it. Which parameter type is best?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>String</code> (owned)</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>&amp;mut PathBuf</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>impl Into&lt;PathBuf&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>impl AsRef&lt;Path&gt;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>impl AsRef&lt;Path&gt;</code> accepts <code>&amp;str</code>, <code>String</code>, <code>Path</code>, and <code>PathBuf</code> as a free borrowed view with zero allocation.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Standard Doc Headers</div>
+        <div class="ex-q">Which documentation heading is mandatory when authoring a public <code>unsafe fn</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code># Performance</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code># Safety</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code># Internals</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code># Deprecated</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Every <code>unsafe fn</code> must document the exact invariants callers must uphold under a <code># Safety</code> section.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Domain Newtypes</div>
+        <div class="ex-q">What is the main advantage of wrapping <code>u16</code> in <code>pub struct Port(pub u16);</code> (<code>C-CUSTOM-TYPE</code>)?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Cuts RAM usage in half.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Skips bounds checking.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Stops swapped arguments.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Enables garbage collection.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Distinct newtypes let the compiler reject accidentally swapped primitive parameters at zero runtime cost.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="../day05/08-java-developers-concurrency-guide.html">&larr; Module 05: Java Concurrency</a>
+      <a href="index.html">Module 06 Hub (1/7 Live)</a>
+      <a href="index.html">Next: Topic 6.2 (Type System) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers design idiomatic, SemVer-safe Rust APIs with runnable doctests, RFC 430 naming, zero-cost newtypes, and ergonomic AsRef/Into boundaries.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
