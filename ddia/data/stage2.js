@@ -1305,5 +1305,146 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 3,
     "explanation": "Smearing spreads a leap-second adjustment gently across a day so clocks never step backward or emit <code>23:59:60</code>. <strong>Architect's Takeaway:</strong> Leap seconds retire in 2035, but smearing still protects legacy setups until then."
+  },
+  {
+    "id": "ddia_c10_m1",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "Why does linearizability by itself NOT prevent write skew in a hospital on-call scheduling app?",
+    "options": [
+      "Linearizability covers single objects, not multi-row txns",
+      "Linearizability allows lagging followers to return old reads",
+      "Linearizability requires multi-leader async replication always",
+      "Linearizability disables unique constraints on primary keys"
+    ],
+    "answerIndex": 0,
+    "explanation": "Write skew reads two rows and updates one; you need multi-object serializable isolation to prevent it. <strong>Architect's Takeaway:</strong> Linearizability is single-object recency; serializability is multi-object isolation."
+  },
+  {
+    "id": "ddia_c10_m2",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "A web server saves an uploaded video to storage and immediately posts a transcode job to a message queue. Why can the transcoder fail?",
+    "options": [
+      "Message queues strip checksums from large binary payloads",
+      "The queue may outpace async replication in file storage",
+      "TCP closes the storage socket before flushing the queue",
+      "Transcoders require Byzantine consensus on every frame"
+    ],
+    "answerIndex": 1,
+    "explanation": "Two communication channels (storage + queue) race each other; non-linearizable storage lets the fast queue trigger a stale/missing read. <strong>Architect's Takeaway:</strong> Guard cross-channel dependencies with linearizability or version tokens."
+  },
+  {
+    "id": "ddia_c10_m3",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "Look at the Dynamo quorum diagram (n=3, w=3, r=2). Why does Client B read stale 0 after Client A already returned 1?",
+    "options": [
+      "Quorum condition w+r > n fails when n equals three",
+      "Client A bypassed read repair and updated only R3",
+      "A returned 1 without repairing R2, so B hit {R2, R3}",
+      "Dynamo automatically prefers older values during writes"
+    ],
+    "answerIndex": 2,
+    "svg": "<svg viewBox=\"0 0 600 125\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dynamo quorum n=3 w=3 r=2 race where B reads stale 0\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"125\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"20\" y=\"16\" width=\"180\" height=\"24\" rx=\"3\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"110\" y=\"32\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">R1: x = 1 (updated)</text>\n  <rect x=\"20\" y=\"48\" width=\"180\" height=\"24\" rx=\"3\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"110\" y=\"64\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#b45309\">R2: x = 0 (stale)</text>\n  <rect x=\"20\" y=\"80\" width=\"180\" height=\"24\" rx=\"3\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"110\" y=\"96\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#b45309\">R3: x = 0 (stale)</text>\n  <rect x=\"240\" y=\"16\" width=\"335\" height=\"40\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"407\" y=\"40\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"#1c5b2a\">1. Client A reads {R1, R2} &#8658; returns 1</text>\n  <rect x=\"240\" y=\"66\" width=\"335\" height=\"40\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"407\" y=\"90\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"#a61b1b\">2. Client B (after A) reads {R2, R3} &#8658; 0</text>\n</svg>",
+    "explanation": "Without synchronous read repair before returning to A, overlapping quorums can still serve a stale value to a subsequent reader. <strong>Architect's Takeaway:</strong> Even with sync repair, LWW wall clocks break linearizability."
+  },
+  {
+    "id": "ddia_c10_m4",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "Why does modern multi-core CPU RAM sacrifice linearizability by default?",
+    "options": [
+      "Single-machine motherboards suffer frequent netsplits",
+      "L1/L2 caches cannot store 64-bit integer registers",
+      "RAM chips rely on NTP daemons for write ordering",
+      "Per-core caches boost speed unless fences are emitted"
+    ],
+    "answerIndex": 3,
+    "explanation": "Cores read from caches and buffer writes asynchronously for performance, requiring memory barriers for strict cross-core order. <strong>Architect's Takeaway:</strong> Dropping linearizability is often a performance choice, not a fault choice."
+  },
+  {
+    "id": "ddia_c10_m5",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "How does a Hybrid Logical Clock (HLC) improve on a basic Lamport clock?",
+    "options": [
+      "It tracks approx. wall time while staying monotonic/causal",
+      "It guarantees full linearizability across uncoupled shards",
+      "It detects concurrent writes using one counter per node",
+      "It eliminates the need for NTP on every server forever"
+    ],
+    "answerIndex": 0,
+    "explanation": "HLCs blend physical wall time with Lamport max-and-increment counters so range queries by date still work safely. <strong>Architect's Takeaway:</strong> CockroachDB uses HLCs for causal MVCC timestamps without atomic clocks."
+  },
+  {
+    "id": "ddia_c10_m6",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "What distinguishes a vector clock from a Lamport or hybrid logical clock?",
+    "options": [
+      "Vector clocks fit inside a single 32-bit integer always",
+      "Vector clocks detect concurrent vs. causal writes",
+      "Vector clocks enforce linearizable CAS without consensus",
+      "Vector clocks never require sending metadata on messages"
+    ],
+    "answerIndex": 1,
+    "explanation": "Keeping one counter per node lets you tell if two writes were concurrent (neither dominates), at the cost of O(N) metadata. <strong>Architect's Takeaway:</strong> Lamport/HLC order everything totally but lose concurrency detection."
+  },
+  {
+    "id": "ddia_c10_m7",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "Why does the default ZooKeeper read API differ from etcd v3's default read API?",
+    "options": [
+      "ZooKeeper runs Paxos while etcd runs multi-leader LWW",
+      "etcd serves stale follower reads unless sync is called",
+      "ZooKeeper reads can be stale; etcd reads are fresh",
+      "ZooKeeper stores data on disk only without RAM caching"
+    ],
+    "answerIndex": 2,
+    "explanation": "ZooKeeper guarantees linearizable writes, while reads can come from a lagging follower unless explicitly synced; etcd v3 does linearizable reads by default. <strong>Architect's Takeaway:</strong> Always verify read semantics, not just write consensus."
+  },
+  {
+    "id": "ddia_c10_m8",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "What practical problem did the FLP impossibility theorem highlight, and how do Raft/Paxos get around it?",
+    "options": [
+      "Two nodes can never exchange packets over Ethernet",
+      "Safety must be dropped whenever a single disk fails",
+      "Byzantine traitors break every hash-based checksum",
+      "Async consensus can stall; timeouts help"
+    ],
+    "answerIndex": 3,
+    "explanation": "FLP forbids guaranteed termination in a deterministic pure-async model with no clocks; real protocols use timeouts to suspect dead leaders. <strong>Architect's Takeaway:</strong> FLP explains why timeouts are built into consensus, not why it fails."
+  },
+  {
+    "id": "ddia_c10_m9",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "Why are random UUIDv4 primary keys suboptimal when you need to sort chat messages by creation order?",
+    "options": [
+      "Random order reveals nothing about creation time",
+      "They require a central leader RPC before every insert",
+      "They wrap around after exactly four billion messages",
+      "They cannot be generated inside mobile offline clients"
+    ],
+    "answerIndex": 0,
+    "explanation": "UUIDv4 needs zero coordination and avoids collisions, but its random bits give zero causal or chronological order. <strong>Architect's Takeaway:</strong> Pick UUIDv7/HLC/TSO when chronological ordering matters."
+  },
+  {
+    "id": "ddia_c10_m10",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Medium",
+    "question": "How do systems like TiDB/TiKV scale a single-node Timestamp Oracle (TSO) without fsyncing on every ID request?",
+    "options": [
+      "They shard the counter across regions with odd/even rules",
+      "They persist/replicate a batch of IDs, then serve from RAM",
+      "They disable durability and restart counters at 0 on crash",
+      "They derive IDs locally from each client's wall clock"
+    ],
+    "answerIndex": 1,
+    "explanation": "Allocating and replicating ID batches lets the TSO serve thousands of linearizable IDs per second from RAM; skipping unused IDs on crash is harmless. <strong>Architect's Takeaway:</strong> Gaps are fine; duplicates or inversions are not."
   }
 ];

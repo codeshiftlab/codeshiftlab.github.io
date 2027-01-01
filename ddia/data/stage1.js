@@ -1292,5 +1292,146 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 0,
     "explanation": "Enterprise nodes belong to one organization (honest but unreliable), and running identical code means a single bug hits every node at once. <strong>Architect's Takeaway:</strong> Use auth, firewalls, checksums, and input validation instead of full BFT inside a datacenter."
+  },
+  {
+    "id": "ddia_c10_e1",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "What is the core intuition behind linearizability in a replicated database?",
+    "options": [
+      "Every transaction groups multiple shards inside one lock",
+      "Replicas converge slowly using background anti-entropy jobs",
+      "The system acts like one atomic copy with fresh reads",
+      "Clients resolve conflicting writes using local timestamps"
+    ],
+    "answerIndex": 2,
+    "explanation": "Linearizability (strong/atomic/external consistency) makes replicated data look like a single up-to-date copy where operations apply atomically. <strong>Architect's Takeaway:</strong> It is primarily a recency guarantee on one object."
+  },
+  {
+    "id": "ddia_c10_e2",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "Look at the timeline diagram. Client C's write is still running when A reads 1, and B starts reading afterward. Why is B returning 0 illegal?",
+    "options": [
+      "B started after A saw 1, so reads cannot flip backward",
+      "Concurrent reads during a write must always return 1",
+      "Client C must finish before Client A is allowed to read",
+      "Only one client may poll a register at the same time"
+    ],
+    "answerIndex": 0,
+    "svg": "<svg viewBox=\"0 0 600 125\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Linearizability timeline showing B reading 0 after A read 1\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"125\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"90\" y=\"18\" width=\"440\" height=\"24\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"310\" y=\"34\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#003366\">Client C: Write(x, 1)  [still running]</text>\n  <rect x=\"130\" y=\"54\" width=\"120\" height=\"24\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"190\" y=\"70\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">A: Read(x) &#8658; 1</text>\n  <rect x=\"310\" y=\"88\" width=\"130\" height=\"24\" rx=\"4\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"375\" y=\"104\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#a61b1b\">B: Read(x) &#8658; 0</text>\n  <line x1=\"250\" y1=\"66\" x2=\"310\" y2=\"100\" stroke=\"#a61b1b\" stroke-width=\"1.6\" stroke-dasharray=\"3 2\"/>\n</svg>",
+    "explanation": "Once A's read returns 1, the atomic flip from 0 to 1 has already occurred; any later read must also return 1. <strong>Architect's Takeaway:</strong> Linearization points must strictly move left to right."
+  },
+  {
+    "id": "ddia_c10_e3",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "Which replication model is never linearizable by design?",
+    "options": [
+      "Single-leader replication with synchronous leader reads",
+      "Multi-leader replication with async concurrent writes",
+      "Raft-backed single-shard replication with quorum reads",
+      "Zab-backed coordination service with leader read checks"
+    ],
+    "answerIndex": 1,
+    "explanation": "Multi-leader setups accept writes independently on separate leaders and replicate asynchronously, producing conflicting histories. <strong>Architect's Takeaway:</strong> Use multi-leader for latency/offline availability, not linearizability."
+  },
+  {
+    "id": "ddia_c10_e4",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "Which combination defines 'strict serializability' (strong-1SR)?",
+    "options": [
+      "Read committed isolation plus asynchronous replication",
+      "Snapshot isolation plus last-write-wins wall clocks",
+      "Eventual consistency plus quorum read repair checks",
+      "Serializability plus linearizability together"
+    ],
+    "answerIndex": 3,
+    "explanation": "Strict serializability pairs multi-object serializable isolation with real-time linearizable recency (as in Spanner and FoundationDB). <strong>Architect's Takeaway:</strong> Serializability alone still permits stale reads."
+  },
+  {
+    "id": "ddia_c10_e5",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "Why is the popular summary 'CAP: pick two of three' considered misleading?",
+    "options": [
+      "Network partitions happen regardless; you choose C or A",
+      "Availability and consistency can never both work together",
+      "Partition tolerance is only needed in single-node stores",
+      "CAP applies only to SQL databases with foreign keys"
+    ],
+    "answerIndex": 0,
+    "explanation": "Partitions are faults, not a toggle you turn off. On healthy networks you get both C and A; during a partition you pick C or A. <strong>Architect's Takeaway:</strong> Focus on exact guarantees and latency budgets, not CAP slogans."
+  },
+  {
+    "id": "ddia_c10_e6",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "How is a Lamport timestamp represented on each node?",
+    "options": [
+      "A 128-bit random UUID generated without any counters",
+      "A (counter, node ID) pair ordered by counter then ID",
+      "An array storing one integer for every cluster node",
+      "A GPS-synced UTC timestamp rounded to whole seconds"
+    ],
+    "answerIndex": 1,
+    "explanation": "Lamport timestamps pair an incrementing logical counter with a unique node ID to break ties cleanly. <strong>Architect's Takeaway:</strong> Compact and causally ordered among communicating nodes, without clock hardware."
+  },
+  {
+    "id": "ddia_c10_e7",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "Which consensus property is a liveness property rather than a safety property?",
+    "options": [
+      "Uniform agreement (no two nodes decide differently)",
+      "Integrity (a node never changes its decided value)",
+      "Termination (nodes eventually decide a value)",
+      "Validity (any decided value was proposed by a node)"
+    ],
+    "answerIndex": 2,
+    "explanation": "Termination includes 'eventually' and requires a healthy majority quorum; the other three are safety properties that hold even during major outages. <strong>Architect's Takeaway:</strong> Safety never breaks; liveness pauses until a majority returns."
+  },
+  {
+    "id": "ddia_c10_e8",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "What are ZooKeeper, etcd, and Consul primarily built to store?",
+    "options": [
+      "Terabytes of user analytics logs and Parquet cold files",
+      "High-volume clickstream events at millions per second",
+      "Full-text search indexes across large document corpora",
+      "Small, slow-changing metadata like leases and leaders"
+    ],
+    "answerIndex": 3,
+    "explanation": "Coordination services hold small in-memory consensus-backed state (locks, shard assignments, leader IDs), not bulk application data. <strong>Architect's Takeaway:</strong> Keep consensus clusters small (3 or 5 nodes) and focused on coordination."
+  },
+  {
+    "id": "ddia_c10_e9",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "What does a ZooKeeper 'observer' node do?",
+    "options": [
+      "Replicates the log for reads without voting in quorums",
+      "Replaces crashed leaders immediately without an election",
+      "Assigns global TrueTime intervals using atomic clocks",
+      "Rejects stale client writes using Raft term numbers"
+    ],
+    "answerIndex": 0,
+    "explanation": "Observers scale read throughput and availability (e.g., service discovery) without adding voting latency to consensus quorums. <strong>Architect's Takeaway:</strong> Observer reads may be stale, which is fine for cached discovery."
+  },
+  {
+    "id": "ddia_c10_e10",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Easy",
+    "question": "In the PACELC principle, what trade-off does the 'ELC' part describe?",
+    "options": [
+      "During a partition, choosing epochs over logical clocks",
+      "Without partitions, choosing low latency vs. consistency",
+      "On single nodes, choosing encryption over lock contention",
+      "Across shards, choosing event sourcing over log compaction"
+    ],
+    "answerIndex": 1,
+    "explanation": "PACELC says: during Partition (P), choose A or C; Else (E, normal operation), choose Latency (L) vs. Consistency (C). <strong>Architect's Takeaway:</strong> Most systems weaken consistency for everyday speed, not just partitions."
   }
 ];

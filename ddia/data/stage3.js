@@ -1309,5 +1309,147 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 1,
     "explanation": "TCP/UDP checksums occasionally miss corrupted packets, and rogue NTP servers happen, so pragmatic checks catch accidental corruption cheaply. <strong>Architect's Takeaway:</strong> Defend against bugs and hardware glitches without paying full BFT cost."
+  },
+  {
+    "id": "ddia_c10_h1",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "Look at the private-photo leak diagram. Why can a stranger see the photo while the account appears public under HLC timestamps?",
+    "options": [
+      "Photos DB never saw Accounts DB's higher counter value",
+      "MVCC snapshot isolation allows dirty uncommitted writes",
+      "HLC always rounds timestamps down to the nearest minute",
+      "UUIDv7 collisions caused both records to share one key"
+    ],
+    "answerIndex": 0,
+    "svg": "<svg viewBox=\"0 0 600 120\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Accounts DB private at 105, Photos DB upload at 102, stranger reads 103\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"120\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"20\" y=\"20\" width=\"170\" height=\"44\" rx=\"5\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"105\" y=\"38\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#003366\">1. Set Private</text>\n  <text x=\"105\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Accounts ts = 105</text>\n  <rect x=\"215\" y=\"20\" width=\"170\" height=\"44\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"300\" y=\"38\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#b45309\">2. Upload Photo</text>\n  <text x=\"300\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Photos ts = 102</text>\n  <rect x=\"410\" y=\"20\" width=\"170\" height=\"44\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"495\" y=\"38\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#a61b1b\">3. Stranger Reads</text>\n  <text x=\"495\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Snapshot ts = 103</text>\n  <text x=\"300\" y=\"96\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10\" font-weight=\"700\" fill=\"#a61b1b\">Sees photo (102 &lt; 103) while account appears public (105 &gt; 103)</text>\n</svg>",
+    "explanation": "Because the two shards did not communicate, Photos DB assigned a lower counter (102) than Accounts DB (105), violating real-time linearizable order. <strong>Architect's Takeaway:</strong> Logical clocks cannot order events across uncoupled channels."
+  },
+  {
+    "id": "ddia_c10_h2",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "Why does atomic fetch-and-add have a consensus number of only 2, while CAS and shared logs have infinity?",
+    "options": [
+      "Fetch-and-add overflows 64-bit integers after two nodes",
+      "With 3+ nodes, losers cannot tell who won if 0 crashes",
+      "CAS uses weaker safety guarantees than fetch-and-add",
+      "Shared logs require atomic clocks in every datacenter"
+    ],
+    "answerIndex": 1,
+    "explanation": "If the node reading 0 crashes before broadcasting its ID, the remaining 2+ nodes know they lost but cannot agree on which peer won. <strong>Architect's Takeaway:</strong> Only CAS or shared logs solve general N-node consensus."
+  },
+  {
+    "id": "ddia_c10_h3",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "Look at the Raft overlapping quorum diagram. What does node N3's overlap between Round 1 and Round 2 guarantee?",
+    "options": [
+      "N3 automatically forwards all client writes to N1 faster",
+      "N3 encrypts log entries before writing them to disk",
+      "Round 2 detects if a newer term leader was elected",
+      "The cluster stays writable even if N1, N2, and N4 die"
+    ],
+    "answerIndex": 2,
+    "svg": "<svg viewBox=\"0 0 600 120\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Five-node cluster with overlapping leader election quorum and append quorum\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"120\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"20\" y=\"20\" width=\"255\" height=\"80\" rx=\"6\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"147\" y=\"42\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Election Quorum (Term 5)</text>\n  <text x=\"147\" y=\"70\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"#003366\">{ N1,  N2,  N3 }</text>\n  <rect x=\"325\" y=\"20\" width=\"255\" height=\"80\" rx=\"6\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"452\" y=\"42\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10\" font-weight=\"700\" fill=\"#1c5b2a\">Append Quorum</text>\n  <text x=\"452\" y=\"70\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"#1c5b2a\">{ N3,  N4,  N5 }</text>\n  <rect x=\"262\" y=\"46\" width=\"76\" height=\"28\" rx=\"14\" fill=\"#1c5b2a\"/>\n  <text x=\"300\" y=\"64\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#fff\">N3</text>\n</svg>",
+    "explanation": "Because any two majority quorums share at least one voter (N3), an old leader cannot append entries without discovering a newer epoch. <strong>Architect's Takeaway:</strong> Quorum intersection is the backbone of split-brain prevention."
+  },
+  {
+    "id": "ddia_c10_h4",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "How does Raft differ from Paxos when electing a new leader after the old leader crashes?",
+    "options": [
+      "Raft requires all nodes to vote yes, like classic 2PC",
+      "Paxos forbids leaders from ever resigning on timeout",
+      "Raft skips quorum replication once a leader is elected",
+      "Raft checks log freshness; Paxos catches up after"
+    ],
+    "answerIndex": 3,
+    "explanation": "Raft only elects candidates whose log is at least as fresh as a majority; Paxos allows any node to win, then syncs committed entries before appending. <strong>Architect's Takeaway:</strong> Both protect committed log entries across failovers."
+  },
+  {
+    "id": "ddia_c10_h5",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "How do consensus voting rounds differ from classic two-phase commit (2PC)?",
+    "options": [
+      "Consensus needs a quorum; 2PC needs every yes vote",
+      "Consensus aborts if one node dies; 2PC always commits",
+      "2PC elects new coordinators automatically on timeout",
+      "Consensus forbids any node from starting a new election"
+    ],
+    "answerIndex": 0,
+    "explanation": "In consensus, any node may start an election and a majority quorum suffices; in 2PC, only the coordinator polls and one crash blocks commit. <strong>Architect's Takeaway:</strong> Consensus is fault-tolerant; classic 2PC is not."
+  },
+  {
+    "id": "ddia_c10_h6",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "Why does enabling Kafka's 'unclean leader election' put your cluster outside consensus guarantees?",
+    "options": [
+      "It forces producers to switch from TCP to raw UDP",
+      "A lagging replica can overwrite committed logs",
+      "It disables TLS certificates on broker connections",
+      "It turns single-partition topics into multi-leader"
+    ],
+    "answerIndex": 1,
+    "explanation": "Promoting an out-of-date replica trades safety for availability, risking silent truncation of previously acknowledged entries. <strong>Architect's Takeaway:</strong> Never enable unclean leader election if losing committed writes is unacceptable."
+  },
+  {
+    "id": "ddia_c10_h7",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "What does the Attiya-Welch theorem prove about the speed of linearizable reads and writes?",
+    "options": [
+      "Linearizable reads can always complete in one local hop",
+      "Adding more replicas lowers linearizable write latency",
+      "Latency is bounded below by network delay uncertainty",
+      "Clock skew can always be fixed by doubling TCP buffers"
+    ],
+    "answerIndex": 2,
+    "explanation": "Even when zero partitions exist, linearizability inevitably pays latency proportional to the network's delay uncertainty. <strong>Architect's Takeaway:</strong> No clever algorithm can outrun jitter for linearizability."
+  },
+  {
+    "id": "ddia_c10_h8",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "How does Raft's 'pre-vote' extension help in clusters with one flaky network link?",
+    "options": [
+      "It replaces majority quorums with a single dictator node",
+      "It compresses log entries using columnar encoding",
+      "It removes the need for persistent term numbers on disk",
+      "It stops isolated nodes from bumping terms and flapping"
+    ],
+    "answerIndex": 3,
+    "explanation": "Before incrementing its term and forcing the healthy leader to step down, a candidate checks if a majority would even grant a vote. <strong>Architect's Takeaway:</strong> Pre-vote prevents partial-partition election storms."
+  },
+  {
+    "id": "ddia_c10_h9",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "How do you convert a working single-value consensus algorithm into a shared log (total order broadcast)?",
+    "options": [
+      "Run one consensus instance per numbered log slot",
+      "Use random UUIDv4 keys and sort entries alphabetically",
+      "Send every write over UDP multicast without retries",
+      "Store all entries in one un-replicated RAM queue"
+    ],
+    "answerIndex": 0,
+    "explanation": "Each log slot runs consensus to pick one entry; once all prior slots are decided, entries are delivered in strict identical order everywhere. <strong>Architect's Takeaway:</strong> Multi-Paxos applies this exact slot-by-slot idea."
+  },
+  {
+    "id": "ddia_c10_h10",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Hard",
+    "question": "Why does atomic commitment differ slightly from standard single-value consensus in its validity property?",
+    "options": [
+      "Atomic commit lets any node pick null on timeout",
+      "Commit requires all yes votes; one abort forces abort",
+      "Atomic commit ignores participant crashes completely",
+      "Standard consensus requires every single node to agree"
+    ],
+    "answerIndex": 1,
+    "explanation": "Standard consensus may decide any proposed value; atomic commit must abort if even one participant voted to abort (and adds nontriviality). <strong>Architect's Takeaway:</strong> Despite that twist, both problems are equivalent."
   }
 ];

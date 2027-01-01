@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 10: Consistency and Consensus &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 10</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=10">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 10;
+    window.CHAPTER_META = {
+      titleHtml: 'Consistency and <span class="accent">Consensus</span>',
+      intro: "Linearizability (the single-copy recency guarantee), linearizability vs. serializability and strict serializability, cross-channel races, why Dynamo quorums (w+r>n) still break linearizability, CAP/PACELC and the Attiya-Welch latency cost, distributed ID generators, Lamport and Hybrid Logical Clocks, linearizable TSO vs. TrueTime, FLP impossibility, equivalence of CAS/shared logs/atomic commit, Raft/Paxos/Zab in practice, and coordination services (ZooKeeper, etcd, Consul).",
+      prevHref: "ch09-trouble-with-distributed-systems.html",
+      prevLabel: "Chapter 09: Distributed Systems",
+      appendixTitle: "Chapter 10 Quick Reference: Consistency, IDs &amp; Consensus Matrix",
+      appendixLead: "Match each requirement (recency, causal order, uniqueness, failover) to the right guarantee and coordination tool.",
+      appendixHtml: `
+        <h4>1. Guarantee Comparison Matrix</h4>
+        <table class="guide-table">
+          <tr><th>Model / Primitive</th><th>Scope</th><th>Recency?</th><th>Consensus Number</th><th>Typical Use</th></tr>
+          <tr><td><strong>Linearizability</strong></td><td>Single register</td><td>Yes</td><td>N/A (read/write)</td><td>Leader leases, cross-channel safety</td></tr>
+          <tr><td><strong>Serializability</strong></td><td>Multi-object txns</td><td>Not required</td><td>N/A (isolation)</td><td>Anomaly-free DB transactions</td></tr>
+          <tr><td><strong>Strict Serializability</strong></td><td>Multi-object + real-time</td><td>Yes</td><td>N/A (both)</td><td>Spanner, FoundationDB</td></tr>
+          <tr><td><strong>Fetch-and-Add</strong></td><td>Counter increment</td><td>If linearizable</td><td><strong>2 only</strong></td><td>ID generation (not general locks)</td></tr>
+          <tr><td><strong>CAS / Shared Log / Commit</strong></td><td>Arbitrary nodes</td><td>Yes</td><td><strong>&#8734; (full)</strong></td><td>Locks, Raft/Paxos/Zab, etcd, ZooKeeper</td></tr>
+        </table>
+
+        <h4>2. Quick etcd / Coordination Checks</h4>
+        <pre><code># Inspect cluster leader, Raft term, and health (etcd v3):
+etcdctl endpoint status --write-out=table
+etcdctl endpoint health
+
+# Compare linearizable read (default) vs. stale serializable read:
+etcdctl get /config/leader --consistency=l
+etcdctl get /config/leader --consistency=s</code></pre>
+
+        <div class="guide-tip"><strong>Practical Default:</strong> Do not roll your own consensus across hundreds of app servers. Keep a small 3- or 5-node coordination service (etcd/ZooKeeper) for leases, fencing tokens, and leader election, and use caching or observers for high-read service discovery.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=22"></script>
+  <script src="data/stage1.js?v=15"></script>
+  <script src="data/stage2.js?v=15"></script>
+  <script src="data/stage3.js?v=15"></script>
+  <script src="data/stage4.js?v=15"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

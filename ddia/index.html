@@ -378,7 +378,7 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 370 practice questions
+      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 410 practice questions
         written as a companion while reading the book. Feel free to use it alongside your own copy.
       </p>
     </div>
@@ -388,7 +388,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>9 of 14 chapters live &middot; 370 quiz questions</span>
+    <span>10 of 14 chapters live &middot; 410 quiz questions</span>
     <span
       style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial
       personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a
@@ -507,16 +507,20 @@
       },
       {
         num: "10",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "Consistency and Consensus",
-        desc: "Linearizability, total order broadcast, two-phase commit, and why Raft and consensus protocols exist.",
-        pills: ["Linearizability", "Raft", "2PC", "Total Order"]
+        desc: "Linearizability, strict serializability, Dynamo quorum traps, CAP/PACELC, ID generators, Lamport & Hybrid Logical Clocks, FLP impossibility, CAS/shared-log/atomic-commit equivalence, Raft/Paxos/Zab, and ZooKeeper/etcd/Consul.",
+        pills: ["Linearizability", "Lamport & HLC", "Raft & Paxos", "etcd / ZooKeeper"],
+        labPill: "etcd Checks",
+        href: "ch10-consistency-and-consensus.html",
+        quizHref: "ch10-consistency-and-consensus.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "11",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Batch Processing",
         desc: "Daily and hourly clinical alert rollups without hurting live OLTP feed reads.",
         pills: ["Batch Jobs", "Rollups", "OLTP Protection"]

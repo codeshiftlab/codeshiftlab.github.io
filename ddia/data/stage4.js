@@ -1292,5 +1292,145 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "As DDIA Chapter 9 concludes, keeping a solvable problem on one machine avoids network faults, clock skew, pauses, and consensus overhead. <strong>Architect's Takeaway:</strong> Distribute for fault tolerance, geographic latency, or hard scale limits, not habit."
+  },
+  {
+    "id": "ddia_c10_v1",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "You need a distributed lock service across 500 app servers. Should you run Raft directly across all 500 nodes?",
+    "options": [
+      "No; outsource locks to a 3- or 5-node coordination service",
+      "Yes; 500 voting nodes make quorum commits much faster",
+      "Yes; Raft throughput scales linearly with voting node count",
+      "No; use multi-leader LWW instead of consensus for locks"
+    ],
+    "answerIndex": 0,
+    "explanation": "Adding voters enlarges the quorum and slows every operation. Run consensus on 3–5 dedicated nodes (etcd/ZooKeeper) and have 500 clients coordinate through them. <strong>Architect's Takeaway:</strong> Consensus scales coordination fan-out via small quorums, not huge ones."
+  },
+  {
+    "id": "ddia_c10_v2",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "A consensus-backed DB uses Raft for writes, yet a client reads directly from the leader's local memory without a quorum check. What can go wrong?",
+    "options": [
+      "Nothing; Raft guarantees an old leader always crashes fast",
+      "A partitioned ex-leader can serve stale linearizable reads",
+      "The follower log immediately truncates committed writes",
+      "Term numbers reset backward to zero on the old leader"
+    ],
+    "answerIndex": 1,
+    "explanation": "If a new leader was elected elsewhere while the old leader stayed paused or partitioned, reading locally returns stale data, breaking linearizability. <strong>Architect's Takeaway:</strong> Linearizable reads need a quorum heartbeat/read-index check (or safe lease)."
+  },
+  {
+    "id": "ddia_c10_v3",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "Why does Spanner's TrueTime achieve globally linearizable IDs without a single-node TSO bottleneck?",
+    "options": [
+      "It routes every write through one master node in Iowa",
+      "It disables snapshot isolation across different regions",
+      "It commit-waits out bounded clock uncertainty intervals",
+      "It uses random tiebreakers whenever two regions collide"
+    ],
+    "answerIndex": 2,
+    "explanation": "Waiting out [earliest, latest] ensures non-overlapping intervals across regions with zero cross-region round trips for timestamp assignment. <strong>Architect's Takeaway:</strong> Tight hardware clocks swap coordination RPCs for short local waits."
+  },
+  {
+    "id": "ddia_c10_v4",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "If you have a fault-tolerant linearizable ID generator, why can't you safely build a unique username registry without consensus?",
+    "options": [
+      "Usernames require 128-bit UUIDv4 storage on every shard",
+      "Linearizable IDs can repeat values after a server reboot",
+      "SQL UNIQUE indexes only work on single-node databases",
+      "A node cannot tell if a silent peer holds a lower ID"
+    ],
+    "answerIndex": 3,
+    "explanation": "Without hearing from every node that might have generated a smaller ID, deciding the winner blocks on any crash. <strong>Architect's Takeaway:</strong> Enforcing hard uniqueness needs consensus (or CAS), not just ordered IDs."
+  },
+  {
+    "id": "ddia_c10_v5",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "How can you turn a fault-tolerant linearizable CAS register (initially null) into single-value consensus?",
+    "options": [
+      "Each node runs CAS(null, proposal); stored value wins",
+      "Each node increments the register using fetch-and-add",
+      "Each node overwrites the register with its wall clock",
+      "Each node reads the register twice and keeps the min"
+    ],
+    "answerIndex": 0,
+    "explanation": "Exactly one CAS from null succeeds; every node sees the winning non-null value and decides it permanently. <strong>Architect's Takeaway:</strong> CAS and single-value consensus are directly interchangeable."
+  },
+  {
+    "id": "ddia_c10_v6",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "In a cross-region consensus setup with high WAN jitter, why can too-short election timeouts destroy availability?",
+    "options": [
+      "They shrink the quorum from majority to unanimity",
+      "Constant false elections starve useful log appends",
+      "They convert Raft automatically into leaderless EPaxos",
+      "They permanently corrupt ZooKeeper ephemeral nodes"
+    ],
+    "answerIndex": 1,
+    "explanation": "Excessive jitter triggers spurious elections continuously, leaving the cluster busy electing leaders instead of processing writes. <strong>Architect's Takeaway:</strong> Size election timeouts well above observed WAN tail jitter."
+  },
+  {
+    "id": "ddia_c10_v7",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "A Dynamo-style leaderless store enables synchronous read repair on reads AND reads a quorum before every write using logical timestamps. Can it now offer linearizable CAS?",
+    "options": [
+      "Yes, because synchronous read repair implies consensus",
+      "Yes, as long as NTP keeps skew below 5 milliseconds",
+      "No; linearizable CAS still requires a consensus protocol",
+      "No; only single-shard B-tree stores can support CAS"
+    ],
+    "answerIndex": 2,
+    "explanation": "Quorum read-repair + pre-write read can achieve linearizable Read/Write registers, but atomic read-modify-write CAS still requires consensus. <strong>Architect's Takeaway:</strong> Do not approximate distributed CAS on leaderless quorums."
+  },
+  {
+    "id": "ddia_c10_v8",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "Why is using consensus-backed linearizable reads for microservice service discovery often considered overkill?",
+    "options": [
+      "IP addresses require strong serializable multi-key txns",
+      "Service registries cannot run on 3-node etcd clusters",
+      "DNS forbids caching TTL values shorter than one hour",
+      "Discovery favors speed and availability; stale cache is OK"
+    ],
+    "answerIndex": 3,
+    "explanation": "If a cached IP is dead, the client simply retries and refreshes; making every lookup wait on a quorum hurts availability and latency unnecessarily. <strong>Architect's Takeaway:</strong> Cache discovery aggressively via TTL or observers."
+  },
+  {
+    "id": "ddia_c10_v9",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "What happens in a Raft cluster of 5 nodes if a network partition isolates 2 nodes (including the old leader) from the other 3?",
+    "options": [
+      "The 3-node side elects a new term leader; 2-node halts",
+      "Both sides elect leaders and merge logs automatically",
+      "All 5 nodes shut down to protect safety invariants",
+      "The 2-node side keeps serving writes with the old leader"
+    ],
+    "answerIndex": 0,
+    "explanation": "Only the majority side (3 of 5) can form a quorum; the minority side (2 of 5) cannot append new entries or confirm leadership. <strong>Architect's Takeaway:</strong> Minority isolation halts progress while preserving safety."
+  },
+  {
+    "id": "ddia_c10_v10",
+    "topic": "Ch. 10: Consistency & Consensus",
+    "grade": "Very Hard",
+    "question": "A sharded strongly consistent DB uses one Raft log per shard rather than one global log. What is the main trade-off?",
+    "options": [
+      "Single-shard reads lose linearizability completely",
+      "Throughput scales, but cross-shard txns need extra sync",
+      "Each shard can no longer elect leaders automatically",
+      "Fencing tokens stop increasing within individual shards"
+    ],
+    "answerIndex": 1,
+    "explanation": "Per-shard consensus logs scale independently for single-shard operations, while cross-shard snapshots/serializable txns require extra coordination (e.g., 2PC/TrueTime). <strong>Architect's Takeaway:</strong> Keep hot transactions single-shard whenever possible."
   }
 ];
