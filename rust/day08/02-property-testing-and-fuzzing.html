@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 8.2: Property-Based Testing &amp; Fuzzing &middot; Module 08</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 08</a>
+        <span>&middot;</span>
+        <span>Topic 8.2</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 08 &middot; Topic 8.2 of 8.4 &middot; Beyond Hard-Coded Examples</div>
+      <h1>Property Testing &amp; <span class="accent">Fuzzing</span></h1>
+      <p class="hero-intro">Finding edge cases you never thought to write down: moving from Java <strong>jqwik</strong> to Rust's <code>proptest</code> (strategies, <code>prop_assert_eq!</code>, automatic shrinking, and <code>proptest-regressions/</code>), plus coverage-guided parser hardening with <code>cargo-fuzz</code> (<code>libFuzzer</code>, <code>#![no_main]</code>, <code>fuzz_target!</code>, <code>arbitrary::Arbitrary</code>, <code>tmin</code>/<code>cmin</code>).</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 8.2</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Example vs. Property vs. Fuzz</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>proptest &amp; Shrinking Workflow</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>3 Classic Properties (Live Demo)</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>cargo-fuzz (libFuzzer) Hardening</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Unit Tests vs. <code>proptest</code> vs. <code>cargo-fuzz</code></h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Approach</th><th>Input Source</th><th>Best For</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Unit Test</strong></td><td>Hand-picked golden examples</td><td>Known business rules &amp; edge cases</td></tr>
+            <tr><td><strong><code>proptest</code> (Java jqwik)</strong></td><td>Randomized strategies + shrinking</td><td>Round-trip, idempotence &amp; math invariants</td></tr>
+            <tr><td><strong><code>cargo-fuzz</code> (libFuzzer)</strong></td><td>Coverage-guided byte mutation</td><td>Untrusted parsers (HL7, JSON, protobuf)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. <code>proptest</code>: Strategies, Shrinking &amp; Regressions</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-proptest">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: How proptest Finds Minimal Bugs</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Generate</button>
+          <button type="button" class="stepper-btn" role="tab">2. Shrink</button>
+          <button type="button" class="stepper-btn" role="tab">3. Persist Seed</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="proptest runs hundreds of random inputs from strategies declared inside the proptest! macro">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">STEP 1: STRATEGY GENERATION</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">fn prop_len(ref s in "[a-z]{1,10}")</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">prop_assert_eq!(s.len(), s.chars().count());</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Use prop_assert_eq! (returns Result)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Why <code>prop_assert_eq!</code>:</strong> Unlike panicking <code>assert_eq!</code>, proptest assertions return a failure <code>Result</code> so the shrinking engine can run cleanly.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="When a property fails on a noisy input, proptest shrinks it down to the minimal failing counterexample">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#85450b">STEP 2: AUTOMATIC SHRINKING</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ff9f9a">Fail 1: "xQ9!|a\b\\k" (len 10)</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">Shrunk: "\E\" (minimal reproducer!)</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Turns noisy failures into 1-line bugs</text>
+            </svg>
+            <div class="stepper-caption"><strong>Minimal counterexample:</strong> Shrinking systematically simplifies the failing input until no smaller version fails.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="proptest writes failing seeds to proptest-regressions/ to commit to git and replay first">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#185227">STEP 3: proptest-regressions/</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">Saves failing seed beside Cargo.toml</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c6b3f">Replayed BEFORE new random cases!</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Commit proptest-regressions/ to git</text>
+            </svg>
+            <div class="stepper-caption"><strong>Never lose a bug:</strong> Every discovered failure becomes a deterministic regression test replayed on every <code>cargo test</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Generate &#8594; Shrink &#8594; Replay</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Typical proptest! block (add proptest to dev-dependencies)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use proptest::prelude::*;
+
+proptest! {
+    #[test]
+    fn ascii_len_matches_chars(ref s in "[a-z]{1,10}") {
+        prop_assert_eq!(s.len(), s.chars().count());
+    }
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Three Classic Properties (Runnable Demo)</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <ul>
+        <li><strong>Round-trip:</strong> <code>decode(encode(x)) == x</code> (codecs, escaping, serialization).</li>
+        <li><strong>Idempotence:</strong> <code>f(f(x)) == f(x)</code> (normalization, sorting, trimming).</li>
+        <li><strong>No-panic / structural invariant:</strong> output length bounds, sorted order, or valid UTF-8 on arbitrary inputs.</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> HL7-style escape round-trip &amp; idempotence (verified rustc 1.100.0 --edition 2024)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn escape_field(s: &amp;str) -&gt; String {
+    s.replace('\\', "\\E\\").replace('|', "\\F\\")
+}
+
+fn unescape_field(s: &amp;str) -&gt; String {
+    s.replace("\\F\\", "|").replace("\\E\\", "\\")
+}
+
+fn normalize_ws(s: &amp;str) -&gt; String {
+    s.split_whitespace().collect::&lt;Vec&lt;_&gt;&gt;().join(" ")
+}
+
+fn main() {
+    let samples = ["PID|1", "a\\b|c", "plain", "  HL7   v2  "];
+    for s in samples {
+        // 1. Round-trip: decode(encode(x)) == x
+        assert_eq!(unescape_field(&amp;escape_field(s)), s);
+        // 2. Idempotence: f(f(x)) == f(x)
+        let n = normalize_ws(s);
+        assert_eq!(normalize_ws(&amp;n), n);
+    }
+    println!("All {} samples passed round-trip &amp; idempotence checks!", samples.len());
+}</code></pre>
+        <div class="code-output">All 4 samples passed round-trip &amp; idempotence checks!</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Coverage-Guided Fuzzing with <code>cargo-fuzz</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-fuzz">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: cargo-fuzz (libFuzzer)</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Coverage Loop</button>
+          <button type="button" class="stepper-btn" role="tab">2. Harness Rules</button>
+          <button type="button" class="stepper-btn" role="tab">3. Artifacts &amp; tmin</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="libFuzzer mutates bytes, tracks new branch coverage, and keeps interesting inputs in corpus/">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">COVERAGE-GUIDED FEEDBACK LOOP</text>
+              <rect x="24" y="62" width="110" height="44" rx="6" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="79" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c4980">Mutate &amp;[u8]</text>
+              <rect x="155" y="62" width="110" height="44" rx="6" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#85450b">New branch?</text>
+              <rect x="286" y="62" width="110" height="44" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="341" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">Save corpus/</text>
+              <text x="210" y="144" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Requires nightly + Unix (x86_64 / arm64)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Smart mutation:</strong> Unlike blind random input, libFuzzer keeps bytes that unlock new code branches and mutates from there.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Fuzz targets require #![no_main], fuzz_target!, determinism, and optional arbitrary::Arbitrary for structured inputs">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">HARNESS RULES (fuzz_target!)</text>
+              <rect x="24" y="58" width="372" height="72" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="36" y="77" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">1. #![no_main] (libFuzzer owns main)</text>
+              <text x="36" y="96" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">2. Deterministic, no process::exit()</text>
+              <text x="36" y="115" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">3. derive(Arbitrary) for typed structs</text>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Add seeds to fuzz/corpus/&lt;target&gt;/</text>
+            </svg>
+            <div class="stepper-caption"><strong>Clean harness:</strong> Keep targets fast, deterministic, and side-effect free so libFuzzer runs thousands of cases per second.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="On crash, artifacts are saved; minify with cargo fuzz tmin and shrink corpus with cmin">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#185227">TRIAGE: tmin, cmin &amp; coverage</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="81" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#a8e6b8">cargo +nightly fuzz tmin parse crash-file</text>
+              <text x="36" y="101" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#d9e0ec">cargo +nightly fuzz cmin parse  // trim</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Turn every artifact into a unit test!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Minimize before debugging:</strong> <code>tmin</code> shrinks a crashing input to the fewest bytes; <code>cmin</code> deduplicates redundant corpus entries.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Loop &#8594; Harness &#8594; Triage</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified cargo-fuzz CLI workflow</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash"># Install (requires nightly + Unix + C++11 compiler for libFuzzer)
+cargo install cargo-fuzz
+
+# Initialize fuzz/ subdirectory (--fuzzing-workspace=true keeps it standalone)
+cargo fuzz init
+
+# Add and run a target
+cargo fuzz add parse_protocol
+cargo +nightly fuzz run parse_protocol
+
+# Minimize a crash artifact or trim redundant corpus inputs
+cargo +nightly fuzz tmin parse_protocol fuzz/artifacts/parse_protocol/crash-...
+cargo +nightly fuzz cmin parse_protocol</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Minimal fuzz_target! harness (fuzz/fuzz_targets/parse_protocol.rs)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#![no_main]
+use libfuzzer_sys::fuzz_target;
+
+fuzz_target!(|data: &amp;[u8]| {
+    if let Ok(s) = std::str::from_utf8(data) {
+        let _ = my_crate::parse_protocol(s);
+    }
+});</code></pre>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How does <code>proptest</code> replay previously discovered bugs?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">It reads saved seeds from <code>proptest-regressions/</code> and replays them <em>before</em> generating new random cases.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why shouldn't a <code>cargo-fuzz</code> target call <code>std::process::exit()</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It kills the libFuzzer worker loop immediately instead of returning cleanly for the next mutated input.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What is the difference between <code>cargo fuzz tmin</code> and <code>cmin</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>tmin</code> minimizes a single crashing input artifact; <code>cmin</code> trims redundant inputs from the whole corpus directory.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What flag keeps <code>fuzz/</code> independent from a Cargo workspace?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>cargo fuzz init --fuzzing-workspace=true</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; proptest Advantage</div>
+        <div class="ex-q">What advantage does <code>proptest</code> offer over hard-coded unit tests?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Skips cargo build.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Replaces all types.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Auto-shrinks bugs.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Guarantees zero UB.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>When a randomized input fails, <code>proptest</code> shrinks it down to the minimal reproducible counterexample.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; prop_assert_eq!</div>
+        <div class="ex-q">Why prefer <code>prop_assert_eq!</code> over standard <code>assert_eq!</code> inside <code>proptest!</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Returns Result err.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Skips borrow check.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Runs on all cores.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Ignores string UTF.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Returning a failure <code>Result</code> lets <code>proptest</code> invoke shrinking cleanly instead of immediately aborting via panic.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Regression Seeds</div>
+        <div class="ex-q">What should you do with the generated <code>proptest-regressions/</code> directory?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Delete before push.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Move into /tmp dir.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Ignore in Cargo.toml</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Commit it to git.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Committing regression seeds ensures every discovered failure is replayed permanently before new random cases.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Property Class</div>
+        <div class="ex-q">Which property states that <code>decode(encode(x)) == x</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Idempotence</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Round-trip</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Commutative</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Monotonic</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Round-trip invariants catch escaping, framing, and serialization mismatches automatically.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; cargo-fuzz Toolchain</div>
+        <div class="ex-q">Which Rust toolchain does <code>cargo-fuzz</code> (<code>libFuzzer</code>) require?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>nightly toolchain</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>stable 1.70 only</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>beta Windows MSVC</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>WASM-only target</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>cargo-fuzz</code> uses unstable rustc instrumentation and sanitizer flags available on the nightly toolchain (Unix + C++11).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Minimizing Crashes</div>
+        <div class="ex-q">Which subcommand minimizes a crashing <code>cargo-fuzz</code> artifact to its smallest repro?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>cargo fuzz cmin</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>cargo fuzz init</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>cargo fuzz add</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>cargo fuzz tmin</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>tmin</code> (test-case minimization) shrinks one crashing artifact; <code>cmin</code> trims redundant files in the corpus.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Harness Attribute</div>
+        <div class="ex-q">Why does every <code>cargo-fuzz</code> target include <code>#![no_main]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Disables all Panics.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>libFuzzer owns main.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Skips linking std.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Allows unsafe refs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>libFuzzer</code> provides its own custom entry point that invokes your <code>fuzz_target!</code> callback repeatedly.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Structured Fuzzing</div>
+        <div class="ex-q">Which crate lets <code>cargo-fuzz</code> generate typed structs instead of raw <code>&amp;[u8]</code> bytes?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>criterion</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>serde_json</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>arbitrary</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>thiserror</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Deriving <code>arbitrary::Arbitrary</code> lets libFuzzer synthesize structured Rust enums and structs directly from byte streams.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-mutation-testing-cargo-mutants.html">&larr; Topic 8.1: cargo-mutants</a>
+      <a href="index.html">Module 08 Hub (2/4 Live)</a>
+      <a href="index.html">Next: Topic 8.3 (nextest &amp; Miri) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers harden Rust parsers and pure logic using shrinking property tests and coverage-guided fuzzing.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

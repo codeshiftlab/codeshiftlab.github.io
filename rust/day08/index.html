@@ -57,7 +57,7 @@
       <p class="hero-intro">Moving from example-based tests to mutation testing (<code>cargo-mutants</code>, the Rust equivalent of Java Pitest), property-based testing &amp; fuzzing (<code>proptest</code>, <code>cargo-fuzz</code>), process-isolated test execution &amp; UB detection (<code>cargo-nextest</code>, <code>Miri</code>), and formal verification (<code>Kani</code> and <strong>Lean 4</strong> via Aeneas/Charon &amp; Hax).</p>
       <div class="meta-pills">
         <span class="meta-pill">4 Capstone Topics</span>
-        <span class="meta-pill">1 of 4 Live</span>
+        <span class="meta-pill">2 of 4 Live</span>
         <span class="meta-pill accent">Thin I/O Shell + Pure Core</span>
       </div>
     </div>
@@ -82,19 +82,27 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 8.2</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Property-Based Testing &amp; Fuzzing (<code>proptest</code> + <code>cargo-fuzz</code>)</h2>
-        <p>Java jqwik to proptest shrinking, round-trip/idempotence invariants, and libFuzzer parser hardening.</p>
+        <h2><a href="02-property-testing-and-fuzzing.html">Property-Based Testing &amp; Fuzzing (<code>proptest</code> + <code>cargo-fuzz</code>)</a></h2>
+        <p>Java jqwik to proptest (prop_assert_eq!, shrinking, proptest-regressions/), HL7 escape round-trip &amp; idempotence demo, libFuzzer harness rules, arbitrary::Arbitrary, and tmin/cmin.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill">4 Self-Checks</span>
+          </div>
+          <a class="open-btn" href="02-property-testing-and-fuzzing.html">Read Topic 8.2 &rarr;</a>
+        </div>
       </article>
 
       <article class="topic-card planned">
         <div class="topic-top">
           <span class="topic-num">Topic 8.3</span>
-          <span class="status planned">Planned</span>
+          <span class="status next">Next Up</span>
         </div>
         <h2>Faster Runners &amp; Dynamic UB Detection (<code>cargo-nextest</code> + <code>Miri</code>)</h2>
         <p>Process-per-test isolation, flaky retries, and nightly Miri checks for aliasing, uninit, and leaks.</p>
