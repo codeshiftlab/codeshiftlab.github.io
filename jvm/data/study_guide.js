@@ -144,8 +144,8 @@ jcmd &lt;PID&gt; JFR.start name=test duration=20s settings=profile filename=run.
       <div class="callout-watchout"><strong>Common Trap (Mac Homebrew <code>jfr</code> Not on PATH):</strong> On macOS, <code>jfr</code> often lives at <code>/opt/homebrew/opt/openjdk@21/bin/jfr</code> (or <code>/opt/homebrew/opt/openjdk/bin/jfr</code>) even when <code>jps</code> and <code>jcmd</code> work directly.</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>/opt/homebrew/opt/openjdk@21/bin/jfr summary run.jfr
-/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.GCPhasePause run.jfr | head -n 40</code></pre>
+      <pre><code>jfr summary run.jfr
+jfr print --events jdk.GCPhasePause run.jfr | head -n 40</code></pre>
     `,
     tip: "When reading jdk.CPULoad, compare jvmUser vs. machineTotal: high machineTotal with low jvmUser usually means Postgres (or another container) is eating the CPU, not Java.",
     selfCheck: [
@@ -164,7 +164,7 @@ jcmd &lt;PID&gt; JFR.start name=test duration=20s settings=profile filename=run.
       <div class="terms-strip">
         <span class="terms-strip-label">Terms in this section:</span>
         <span class="term-chip"><strong>G1GC</strong> (Garbage-First GC: default collector since Java 9)</span>
-        <span class="term-chip">&middot; <strong>Generational ZGC</strong> (low-pause concurrent GC; flag <code>-XX:+ZGenerational</code> in Java 21, default ZGC mode in Java 24+)</span>
+        <span class="term-chip">&middot; <strong>Generational ZGC</strong> (low-pause concurrent GC; opt-in <code>-XX:+ZGenerational</code> in Java 21, default in Java 23 via JEP 474, only mode in Java 24 via JEP 490)</span>
         <span class="term-chip">&middot; <strong>Colored pointers / load barriers</strong> (ZGC metadata letting objects move while threads keep running)</span>
         <span class="term-chip">&middot; <strong>Allocation stall</strong> (thread briefly paused when GC cannot free memory fast enough)</span>
       </div>
@@ -206,7 +206,10 @@ jcmd &lt;PID&gt; JFR.start name=test duration=20s settings=profile filename=run.
 
       <h4>How to Verify It</h4>
       <pre><code>java -Xms2g -Xmx2g -XX:+UseG1GC -Xlog:gc* -version | head -n 5
-java -Xms2g -Xmx2g -XX:+UseZGC -XX:+ZGenerational -Xlog:gc* -version | head -n 5</code></pre>
+java -Xms2g -Xmx2g -XX:+UseZGC -XX:+ZGenerational -Xlog:gc* -version | head -n 5
+
+# Spot ZGC allocation stalls on a tight 1 GB heap
+java -Xms1g -Xmx1g -XX:+UseZGC -XX:+ZGenerational -Xlog:gc* jvm/lab/GcLab.java | grep -i stall</code></pre>
     `,
     tip: "Start with G1GC; switch to Generational ZGC only when JFR proves GC pauses are hurting your real p99/max SLO and you have CPU and heap headroom to trade.",
     selfCheck: [
@@ -262,14 +265,15 @@ java -Xms2g -Xmx2g -XX:+UseG1GC \\
   jvm/lab/GcLab.java
 
 # 2. Run GcLab with Generational ZGC (Java 21) and record zgc.jfr
-#    (On Java 24+, omit -XX:+ZGenerational because it is the default.)
+#    (Default in Java 23 via JEP 474; omit -XX:+ZGenerational on Java 23+,
+#     as non-generational mode was removed in Java 24 via JEP 490.)
 java -Xms2g -Xmx2g -XX:+UseZGC -XX:+ZGenerational \\
   -XX:StartFlightRecording=filename=zgc.jfr,settings=profile,dumponexit=true \\
   jvm/lab/GcLab.java
 
 # 3. Quick CLI comparison
-/opt/homebrew/opt/openjdk@21/bin/jfr summary g1gc.jfr | grep -E "GCPhasePause|GarbageCollection"
-/opt/homebrew/opt/openjdk@21/bin/jfr summary zgc.jfr  | grep -E "GCPhasePause|GarbageCollection"</code></pre>
+jfr summary g1gc.jfr | grep -E "GCPhasePause|GarbageCollection"
+jfr summary zgc.jfr  | grep -E "GCPhasePause|GarbageCollection"</code></pre>
 
       <table class="guide-table">
         <tr><th>Heap / Collector</th><th>Throughput</th><th>p50</th><th>p95</th><th>p99</th><th>max</th></tr>
@@ -277,6 +281,14 @@ java -Xms2g -Xmx2g -XX:+UseZGC -XX:+ZGenerational \\
         <tr><td><strong>2 GB · Gen ZGC</strong></td><td><code>147,783 req/s</code></td><td><code>0.005 ms</code></td><td><code>0.012 ms</code></td><td><code>0.026 ms</code></td><td><strong><code>0.709 ms</code></strong></td></tr>
         <tr><td><strong>1 GB · Gen ZGC</strong> (tight!)</td><td><code>133,929 req/s</code></td><td><code>0.006 ms</code></td><td><code>0.016 ms</code></td><td><code>0.029 ms</code></td><td><code>4.036 ms</code> (stall)</td></tr>
       </table>
+
+      <p style="font-size:0.86rem;color:var(--muted);margin-top:8px;"><strong>Benchmark scope note:</strong> <code>GcLab.java</code> is intentionally single-threaded and zero-dependency so you can see GC pause behavior in ~1 second without setup. Treat these ratios as directional intuition rather than a multi-threaded JMH throughput benchmark.</p>
+
+      <h4>Do This &amp; Observe (2 Quick Experiments)</h4>
+      <ul>
+        <li><strong>Tight heap vs. headroom:</strong> Run Gen ZGC with <code>-Xms1g -Xmx1g</code> vs. <code>-Xms2g -Xmx2g</code> and add <code>-Xlog:gc*</code>. Watch for <code>Allocation Stall</code> lines appearing when heap headroom shrinks.</li>
+        <li><strong>G1GC humongous cliff:</strong> In a local copy of <code>GcLab.java</code>, change <code>CHURN_KB_PER_REQ</code> from <code>256</code> to <code>600</code> (above 50% of a default 1 MB G1 region on a 2 GB heap) and re-run with <code>-XX:+UseG1GC -Xlog:gc*</code> to watch humongous allocations reshape pause frequency.</li>
+      </ul>
 
       <div class="callout-watchout"><strong>Common Trap (Do Not Commit <code>.jfr</code> Files):</strong> JFR recordings are big binary files (tens of MB). Add <code>*.jfr</code> to <code>.gitignore</code> and only commit lightweight PNG screenshots if you want visuals in Git.</div>
 
@@ -288,7 +300,7 @@ open -a "JDK Mission Control" g1gc.jfr zgc.jfr</code></pre>
     tip: "Always fix -Xms and -Xmx to the same value when comparing two collectors so heap-resizing noise does not distort pause timings.",
     selfCheck: [
       { q: "Why did Generational ZGC jump from 0.709 ms max at 2 GB heap to 4.036 ms at 1 GB heap?", a: "Under heavy 256 KB/req churn, 1 GB left too little free headroom for concurrent GC, causing an allocation stall." },
-      { q: "What flag do you drop when running Generational ZGC on Java 24 or newer?", a: "-XX:+ZGenerational, because generational mode became ZGC's default." },
+      { q: "What flag do you drop when running Generational ZGC on Java 23 or newer?", a: "-XX:+ZGenerational: generational mode became ZGC's default in Java 23 (JEP 474), and non-generational mode was removed in Java 24 (JEP 490)." },
       { q: "Why does GcLab.java keep a 250 MB LIVE_CACHE reachable during the benchmark?", a: "Without long-lived objects in old generation, GC would barely have to mark anything and the test would hide real-world collector behavior." }
     ]
   },
@@ -342,7 +354,7 @@ open -a "JDK Mission Control" g1gc.jfr zgc.jfr</code></pre>
       <div class="svg-wrap" style="padding:8px;">
         <img src="img/jmc-gc-compare.jpg" alt="JDK Mission Control side-by-side Garbage Collections view comparing zgc.jfr microseconds pauses against g1gc.jfr milliseconds pauses" style="display:block;width:100%;height:auto;border-radius:6px;" />
       </div>
-      <p class="fig-caption">Look closely at the <strong>Longest Pause</strong> units! Left (<code>zgc.jfr</code>): <strong>2.3 to 16.4 &micro;s</strong> (microseconds, axis cap <code>25 &micro;s</code>). Right (<code>g1gc.jfr</code>): <strong>1.44 to 20.93 ms</strong> (milliseconds, axis cap <code>20 ms</code>): roughly <strong>1,000x shorter</strong> GC pauses under Generational ZGC!</p>
+      <p class="fig-caption">Look closely at the <strong>Longest Pause</strong> units! Left (<code>zgc.jfr</code>): <strong>2.3 to 16.4 &micro;s</strong> (microseconds, axis cap <code>25 &micro;s</code>). Right (<code>g1gc.jfr</code>): <strong>1.44 to 20.93 ms</strong> (milliseconds, axis cap <code>20 ms</code>): roughly <strong>1,000x shorter</strong> GC phase pauses under Generational ZGC! <em>(Note: these JFR screenshots show raw <code>jdk.GCPhasePause</code> durations from a separate capture, whereas the table in §1.4 reports end-to-end <code>simulateRequest()</code> latency measured by <code>System.nanoTime()</code> inside <code>GcLab.java</code>.)</em></p>
 
       <h4>Real JMC Memory View: <code>g1gc.jfr</code> vs. <code>zgc.jfr</code> Side by Side</h4>
       <div class="svg-wrap" style="padding:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">

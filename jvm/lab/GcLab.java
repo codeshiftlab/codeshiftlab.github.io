@@ -6,23 +6,24 @@ import java.util.List;
  * Zero-dependency Java 21 GC benchmark for comparing G1GC vs Generational ZGC
  * with Java Flight Recorder (JFR) and JDK Mission Control (JMC).
  *
- * Run with G1GC:
- *   java -Xms1g -Xmx1g -XX:+UseG1GC \
+ * Run with G1GC (from jvm/lab/):
+ *   java -Xms2g -Xmx2g -XX:+UseG1GC \
  *     -XX:StartFlightRecording=filename=g1gc.jfr,settings=profile,dumponexit=true \
  *     GcLab.java
  *
  * Run with Generational ZGC (Java 21):
- *   java -Xms1g -Xmx1g -XX:+UseZGC -XX:+ZGenerational \
+ *   java -Xms2g -Xmx2g -XX:+UseZGC -XX:+ZGenerational \
  *     -XX:StartFlightRecording=filename=zgc.jfr,settings=profile,dumponexit=true \
  *     GcLab.java
  *
- * (On Java 24+, ZGC is generational by default so omit -XX:+ZGenerational.)
+ * (Generational ZGC became the default in Java 23 via JEP 474; non-generational
+ *  mode was removed in Java 24 via JEP 490, so omit -XX:+ZGenerational on 23+.)
  */
 public class GcLab {
     // Live working set retained in old generation (forces realistic GC marking work)
     private static final List<byte[]> LIVE_CACHE = new ArrayList<>();
     private static final int LIVE_SLOTS = 2_000;
-    private static final int LIVE_OBJ_BYTES = 128 * 1024; // ~256 MB retained
+    private static final int LIVE_OBJ_BYTES = 128 * 1024; // 250 MiB retained total
 
     // Simulated request burst parameters
     private static final int WARMUP_REQS = 8_000;
@@ -36,7 +37,7 @@ public class GcLab {
                 System.getProperty("java.version"),
                 Runtime.getRuntime().maxMemory() / (1024 * 1024));
 
-        // 1. Populate ~256 MB live cache (stays reachable throughout the run)
+        // 1. Populate 250 MiB live cache (stays reachable throughout the run)
         for (int i = 0; i < LIVE_SLOTS; i++) {
             byte[] block = new byte[LIVE_OBJ_BYTES];
             block[0] = (byte) i;

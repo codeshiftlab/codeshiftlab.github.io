@@ -73,11 +73,23 @@ java -Xms2g -Xmx2g -XX:+UseZGC -XX:+ZGenerational \\
   jvm/lab/GcLab.java</code></pre>
 
         <h4>3. Inspect .jfr Files Without Leaving the Terminal</h4>
-        <pre><code>/opt/homebrew/opt/openjdk@21/bin/jfr summary g1gc.jfr
-/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.GCPhasePause g1gc.jfr | head -n 40
-/opt/homebrew/opt/openjdk@21/bin/jfr print --events jdk.SocketRead run.jfr | head -n 40</code></pre>
+        <pre><code>jfr summary g1gc.jfr
+jfr print --events jdk.GCPhasePause g1gc.jfr | head -n 40
+jfr print --events jdk.SocketRead run.jfr | head -n 40</code></pre>
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:-6px;">On macOS with Homebrew OpenJDK, if <code>jfr</code> is not on your <code>PATH</code>, use <code>/opt/homebrew/opt/openjdk@21/bin/jfr</code>.</p>
 
-        <div class="guide-tip"><strong>Screenshot Drop-In Slots:</strong> Save your JDK Mission Control captures to <code>jvm/img/jmc-overview.png</code>, <code>jvm/img/jmc-gc-compare.png</code>, and <code>jvm/img/jmc-alloc.png</code> and share them anytime to embed right into Section 1.5!</div>
+        <h4>4. Spot a ZGC Allocation Stall Directly</h4>
+        <pre><code>java -Xms1g -Xmx1g -XX:+UseZGC -XX:+ZGenerational -Xlog:gc* \\
+  jvm/lab/GcLab.java | grep -i stall</code></pre>
+
+        <h4>5. Official References</h4>
+        <ul>
+          <li><a href="https://docs.oracle.com/en/java/javase/21/jfapi/" target="_blank" rel="noopener">Oracle JDK 21: Java Flight Recorder API &amp; User Guide</a></li>
+          <li><a href="https://docs.oracle.com/en/java/javase/21/gctuning/" target="_blank" rel="noopener">Oracle JDK 21: HotSpot Virtual Machine Garbage Collection Tuning Guide</a> (G1GC &amp; ZGC)</li>
+          <li><a href="https://openjdk.org/jeps/474" target="_blank" rel="noopener">JEP 474: ZGC Generational Mode by Default (JDK 23)</a> &amp; <a href="https://openjdk.org/jeps/490" target="_blank" rel="noopener">JEP 490: Remove Non-Generational Mode (JDK 24)</a></li>
+        </ul>
+
+        <div class="guide-tip"><strong>Embedded JMC Captures:</strong> Section 1.5 already embeds <code>jvm/img/jmc-gc-compare.jpg</code>, <code>jvm/img/jmc-alloc.jpg</code>, and <code>jvm/img/jmc-alloc-zgc.jpg</code>. Drop an optional Automated Analysis screenshot at <code>jvm/img/jmc-overview.png</code> anytime.</div>
       `
     };
   </script>

@@ -25,7 +25,7 @@ window.QUIZ_STAGES[4] = [
       "It disables concurrent reference processing during major cycles"
     ],
     "answerIndex": 1,
-    "explanation": "<p>In Java 21, generational ZGC was opt-in via <code>-XX:+ZGenerational</code>. In Java 24+, generational mode became the sole/default ZGC implementation.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Track JVM flags across LTS upgrades; opt-in flags often become default or deprecated.</p>"
+    "explanation": "<p>In Java 21, generational ZGC was opt-in via <code>-XX:+ZGenerational</code>. It became the default in Java 23 (JEP 474), and non-generational mode was removed in Java 24 (JEP 490), making generational mode the sole ZGC implementation.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Track JVM flags across LTS upgrades; opt-in flags often become default or obsolete.</p>"
   },
   {
     "id": "jvm_m1_v3",
