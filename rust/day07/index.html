@@ -57,7 +57,7 @@
       <p class="hero-intro">Reasoning formally about soundness when you step outside safe Rust: the 5 <code>unsafe</code> superpowers, safety vs. validity invariants, aliasing and <code>MaybeUninit&lt;T&gt;</code>, <code>UnsafeCell</code> and <code>NonNull</code>, Miri verification, pinning semantics (<code>Pin</code>), and sound C/Python FFI wrappers.</p>
       <div class="meta-pills">
         <span class="meta-pill">5 Deep Topics</span>
-        <span class="meta-pill">2 of 5 Live</span>
+        <span class="meta-pill">3 of 5 Live</span>
         <span class="meta-pill accent">1 Companion Crate</span>
       </div>
     </div>
@@ -97,19 +97,27 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 7.3</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Memory Lifecycle &amp; <code>MaybeUninit&lt;T&gt;</code></h2>
-        <p>Partial initialization, <code>ManuallyDrop</code>, panic-safe drop guards, and sound buffer construction.</p>
+        <h2><a href="03-memory-lifecycle-and-uninit.html">Memory Lifecycle &amp; <code>MaybeUninit&lt;T&gt;</code></a></h2>
+        <p>5-phase lifecycle, deprecated mem::uninitialized(), *ptr = val trap, generic [MaybeUninit&lt;T&gt;; N] via ManuallyDrop + ptr::read, and panic-safe InitGuard Drop Guard.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill accent">unsafe_maybeuninit_pin (6/6)</span>
+          </div>
+          <a class="open-btn" href="03-memory-lifecycle-and-uninit.html">Read Topic 7.3 &rarr;</a>
+        </div>
       </article>
 
       <article class="topic-card planned">
         <div class="topic-top">
           <span class="topic-num">Topic 7.4</span>
-          <span class="status planned">Planned</span>
+          <span class="status next">Next Up</span>
         </div>
         <h2>Pinning in Depth (<code>Pin</code> &amp; <code>Unpin</code>)</h2>
         <p>Self-referential structs, structural pinning vs. non-structural fields, <code>pin!</code>, and async state machines.</p>

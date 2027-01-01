@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 7.3: Memory Lifecycle &amp; MaybeUninit &middot; Module 07</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 07</a>
+        <span>&middot;</span>
+        <span>Topic 7.3</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 07 &middot; Topic 7.3 of 7.5 &middot; Companion Crate: unsafe_maybeuninit_pin (6/6)</div>
+      <h1>Memory Lifecycle &amp; <span class="accent">MaybeUninit&lt;T&gt;</span></h1>
+      <p class="hero-intro">Initializing raw memory safely in Rust: the 5-phase memory lifecycle, why <code>mem::uninitialized()</code> and <code>*ptr = val</code> cause instant UB, writing safely with <code>MaybeUninit::write</code>, why generic <code>mem::transmute</code> fails on <code>[MaybeUninit&lt;T&gt;; N]</code> (and the <code>ManuallyDrop</code> + <code>ptr::read</code> fix), and panic-safe partial initialization with an RAII Drop Guard.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">unsafe_maybeuninit_pin (6/6)</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 7.3</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Lifecycle &amp; Why uninitialized() Failed</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>MaybeUninit&lt;T&gt; &amp; Generic Arrays</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Panic-Safe InitGuard Drop Guard</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. The Memory Lifecycle &amp; Deprecated <code>mem::uninitialized()</code></h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-lifecycle">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: 5 Phases &amp; Classic Traps</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. 5 Phases</button>
+          <button type="button" class="stepper-btn" role="tab">2. uninitialized()</button>
+          <button type="button" class="stepper-btn" role="tab">3. *ptr = val Trap</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Memory lifecycle flows through Allocation, Initialization, Usage, Destruction, and Deallocation">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">5-PHASE MEMORY LIFECYCLE</text>
+              <rect x="24" y="60" width="110" height="34" rx="6" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="79" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c4980">1. Alloc</text>
+              <rect x="155" y="60" width="110" height="34" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="210" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">2. Init</text>
+              <rect x="286" y="60" width="110" height="34" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="341" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">3. Usage</text>
+              <rect x="76" y="108" width="124" height="34" rx="6" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="138" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#85450b">5. Dealloc (free)</text>
+              <rect x="220" y="108" width="124" height="34" rx="6" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="282" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#85450b">4. Drop (destroy)</text>
+              <text x="210" y="159" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#5d584f">1 &#8594; 2 &#8594; 3 &#8594; 4 &#8594; 5</text>
+            </svg>
+            <div class="stepper-caption"><strong>Strict ordering:</strong> Never read between (1) and (2), and never skip (4) for heap-owning types or run (4) twice.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Deprecated mem::uninitialized creates instant UB for types like bool whose valid bytes are 0x00 and 0x01">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fdf2f2" stroke="#b43a32" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#8b251e">BUG: mem::uninitialized::&lt;bool&gt;()</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="36" y="84" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#ff9f9a">Stack garbage byte: 0x8A</text>
+              <text x="36" y="104" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#d9e0ec">bool only allows 0x00 or 0x01 &#8594; UB!</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#8b251e">UB happens even before reading x</text>
+            </svg>
+            <div class="stepper-caption"><strong>Why it was deprecated:</strong> Garbage bytes immediately violate validity invariants for types like <code>bool</code>, <code>char</code>, references, and enums.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Assigning *ptr = String::new() drops garbage first; MaybeUninit::write skips the drop">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">TRAP: *ptr = val DROPS OLD VALUE</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="36" y="84" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ff9f9a">BAD:  *ptr = String::new(); // drops junk</text>
+              <text x="36" y="104" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">GOOD: slot.write(val) or ptr::write(p, v)</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Direct overwrite with zero old Drop</text>
+            </svg>
+            <div class="stepper-caption"><strong>Overwrite safely:</strong> Assignment drops the previous slot contents first; always use <code>MaybeUninit::write</code> or <code>ptr::write</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Alloc &#8594; Init &#8594; Drop &#8594; Free</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="plain-anchor" style="border-left-color:#b43a32;background:#fdf2f2;"><strong>Never write:</strong> <code>#[allow(deprecated)] let x: bool = unsafe { std::mem::uninitialized() };</code>. Any uninitialized byte (like <code>0x8A</code>) violates <code>bool</code>'s validity invariant before <code>x</code> is ever read, and <code>*ptr = String::new()</code> attempts to drop a garbage pointer first!</div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. <code>MaybeUninit&lt;T&gt;</code> &amp; Generic Arrays</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <div class="plain-anchor"><strong>Why generic <code>mem::transmute</code> fails:</strong> In generic code, <code>std::mem::transmute::&lt;[MaybeUninit&lt;T&gt;; N], [T; N]&gt;(data)</code> fails to compile because <code>transmute</code> checks size equality before monomorphization. Instead, wrap the array in <code>ManuallyDrop</code> and move it out with <code>ptr::read</code> (valid because <code>MaybeUninit&lt;T&gt;</code> is <code>#[repr(transparent)]</code>). On nightly, <code>MaybeUninit::array_assume_init</code> also exists.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Single slot MaybeUninit&lt;String&gt; (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::mem::MaybeUninit;
+
+fn main() {
+    let mut slot: MaybeUninit&lt;String&gt; = MaybeUninit::uninit();
+    let s_ref: &amp;mut String = slot.write(String::from("Hello, MaybeUninit!"));
+    println!("{s_ref}");
+    // SAFETY: `slot` was just initialized via `write`.
+    unsafe { slot.assume_init_drop() };
+}</code></pre>
+        <div class="code-output">Hello, MaybeUninit!</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Panic-Safe Partial Initialization with <code>InitGuard</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-guard">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: RAII Drop Guard Safety</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Panic Leak</button>
+          <button type="button" class="stepper-btn" role="tab">2. InitGuard Drop</button>
+          <button type="button" class="stepper-btn" role="tab">3. Disarm + Move</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="If element 3 panics while filling MaybeUninit array, elements 0..3 leak without a Drop Guard">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fdf2f2" stroke="#b43a32" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#8b251e">WITHOUT GUARD: PANIC AT INDEX 3</text>
+              <rect x="24" y="62" width="110" height="44" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="79" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">[0..3] Init</text>
+              <rect x="155" y="62" width="110" height="44" rx="6" fill="#fdf2f2" stroke="#b43a32"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#8b251e">[3] PANIC!</text>
+              <rect x="286" y="62" width="110" height="44" rx="6" fill="#eef2fb" stroke="#b9c6df"/>
+              <text x="341" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#5d584f">[4] Uninit</text>
+              <text x="210" y="138" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#8b251e">MaybeUninit never drops &#8594; [0..3] leak!</text>
+            </svg>
+            <div class="stepper-caption"><strong>The unwind hazard:</strong> Because <code>MaybeUninit&lt;String&gt;</code> never auto-drops, unwinding leaks every element constructed so far.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="InitGuard tracks initialized count and drops 0..self.initialized on panic or early Err">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">RAII DROP GUARD: InitGuard</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="82" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">for elem in &amp;mut self.buf[..self.initialized]</text>
+              <text x="36" y="102" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">    unsafe { elem.assume_init_drop(); }</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Runs on panic unwind or early Err return</text>
+            </svg>
+            <div class="stepper-caption"><strong>Exact cleanup:</strong> Only indices <code>0..self.initialized</code> are dropped, leaving untouched slots alone.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="On success forget guard, wrap buf in ManuallyDrop, and transfer ownership with ptr::read">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#185227">ALL N READY: DISARM &amp; MOVE OUT</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="82" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">std::mem::forget(guard); // disarm!</text>
+              <text x="36" y="102" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">let buf = ManuallyDrop::new(buf); ptr::read</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Zero leaks &#183; zero double drops</text>
+            </svg>
+            <div class="stepper-caption"><strong>Clean transfer:</strong> Disarming the guard and wrapping in <code>ManuallyDrop</code> moves <code>[T; N]</code> out soundly in stable generic Rust.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Leak &#8594; Guard &#8594; Transfer</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Panic-safe init_array_with (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::mem::{ManuallyDrop, MaybeUninit};
+
+struct InitGuard&lt;'a, T, const N: usize&gt; {
+    buf: &amp;'a mut [MaybeUninit&lt;T&gt;; N],
+    initialized: usize,
+}
+
+impl&lt;T, const N: usize&gt; Drop for InitGuard&lt;'_, T, N&gt; {
+    fn drop(&amp;mut self) {
+        for elem in &amp;mut self.buf[..self.initialized] {
+            // SAFETY: `0..self.initialized` were written via `MaybeUninit::write`.
+            unsafe { elem.assume_init_drop() };
+        }
+    }
+}
+
+pub fn init_array_with&lt;T, const N: usize&gt;(mut init_fn: impl FnMut(usize) -&gt; T) -&gt; [T; N] {
+    // SAFETY: An array of `MaybeUninit&lt;T&gt;` needs no initialization.
+    let mut buf: [MaybeUninit&lt;T&gt;; N] = unsafe { MaybeUninit::uninit().assume_init() };
+    let mut guard = InitGuard { buf: &amp;mut buf, initialized: 0 };
+
+    for i in 0..N {
+        let val = init_fn(i);
+        guard.buf[i].write(val);
+        guard.initialized += 1;
+    }
+
+    std::mem::forget(guard);
+    let buf = ManuallyDrop::new(buf);
+    // SAFETY: All `N` elements are initialized, `MaybeUninit&lt;T&gt;` is `#[repr(transparent)]`,
+    // and `ManuallyDrop` prevents double-dropping during `ptr::read`.
+    unsafe { std::ptr::read((&amp;*buf as *const [MaybeUninit&lt;T&gt;; N]).cast::&lt;[T; N]&gt;()) }
+}
+
+fn main() {
+    let labels: [String; 4] = init_array_with(|i| format!("item-{i}"));
+    println!("Initialized: {labels:?}");
+}</code></pre>
+        <div class="code-output">Initialized: ["item-0", "item-1", "item-2", "item-3"]</div>
+      </div>
+
+      <div class="plain-anchor"><strong>Companion crate verified:</strong> <code>cargo test -p unsafe_maybeuninit_pin</code> passed <strong>6/6 tests</strong> in <code>0.00s</code> (covering success drop count, zero-sized array, early <code>Err</code> cleanup, panic unwind cleanup, and <code>SelfRefBuffer</code> pinning stability for Topic 7.4).</div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What are the 5 phases of the dynamic memory lifecycle in order?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Allocation, Initialization, Usage, Destruction (<code>Drop</code>), and Deallocation (free).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>MaybeUninit::uninit().assume_init()</code> sound for <code>[MaybeUninit&lt;T&gt;; N]</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Because an uninitialized byte pattern is already a completely valid value for every <code>MaybeUninit&lt;T&gt;</code> element.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What happens if <code>std::mem::forget(guard)</code> is omitted at the end of <code>init_array_with</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>guard</code> would drop all <code>N</code> initialized elements when returning, leaving the returned <code>[T; N]</code> dangling and causing a double-drop / use-after-free.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What nightly API simplifies converting <code>[MaybeUninit&lt;T&gt;; N]</code> to <code>[T; N]</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>MaybeUninit::array_assume_init</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Deprecated uninitialized()</div>
+        <div class="ex-q">Why is <code>let x: bool = unsafe { mem::uninitialized() };</code> instant UB?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Bool needs heap box.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Zero is invalid bool.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Garbage breaks valid.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Drop runs too early.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Arbitrary uninitialized bytes (like <code>0x8A</code>) violate <code>bool</code>'s validity invariant (<code>0x00</code>/<code>0x01</code>) even before reading <code>x</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Assignment Trap</div>
+        <div class="ex-q">Why is <code>*ptr = String::new()</code> UB on uninitialized memory?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Drops garbage first.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Skips UTF-8 checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Calls clone twice.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Leaks the stack ptr.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Assignment runs <code>Drop</code> on the previous uninitialized <code>String</code> bytes, corrupting the allocator.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Safe Write</div>
+        <div class="ex-q">How does <code>MaybeUninit::write(val)</code> avoid UB when initializing a slot?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Zeroes heap bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Locks a global mux.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Uses Copy semantics.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Writes without drop.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>write</code> overwrites raw bytes directly (like <code>ptr::write</code>) without reading or dropping the old contents.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Generic transmute</div>
+        <div class="ex-q">Why does <code>mem::transmute::&lt;[MaybeUninit&lt;T&gt;; N], [T; N]&gt;</code> fail to compile in generic code?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>T may not be Copy.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Size check is rigid.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Needs Pin wrapper.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>MaybeUninit is !Send.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>mem::transmute</code> cannot prove generic array sizes match before monomorphization; use <code>ManuallyDrop</code> + <code>ptr::read</code> instead.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Ownership Transfer</div>
+        <div class="ex-q">Why wrap <code>buf</code> in <code>ManuallyDrop</code> before calling <code>ptr::read</code> to return <code>[T; N]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Prevents double drop.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Guarantees alignment.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Enables zero-copy IO.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Skips borrow checks.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>ManuallyDrop</code> suppresses dropping the source wrapper so ownership transfers cleanly to the returned <code>[T; N]</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Unwind Hazard</div>
+        <div class="ex-q">What happens if initializing element <code>#3</code> of <code>[MaybeUninit&lt;String&gt;; 5]</code> panics without a Drop Guard?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Elements 0..3 drop.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Instant double drop.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Zeroes all 5 slots.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Elements 0..3 leak.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>MaybeUninit&lt;String&gt;</code> never auto-drops, so unwinding leaks the already-allocated <code>String</code>s at indices <code>0..3</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Disarming the Guard</div>
+        <div class="ex-q">Why does <code>init_array_with</code> call <code>std::mem::forget(guard)</code> after the loop succeeds?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Frees the heap buf.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Disarms drop cleanup.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Flushes CPU caches.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Marks buffer Send.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Once all <code>N</code> slots are valid, forgetting the guard stops it from dropping them on scope exit.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Layout Guarantee</div>
+        <div class="ex-q">Which representation guarantees <code>[MaybeUninit&lt;T&gt;; N]</code> has identical layout to <code>[T; N]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>repr(C)</code> layout</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>repr(packed)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>repr(transparent)</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>repr(align(8))</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>MaybeUninit&lt;T&gt;</code> is marked <code>#[repr(transparent)]</code>, guaranteeing the exact same size, alignment, and ABI as <code>T</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="02-safety-preconditions.html">&larr; Topic 7.2: Safety Preconditions</a>
+      <a href="index.html">Module 07 Hub (3/5 Live)</a>
+      <a href="index.html">Next: Topic 7.4 (Pinning in Depth) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help systems, Java, and C++ engineers initialize uninitialized buffers cleanly with MaybeUninit, ManuallyDrop, and panic-safe Drop Guards.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
