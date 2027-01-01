@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 8.3: cargo-nextest &amp; Miri &middot; Module 08</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 08</a>
+        <span>&middot;</span>
+        <span>Topic 8.3</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 08 &middot; Topic 8.3 of 8.4 &middot; Isolation, Speed &amp; UB Detection</div>
+      <h1><code>cargo-nextest</code> &amp; <span class="accent">Miri</span></h1>
+      <p class="hero-intro">Two everyday power tools for Rust verification: <strong><code>cargo-nextest</code></strong> (process-per-test isolation, faster scheduling, flaky retries via <code>--retries</code>, profiles, and the doctest gap), plus <strong><code>Miri</code></strong> on nightly (dynamic MIR interpreter catching UB, aliasing under Stacked/Tree Borrows, strict provenance, uninit memory, and leaks).</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 8.3</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>cargo test vs. cargo-nextest</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Verified nextest Flags &amp; Doctests</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Miri: Dynamic UB Interpreter</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>MIRIFLAGS &amp; Real Limits</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Why Switch from <code>cargo test</code> to <code>cargo-nextest</code>?</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Capability</th><th>Default <code>cargo test</code></th><th><code>cargo-nextest</code></th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Execution model</strong></td><td>Multiple threads in 1 process</td><td><strong>1 fresh OS process per test</strong></td></tr>
+            <tr><td><strong>Global / env-var leaks</strong></td><td>Tests can pollute each other</td><td>Isolated per process automatically</td></tr>
+            <tr><td><strong>Flaky retries</strong></td><td>Manual scripts</td><td>Built-in <code>--retries N</code> &amp; profiles</td></tr>
+            <tr><td><strong>Documentation tests</strong></td><td>Supported natively</td><td><strong>Not supported</strong> (pair with <code>cargo test --doc</code>)</td></tr>
+            <tr><td><strong>Mutation testing</strong></td><td>Default runner</td><td><code>cargo mutants --test-tool=nextest</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="svg-stepper" id="stepper-nextest">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Process-Per-Test Architecture</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. cargo test</button>
+          <button type="button" class="stepper-btn" role="tab">2. nextest</button>
+          <button type="button" class="stepper-btn" role="tab">3. + Doctests</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Default cargo test runs many tests as threads inside one shared process">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#85450b">DEFAULT: 1 SHARED PROCESS</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="210" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">Thread A &#183; Thread B &#183; Thread C</text>
+              <text x="210" y="103" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#5d584f">Shared env vars, statics &amp; CWD</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">One segfault kills the whole binary</text>
+            </svg>
+            <div class="stepper-caption"><strong>Shared state hazard:</strong> Changing <code>env::set_var</code> or global statics in one test can race with sibling tests.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="cargo-nextest launches each test in its own isolated OS process for clean state and faster scheduling">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#185227">NEXTEST: 1 PROCESS PER TEST</text>
+              <rect x="24" y="62" width="110" height="44" rx="6" fill="#ffffff" stroke="#3b8855"/>
+              <text x="79" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">PID 101: t1</text>
+              <rect x="155" y="62" width="110" height="44" rx="6" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">PID 102: t2</text>
+              <rect x="286" y="62" width="110" height="44" rx="6" fill="#ffffff" stroke="#3b8855"/>
+              <text x="341" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">PID 103: t3</text>
+              <text x="210" y="144" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Clean env + isolated crashes + retries</text>
+            </svg>
+            <div class="stepper-caption"><strong>Better isolation &amp; scheduling:</strong> A crashing test never takes down other tests, and retries re-run only the failing test binary.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Because cargo-nextest does not run doctests, pair it with cargo test --doc in CI">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#2c4980">CI COMBO: DON'T SKIP DOCTESTS</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">cargo nextest run --profile ci</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">cargo test --doc   // covers # Examples</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Covers unit, integration &amp; doc tests</text>
+            </svg>
+            <div class="stepper-caption"><strong>Remember doctests:</strong> <code>cargo-nextest</code> cannot execute doc tests, so always keep <code>cargo test --doc</code> in CI.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Shared &#8594; Isolated &#8594; + Doctests</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Verified <code>cargo-nextest</code> Flags</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified cargo-nextest commands (per nexte.st)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash"># Run with CI profile defined in .config/nextest.toml
+cargo nextest run --profile ci
+
+# Control concurrency (alias: --jobs; default: num-cpus)
+cargo nextest run --test-threads 4
+
+# Retry flaky tests up to 2 times
+cargo nextest run --retries 2
+
+# Always pair with standard Cargo for doctests!
+cargo test --doc</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Miri: Dynamic Undefined Behavior Interpreter</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="plain-anchor"><strong>What Miri actually does:</strong> Instead of running native machine code, Miri executes your Rust MIR bytecode inside an interpreter that tracks every byte's initialization state, every pointer's provenance, aliasing permissions, alignment, data races, and leaked heap allocations. (Links directly back to Module 07!)</div>
+
+      <div class="svg-stepper" id="stepper-miri">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Miri Aliasing &amp; Provenance</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Stacked Borrows</button>
+          <button type="button" class="stepper-btn" role="tab">2. Tree Borrows</button>
+          <button type="button" class="stepper-btn" role="tab">3. Strict Prov.</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Default Stacked Borrows tracks borrow permissions as a stack and rejects overlapping conflicting accesses">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">DEFAULT: STACKED BORROWS</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Permissions tracked as a LIFO stack</text>
+              <text x="210" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#5d584f">Using lower tag pops &amp; invalidates top</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Catches subtle &amp;T / &amp;mut T / ptr UB</text>
+            </svg>
+            <div class="stepper-caption"><strong>Strict aliasing check:</strong> Default in Miri; great for proving your <code>unsafe</code> code has no overlapping mutable/shared borrow tags.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Tree Borrows via -Zmiri-tree-borrows models aliasing permissions as a tree instead of a stack">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#185227">-Zmiri-tree-borrows</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">Hierarchical tree permission model</text>
+              <text x="210" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c6b3f">Fewer false positives on valid unsafe</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Still catches real aliasing violations</text>
+            </svg>
+            <div class="stepper-caption"><strong>Modern alternative:</strong> Opt in with <code>MIRIFLAGS="-Zmiri-tree-borrows"</code> to test against the tree-based operational model.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="-Zmiri-strict-provenance forbids fabricating pointers from arbitrary integers">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">-Zmiri-strict-provenance</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ff9f9a">Flagged: addr as *const T (no prov.)</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">Tracks exact allocation provenance</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Future-proofs unsafe pointer code</text>
+            </svg>
+            <div class="stepper-caption"><strong>No integer-to-pointer magic:</strong> Forces pointers to derive cleanly from real allocation provenance.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Stacked &#8594; Tree &#8594; Strict Prov.</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Running Miri &amp; Honest Limitations</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Miri commands (nightly toolchain required)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash"># Install Miri component on nightly
+rustup +nightly component add miri
+
+# Standard run (Stacked Borrows)
+cargo +nightly miri test
+
+# Tree Borrows + Strict Provenance
+MIRIFLAGS="-Zmiri-tree-borrows -Zmiri-strict-provenance" cargo +nightly miri test</code></pre>
+      </div>
+
+      <div class="plain-anchor"><strong>Remember what Miri cannot prove:</strong> (1) It checks only the <em>concrete</em> paths your tests execute (pair it with <code>proptest</code> or Topic 8.4's Kani/Lean 4 for exhaustive guarantees). (2) It cannot directly execute arbitrary external C FFI libraries.</div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> How does <code>cargo-nextest</code> prevent tests from polluting each other's env vars?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">It spawns a fresh OS process per test instead of running multiple threads inside one shared binary.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What test category must you still run with <code>cargo test --doc</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Rust documentation tests (doctests), which <code>cargo-nextest</code> does not support.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What environment variable passes flags like <code>-Zmiri-tree-borrows</code> into Miri?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>MIRIFLAGS</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> If all tests pass under Miri, does that prove zero UB for all possible inputs?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">No. Miri is a dynamic interpreter: it verifies only the executions your tests actually hit (and cannot run external C FFI).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Test Isolation</div>
+        <div class="ex-q">How does <code>cargo-nextest</code> isolate tests compared to default <code>cargo test</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Uses green threads.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Runs inside Docker.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Process per test.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Single async loop.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Each test runs in its own OS process, isolating env vars, global statics, and crashes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Doctest Limitation</div>
+        <div class="ex-q">Which command should you pair with <code>cargo nextest run</code> in CI to cover doctests?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>cargo test --doc</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>cargo doc --test</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>cargo nextest doc</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>rustdoc --verify</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>cargo-nextest</code> does not support doctests, so run <code>cargo test --doc</code> alongside it.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Flaky Retries</div>
+        <div class="ex-q">Which <code>cargo-nextest</code> flag retries failing tests up to 2 times?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>--repeat 2</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>--flaky 2</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>--rerun 2</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>--retries 2</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Pass <code>--retries 2</code> on the CLI or configure retry policies/overrides in <code>.config/nextest.toml</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Profiles File</div>
+        <div class="ex-q">Where are named <code>cargo-nextest</code> profiles like <code>--profile ci</code> configured?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>.cargo/config.toml</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>.config/nextest.toml</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>.config/rustfmt.toml</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>.cargo/mutants.toml</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Profiles, retries, timeouts, and JUnit output settings live in <code>.config/nextest.toml</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; How Miri Runs</div>
+        <div class="ex-q">What does Miri execute to catch UB, leaks, and aliasing violations?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Rust MIR bytecode.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>x86 machine code.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>WASM runtime VM.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>C header ASTs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Miri interprets Rust's mid-level IR (MIR) to track initialization, provenance, aliasing, and leaks directly.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Tree Borrows</div>
+        <div class="ex-q">Which <code>MIRIFLAGS</code> option switches from Stacked Borrows to Tree Borrows?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>-Zmiri-no-stack-tag</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>-Zmiri-fast-alias</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>-Zmiri-soft-borrows</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>-Zmiri-tree-borrows</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Tree Borrows models aliasing hierarchically, reducing false positives on valid unsafe patterns while catching real UB.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Strict Provenance</div>
+        <div class="ex-q">What does <code>-Zmiri-strict-provenance</code> reject?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Using Box::new.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Int-to-ptr casts.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>All ref borrows.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Zero-sized types.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Under strict provenance, pointers cannot be forged from raw integers lacking valid allocation provenance.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Miri Limit</div>
+        <div class="ex-q">Why doesn't passing <code>cargo +nightly miri test</code> prove soundness for all inputs?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Skips Drop checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Ignores data races.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Concrete runs only.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Runs release only.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Miri checks only the executions your tests hit (and cannot run external C FFI); formal proofs come next in Topic 8.4.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="02-property-testing-and-fuzzing.html">&larr; Topic 8.2: proptest &amp; Fuzz</a>
+      <a href="index.html">Module 08 Hub (3/4 Live)</a>
+      <a href="index.html">Next: Topic 8.4 (Kani &amp; Lean 4) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help systems and Java engineers pair fast isolated test execution (nextest) with dynamic Undefined Behavior verification (Miri).</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
