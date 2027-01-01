@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 08: Transactions &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 08</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=8">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 8;
+    window.CHAPTER_META = {
+      titleHtml: '<span class="accent">Transactions</span>',
+      intro: "What ACID actually promises (abortability, overloaded consistency, isolation, and layered durability), read committed vs. snapshot isolation and MVCC, vendor naming traps, preventing lost updates, write skew and phantoms, serializability (serial execution, 2PL, and SSI), and distributed transactions (2PC, XA, database-internal 2PC, and idempotent exactly-once processing).",
+      prevHref: "ch07-sharding.html",
+      prevLabel: "Chapter 07: Sharding",
+      nextHref: "ch09-trouble-with-distributed-systems.html",
+      nextLabel: "Chapter 09: Distributed Systems",
+      appendixTitle: "Chapter 8 Quick Reference: Isolation Anomaly Matrix &amp; Checks",
+      appendixLead: "Match your concurrency risk, contention profile, and distributed failure requirements to the simplest sound guarantee.",
+      appendixHtml: `
+        <h4>1. Isolation Level Anomaly Matrix (Table 8-1 Summary)</h4>
+        <table class="guide-table">
+          <tr><th>Isolation Level</th><th>Dirty Reads</th><th>Read Skew</th><th>Phantom Reads</th><th>Lost Updates</th><th>Write Skew</th></tr>
+          <tr><td><strong>Read uncommitted</strong></td><td>Possible</td><td>Possible</td><td>Possible</td><td>Possible</td><td>Possible</td></tr>
+          <tr><td><strong>Read committed</strong></td><td>Prevented</td><td>Possible</td><td>Possible</td><td>Possible</td><td>Possible</td></tr>
+          <tr><td><strong>Snapshot isolation</strong></td><td>Prevented</td><td>Prevented</td><td>Prevented (RO)</td><td>Depends (Postgres RR yes; MySQL RR no)</td><td>Possible</td></tr>
+          <tr><td><strong>Serializable</strong></td><td>Prevented</td><td>Prevented</td><td>Prevented</td><td>Prevented</td><td>Prevented</td></tr>
+        </table>
+
+        <h4>2. Quick PostgreSQL Isolation &amp; Lock Checks</h4>
+        <pre><code>-- Inspect default isolation level &amp; fsync setting:
+SHOW default_transaction_isolation;
+SHOW fsync;
+
+-- Run a consistent point-in-time snapshot read:
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT sum(balance) FROM accounts;
+COMMIT;
+
+-- Check active lock waits during contention tests:
+SELECT pid, locktype, mode, granted, relation::regclass
+FROM pg_locks
+WHERE NOT granted;</code></pre>
+
+        <div class="guide-tip"><strong>Practical Default:</strong> Use atomic SQL updates for counters, <code>UNIQUE</code> constraints for uniqueness claims, <code>REPEATABLE READ</code> for consistent backups/analytics, and <code>SERIALIZABLE</code> (with SQLSTATE <code>40001</code> retry loops) whenever multi-row invariants cannot be expressed as a constraint. Prefer idempotent message-ID tables over heterogeneous XA 2PC.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=21"></script>
+  <script src="data/stage1.js?v=14"></script>
+  <script src="data/stage2.js?v=14"></script>
+  <script src="data/stage3.js?v=14"></script>
+  <script src="data/stage4.js?v=14"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// DDIA 2nd Edition - Stage 4: Very Hard (Ch. 1–2 · 20 Questions)
+window.QUIZ_STAGES = window.QUIZ_STAGES || {};
 window.QUIZ_STAGES[4] = [
   {
     "id": "ddia_c1_v1",
@@ -1011,5 +1011,286 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Rolling out migrations one tenant at a time shrinks blast radius, but during the rollout window different shards are on different schema versions, making transactional coordination and app compatibility harder (requiring tools like <code>pg_karnak</code> or dual-version code).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Per-tenant schema rollouts reduce outage risk, provided your application code handles forward and backward schema compatibility.</p>"
+  },
+  {
+    "id": "ddia_c8_v1",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "Your payment API uses <code>READ COMMITTED</code> and checks balance in Java before inserting a debit. An attacker sends 50 parallel requests. What fails?",
+    "options": [
+      "Write skew / double-spending.",
+      "Dirty read of uncommitted rows.",
+      "WAL checksum corruption on SSD.",
+      "Coordinator in-doubt lock leak."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>This is an ACIDRain-style concurrency attack: parallel transactions pass the balance check before any commits, overdrawing the account.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Enforce balance rules with atomic conditional UPDATE, row locks, or SERIALIZABLE.</p>"
+  },
+  {
+    "id": "ddia_c8_v2",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "Inspect this 2PC failure timeline. What is the <strong>only</strong> safe automatic action for DB 1 right now?",
+    "svg": "<svg viewBox=\"0 0 640 100\" width=\"640\" height=\"100\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"2PC failure timeline showing Coordinator wrote COMMIT, sent COMMIT to DB 2, then crashed before sending to DB 1\"><rect x=\"16\" y=\"10\" width=\"608\" height=\"80\" rx=\"7\" fill=\"#fef2f2\" stroke=\"#a61b1b\" stroke-width=\"1.2\"/><text x=\"320\" y=\"30\" text-anchor=\"middle\" font-size=\"8.4\" font-weight=\"700\" fill=\"#a61b1b\">Coordinator Logged COMMIT &#8594; Sent COMMIT to DB 2 &#8594; CRASHED</text><rect x=\"44\" y=\"42\" width=\"160\" height=\"34\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\" stroke-width=\"1\"/><text x=\"124\" y=\"63\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#8f5600\">DB 1: voted YES (no msg)</text><rect x=\"240\" y=\"42\" width=\"160\" height=\"34\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\" stroke-width=\"1\"/><text x=\"320\" y=\"63\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#a61b1b\">Coordinator: DOWN</text><rect x=\"436\" y=\"42\" width=\"160\" height=\"34\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\" stroke-width=\"1\"/><text x=\"516\" y=\"63\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#1c5b2a\">DB 2: COMMITTED</text></svg>",
+    "options": [
+      "Abort after a 30-second timeout.",
+      "Wait and hold locks for recovery.",
+      "Run a heuristic rollback on DB 1.",
+      "Drop DB 2's committed log record."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Because DB 2 already committed, unilaterally aborting DB 1 breaks atomicity. DB 1 must wait and hold locks until the coordinator recovers.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> 2PC is blocking precisely because in-doubt participants cannot guess the outcome.</p>"
+  },
+  {
+    "id": "ddia_c8_v3",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "Why does a <code>SERIALIZABLE</code> PostgreSQL app experience abort storms on a single global sequence counter?",
+    "options": [
+      "SSI ignores read-only snapshots.",
+      "Postgres runs all SQL on 1 core.",
+      "Optimistic conflicts retry hot row.",
+      "VACUUM locks the counter forever."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>High contention on one hot row forces many concurrent optimistic SSI transactions to abort and retry, amplifying load.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Move hot counters to commutative atomic ops or shard/batch updates.</p>"
+  },
+  {
+    "id": "ddia_c8_v4",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "Why do database-internal distributed transactions (CockroachDB, TiDB, Spanner) outperform XA 2PC?",
+    "options": [
+      "They skip writing logs to disk.",
+      "They ignore cross-shard conflicts.",
+      "They disable all row-level locks.",
+      "Replicated coord + direct RPC."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Replicating the coordinator via consensus removes the SPOF, and direct shard-to-shard RPCs avoid routing through an app-embedded library.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Homogeneous internal 2PC also integrates deadlock detection and SSI.</p>"
+  },
+  {
+    "id": "ddia_c8_v5",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "In VoltDB, sharding scales single-shard writes linearly, yet cross-shard writes plateau around ~1,000/sec. Why?",
+    "options": [
+      "Shards must run in lockstep.",
+      "Java GC pauses every 10 ms.",
+      "Stored procs cannot use RAM.",
+      "Followers disable TCP buffers."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>A cross-shard deterministic stored procedure must coordinate lockstep execution across every touched shard, adding network overhead that more nodes cannot fix.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Single-threaded serial engines shine only when data shards cleanly.</p>"
+  },
+  {
+    "id": "ddia_c8_v6",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "You want to prevent an external email service from sending duplicates when a DB transaction retries. What fixes it?",
+    "options": [
+      "Switch Postgres to READ COMMITTED.",
+      "Outbox + idempotency key pattern.",
+      "Raise max_connections to 5,000.",
+      "Use SELECT FOR UPDATE on emails."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>SMTP does not participate in 2PC. Write the intent inside the DB transaction (outbox) and send/deduplicate asynchronously with an idempotency key.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Keep non-transactional external side effects outside the retry loop.</p>"
+  },
+  {
+    "id": "ddia_c8_v7",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "Why does PostgreSQL's <code>VACUUM</code> matter for long-term correctness under MVCC, not just disk space?",
+    "options": [
+      "It rebuilds foreign-key graphs.",
+      "It enables XA deadlock checks.",
+      "Prevents txid wraparound.",
+      "It converts B-trees into LSMs."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>PostgreSQL transaction IDs are 32-bit (~4B transactions). Without VACUUM freezing old rows, wraparound would break snapshot visibility.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Monitor oldest transaction age and autovacuum lag on busy Postgres clusters.</p>"
+  },
+  {
+    "id": "ddia_c8_v8",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "Under 2PL, an overnight integrity check runs <code>SELECT COUNT(*)</code> on a huge orders table. What happens?",
+    "options": [
+      "MVCC serves it with zero blocks.",
+      "It aborts with SQLSTATE 40001.",
+      "It auto-creates a global index.",
+      "Shared lock blocks all writes."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>2PL requires a shared lock covering the scanned rows/table, blocking every concurrent write transaction until the scan finishes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Run analytics and backups on MVCC snapshots, not under 2PL.</p>"
+  },
+  {
+    "id": "ddia_c8_v9",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "When using a conditional write <code>UPDATE t SET v = 'new' WHERE id = 1 AND v = 'old'</code> under MVCC, what subtle rule applies?",
+    "options": [
+      "WHERE sees newer committed writes.",
+      "WHERE runs only on replica nodes.",
+      "MVCC skips checking WHERE clauses.",
+      "It aborts without returning count."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Many MVCC implementations make an exception for <code>UPDATE</code>/<code>DELETE</code> <code>WHERE</code> evaluation so they test the latest committed value instead of a stale snapshot.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always check the affected row count and retry if it returned 0.</p>"
+  },
+  {
+    "id": "ddia_c8_v10",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Very Hard",
+    "question": "When a system admin runs a <em>heuristic decision</em> to clear an orphaned XA transaction, what risk do they accept?",
+    "options": [
+      "Slightly slower B-tree lookups.",
+      "Probably breaking atomicity.",
+      "Doubling Kafka retention days.",
+      "Disabling TLS on client sockets."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Unilaterally committing or aborting a prepared participant without the coordinator's decision violates 2PC's promises and can leave nodes inconsistent.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Treat heuristic decisions strictly as last-resort outage recovery.</p>"
+  },
+  {
+    "id": "ddia_c9_v1",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "An engineer eliminates GC, threads, sockets, and wall clocks in a DST suite, yet runs still diverge occasionally. What hidden source remains?",
+    "options": [
+      "Nondeterministic hash-table iteration order or OOM limits",
+      "NTP slewing adjusting the simulated monotonic clock by 0.05%",
+      "TCP congestion control throttling local loopback buffers",
+      "Leap seconds triggering inside the mocked epoch integer"
+    ],
+    "answerIndex": 0,
+    "explanation": "Even single-threaded mocked code can leak nondeterminism via randomized hash seeds, iteration order, or hitting resource limits like OOM/stack overflow. <strong>Architect's Takeaway:</strong> Achieving true determinism requires auditing every data structure and limit."
+  },
+  {
+    "id": "ddia_c9_v2",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "In a quorum-replicated system modeled as crash-recovery, a restarted node loses its disk due to firmware failure ('amnesia'). What happens?",
+    "options": [
+      "Quorums auto-adjust by subtracting the wiped node silently",
+      "Quorum safety breaks because a voter forgot writes",
+      "Only liveness is affected; safety always remains guaranteed",
+      "Fencing tokens automatically restore the lost disk pages"
+    ],
+    "answerIndex": 1,
+    "explanation": "Quorum algorithms assume nodes remember every vote/write they acknowledged on stable storage. Silent loss breaks quorum intersection. <strong>Architect's Takeaway:</strong> Rejoin wiped nodes as brand-new learners/replacements, never with their old voter ID."
+  },
+  {
+    "id": "ddia_c9_v3",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "Your team uses a leaderless DB with LWW and client-side wall-clock timestamps across two regions. Clock skew hits 150 ms. What silent failure occurs?",
+    "options": [
+      "Write latency jumps linearly by 150 ms on every shard",
+      "The cluster crashes immediately with a clock-skew fatal error",
+      "Slow-clock writes vanish for 150 ms until skew is passed",
+      "Reads stall until a Raft majority confirms the NTP epoch"
+    ],
+    "answerIndex": 2,
+    "explanation": "A lagging node's timestamps stay behind a fast node's previously written value until the skew elapses, so updates are silently discarded. <strong>Architect's Takeaway:</strong> Without error alerts on skew, LWW hides data loss behind 200 OK responses."
+  },
+  {
+    "id": "ddia_c9_v4",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "A JVM service runs periodic rolling restarts after collecting only young-gen objects and drains traffic before full GCs. Why?",
+    "options": [
+      "To convert wall-clock timestamps into monotonic epochs safely",
+      "To eliminate the need for fencing tokens on shared storage",
+      "To satisfy MiFID II 100-microsecond UTC clock regulations",
+      "To turn long pauses into planned, hidden outages"
+    ],
+    "answerIndex": 3,
+    "explanation": "Draining requests before GC/restart shifts load to healthy peers and caps tail latency (the 'brief planned outage' pattern). <strong>Architect's Takeaway:</strong> If a runtime cannot eliminate a pause, schedule it off the critical request path."
+  },
+  {
+    "id": "ddia_c9_v5",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "How do you prove a newly acquired leaseholder has fenced off every possible zombie before serving reads/writes?",
+    "options": [
+      "Commit one write carrying the new fencing token to storage",
+      "Wait twice the previous lease timeout on a monotonic clock",
+      "Ping every old peer until each responds with an HTTP 200",
+      "Check ZooKeeper's current zxid without touching storage"
+    ],
+    "answerIndex": 0,
+    "explanation": "Until storage has actually seen and persisted the higher token (e.g., 34), a delayed write carrying token 33 can still slip in first! <strong>Architect's Takeaway:</strong> A fencing token takes effect only once the target store records it."
+  },
+  {
+    "id": "ddia_c9_v6",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "Why does a multi-datacenter service built on public-cloud VMs struggle to match landline ISDN's bounded latency?",
+    "options": [
+      "Cloud NICs lack checksum hardware for Ethernet frame parsing",
+      "Dynamic multitenant sharing causes switch and CPU queueing",
+      "Public clouds forbid NTP daemons on virtualized Linux guests",
+      "BGP peering enforces a minimum 50 ms delay on every packet"
+    ],
+    "answerIndex": 1,
+    "explanation": "Cloud economics depend on high utilization via dynamic resource partitioning (shared switches, links, CPUs), trading bounded latency for lower cost. <strong>Architect's Takeaway:</strong> Architecture must absorb tail jitter rather than assuming static circuits."
+  },
+  {
+    "id": "ddia_c9_v7",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "A Byzantine fault-tolerant protocol requires > 2/3 honest nodes (4 nodes tolerate 1 traitor). You deploy the same binary on all 4 nodes. What happens on a deterministic bug?",
+    "options": [
+      "Three nodes outvote the buggy node and preserve full safety",
+      "The protocol automatically rolls back to the prior binary",
+      "All four nodes hit the same bug together, defeating BFT",
+      "NTP outlier detection isolates the buggy code branch safely"
+    ],
+    "answerIndex": 2,
+    "explanation": "BFT protects against independent faults; identical software deploys share every deterministic bug and security exploit simultaneously. <strong>Architect's Takeaway:</strong> Software diversity (not BFT) is required to tolerate implementation bugs."
+  },
+  {
+    "id": "ddia_c9_v8",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "Which shared design principle links Event Sourcing, durable workflows, state machine replication, and DST?",
+    "options": [
+      "Relying on tight GPS/PTP clock sync across every worker",
+      "Eliminating all durable storage in favor of RAM quorums",
+      "Using asynchronous UDP multicast to remove tail latency",
+      "Using determinism so state can be replayed identically"
+    ],
+    "answerIndex": 3,
+    "explanation": "All four patterns tame distributed nondeterminism by replaying a deterministic sequence of inputs/events to reproduce identical state. <strong>Architect's Takeaway:</strong> Whenever you can make logic deterministic, debugging and replication get dramatically simpler."
+  },
+  {
+    "id": "ddia_c9_v9",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "In a single-datacenter network partition, A can reach B and B can reach C, yet A cannot reach C. What breaks if leader election assumes transitivity?",
+    "options": [
+      "Split views can deadlock elections or cause flapping",
+      "TCP automatically routes A's traffic through B at layer 4",
+      "The cluster safely merges into a single synchronous circuit",
+      "Monotonic clocks drift instantaneously between nodes A and C"
+    ],
+    "answerIndex": 0,
+    "explanation": "Non-transitive partial partitions violate naive reachability assumptions, causing competing nodes to repeatedly disrupt leadership. <strong>Architect's Takeaway:</strong> Test partial/asymmetric partitions explicitly in fault injection, not just clean full splits."
+  },
+  {
+    "id": "ddia_c9_v10",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Very Hard",
+    "question": "A high-throughput Java service handles 10k req/s comfortably on a single machine today. Should you split it across 5 microservices to 'prepare for scale'?",
+    "options": [
+      "Yes, because distributed systems always eliminate tail latency",
+      "No, keep single-node simplicity unless HA/latency demands it",
+      "Yes, because partial failures are easier to debug than crashes",
+      "No, because Java cannot use monotonic clocks inside clusters"
+    ],
+    "answerIndex": 1,
+    "explanation": "As DDIA Chapter 9 concludes, keeping a solvable problem on one machine avoids network faults, clock skew, pauses, and consensus overhead. <strong>Architect's Takeaway:</strong> Distribute for fault tolerance, geographic latency, or hard scale limits, not habit."
   }
 ];

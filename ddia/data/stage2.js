@@ -1,4 +1,4 @@
-// DDIA 2nd Edition - Stage 2: Medium (Ch. 1–2 · 20 Questions)
+window.QUIZ_STAGES = window.QUIZ_STAGES || {};
 window.QUIZ_STAGES[2] = [
   {
     "id": "ddia_c1_m1",
@@ -1024,5 +1024,286 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>Splitting a shard behaves like log-structured compaction: it rewrites the shard's data into new files. Because hot shards are usually the ones hitting size or write thresholds, split I/O stacks right on top of peak traffic.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pre-split ranges when you know traffic patterns ahead of time so peak load never triggers surprise split storms.</p>"
+  },
+  {
+    "id": "ddia_c8_m1",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "Why does <em>Read Committed</em> usually avoid read locks for preventing dirty reads?",
+    "options": [
+      "Read locks disable write-ahead logging.",
+      "Long writes would stall all readers.",
+      "Readers never run inside transactions.",
+      "Row locks only work on SSD storage."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>If readers had to acquire locks, a single long-running write transaction would force read-only queries to wait, hurting latency and operability.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Storing old committed + new uncommitted values keeps readers fast.</p>"
+  },
+  {
+    "id": "ddia_c8_m2",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "Why is <code>REPEATABLE READ</code> misleading across PostgreSQL, MySQL, and IBM Db2?",
+    "options": [
+      "MySQL uses it for read uncommitted.",
+      "Postgres maps it to 2PL locking.",
+      "Same name, varied guarantees.",
+      "Db2 forbids it on indexed tables."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>The SQL standard predates snapshot isolation: Postgres gives SI, MySQL/InnoDB gives weaker MVCC without lost-update detection, and Db2 gives serializability.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always check your specific database engine's isolation guarantees.</p>"
+  },
+  {
+    "id": "ddia_c8_m3",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "Which real-world task breaks most severely under <em>Read Skew</em> in Read Committed?",
+    "options": [
+      "Single-row primary-key point lookups.",
+      "Atomic single-key counter increments.",
+      "Consistent backups & analytics.",
+      "Appending immutable log lines daily."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Long backups and analytical scans observe rows from different moments in time, baking disappearing money or broken totals into reports/backups.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always take backups and integrity checks on a consistent snapshot.</p>"
+  },
+  {
+    "id": "ddia_c8_m4",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "How do CouchDB, Datomic, and LMDB implement snapshots differently from Postgres MVCC?",
+    "options": [
+      "Immutable copy-on-write B-tree roots.",
+      "Global exclusive table locks on read.",
+      "Appending txid tags to CSV log files.",
+      "Dropping all indexes during queries."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Copy-on-write B-trees create new parent pages up to a new root per write transaction; each root is already a frozen snapshot needing no <code>txid</code> filtering.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Immutable trees still require background compaction and garbage collection.</p>"
+  },
+  {
+    "id": "ddia_c8_m5",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "Which database setting does <em>not</em> automatically detect lost updates?",
+    "options": [
+      "PostgreSQL REPEATABLE READ.",
+      "Oracle SERIALIZABLE mode.",
+      "SQL Server SNAPSHOT mode.",
+      "MySQL REPEATABLE READ."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Postgres RR, Oracle serializable, and SQL Server snapshot detect lost updates automatically, whereas MySQL/InnoDB RR does not.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> On MySQL RR, use atomic updates or <code>SELECT ... FOR UPDATE</code> for RMW cycles.</p>"
+  },
+  {
+    "id": "ddia_c8_m6",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "Why must single-threaded serial execution replace interactive transactions with stored procedures?",
+    "options": [
+      "SQL cannot express loops or math.",
+      "Network waits would stall the loop.",
+      "ORMs forbid BEGIN/COMMIT calls.",
+      "RAM cannot cache prepared queries."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>If one thread processed interactive multi-round-trip queries, it would sit idle waiting on the client network, collapsing throughput.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Shipping the whole transaction as a stored procedure keeps the core busy.</p>"
+  },
+  {
+    "id": "ddia_c8_m7",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "Which scenario produces a <em>Write Skew</em> anomaly rather than a lost update?",
+    "options": [
+      "Two clients increment one counter row.",
+      "Two clients overwrite one wiki page.",
+      "Two doctors go off-call on own rows.",
+      "One client reads an uncommitted row."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Write skew occurs when concurrent transactions read the same precondition and modify <em>different</em> rows, jointly breaking an invariant.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Snapshot isolation catches same-row lost updates (in some DBs), not write skew.</p>"
+  },
+  {
+    "id": "ddia_c8_m8",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "Why does <em>2PC</em> require a participant to write transaction data to disk before replying <code>YES</code>?",
+    "options": [
+      "It surrenders the right to abort.",
+      "Disk writes bypass the coordinator.",
+      "Network cards drop RAM variables.",
+      "Prepared rows skip WAL checksums."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Voting YES promises the coordinator you can commit later even after a power loss or out-of-disk error.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> 2PC has two points of no return: the YES vote and the coordinator log decision.</p>"
+  },
+  {
+    "id": "ddia_c8_m9",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "What happens in <em>2PL</em> during the <em>shrinking phase</em>?",
+    "options": [
+      "New shared locks may be acquired.",
+      "Row versions move to object storage.",
+      "Schema constraints are turned off.",
+      "All held locks are released at end."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>In Strong Strict 2PL, transactions acquire locks during execution (growing) and release them all together at commit or abort (shrinking).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> The growing and shrinking phases never overlap.</p>"
+  },
+  {
+    "id": "ddia_c8_m10",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Medium",
+    "question": "Why isn't <code>fsync</code> on a single node enough for absolute durability?",
+    "options": [
+      "SSDs have firmware/wear/power bugs.",
+      "fsync deletes older WAL segments.",
+      "fsync disables database checksums.",
+      "Linux ignores fsync on NVMe drives."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Power faults, SSD firmware bugs, silent corruption, and even historical OS/DB bugs (like Postgres's fsync bug) mean you need disk + replication + backups.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Treat durability as layered risk reduction, never an absolute promise.</p>"
+  },
+  {
+    "id": "ddia_c9_m1",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "Why is VoIP typically built over UDP rather than TCP?",
+    "options": [
+      "UDP provides stronger built-in packet checksums and ordering",
+      "Late retransmitted audio is useless and stalls live playback",
+      "UDP reserves dedicated bandwidth slots across public routers",
+      "TCP cannot send packets smaller than one kilobyte per frame"
+    ],
+    "answerIndex": 1,
+    "explanation": "In live voice calls, waiting for TCP retransmission delays subsequent audio past its playback deadline. UDP skips retransmission and lets humans ask to repeat. <strong>Architect's Takeaway:</strong> Pick UDP when freshness beats completeness."
+  },
+  {
+    "id": "ddia_c9_m2",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "Why is setting a very short failure-detection timeout risky during a traffic spike?",
+    "options": [
+      "It disables kernel TCP checksums across all active sockets",
+      "It forces every server to drop its monotonic clock precision",
+      "Overloaded nodes get evicted, shifting load to survivors",
+      "It converts crash-recovery nodes into Byzantine fault nodes"
+    ],
+    "answerIndex": 2,
+    "explanation": "Prematurely declaring a slow-but-alive node dead dumps its work onto remaining nodes, pushing them past saturation too. <strong>Architect's Takeaway:</strong> Pair realistic, jitter-aware timeouts (like Phi Accrual) with load shedding."
+  },
+  {
+    "id": "ddia_c9_m3",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "A service stores System.nanoTime() values in Kafka and compares them on downstream consumers. What breaks?",
+    "options": [
+      "Monotonic values only apply on the originating host",
+      "Kafka strips nanosecond precision during broker compression",
+      "Consumers reject monotonic timestamps during leap seconds",
+      "nanoTime() jumps backward whenever NTP resets UTC wall time"
+    ],
+    "answerIndex": 0,
+    "explanation": "Each host's monotonic epoch is arbitrary (often boot time), so subtracting values from two machines yields nonsense. <strong>Architect's Takeaway:</strong> Compute durations locally on one host before emitting metrics over the wire."
+  },
+  {
+    "id": "ddia_c9_m4",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "With Google's 200 ppm quartz drift assumption, roughly how far can an unsynced clock drift in 24 hours?",
+    "options": [
+      "About 6 milliseconds across the entire 24-hour window",
+      "About 17 seconds across the entire 24-hour window",
+      "About 3 hours across the entire 24-hour window",
+      "About 0.2 microseconds across the entire 24-hour window"
+    ],
+    "answerIndex": 1,
+    "explanation": "200 parts per million times 86,400 seconds/day equals ~17.3 seconds (or 6 ms every 30 seconds). <strong>Architect's Takeaway:</strong> Monitor NTP daemon health and inter-node clock offsets continuously."
+  },
+  {
+    "id": "ddia_c9_m5",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "Look at the multi-leader LWW timeline. Why is x = 2 silently lost even though it happened causally after x = 1?",
+    "options": [
+      "Node 2 skipped TCP checksum verification on the second write",
+      "Client B issued a read-only snapshot transaction without locks",
+      "Node 3 ran 3 ms behind, giving x = 2 a smaller wall timestamp",
+      "LWW always retains the earliest received write for every key"
+    ],
+    "answerIndex": 2,
+    "svg": "<svg viewBox=\"0 0 600 135\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"LWW timeline with clock skew dropping causally later write\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"135\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"20\" y=\"20\" width=\"165\" height=\"44\" rx=\"5\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"102\" y=\"38\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#003366\">1. Node 1: x = 1</text>\n  <text x=\"102\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">ts = 42.004 s</text>\n  <line x1=\"185\" y1=\"42\" x2=\"215\" y2=\"42\" stroke=\"#003366\" stroke-width=\"1.8\"/>\n  <text x=\"200\" y=\"34\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"8.5\" fill=\"#003366\">&#8594;</text>\n  <rect x=\"218\" y=\"20\" width=\"175\" height=\"44\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"305\" y=\"38\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#1c5b2a\">2. Node 3: x = 2</text>\n  <text x=\"305\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">ts = 42.003 s (skew)</text>\n  <line x1=\"393\" y1=\"42\" x2=\"423\" y2=\"42\" stroke=\"#a61b1b\" stroke-width=\"1.8\"/>\n  <rect x=\"426\" y=\"20\" width=\"154\" height=\"44\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"503\" y=\"38\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#a61b1b\">Node 2 (LWW)</text>\n  <text x=\"503\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#a61b1b\">max(42.004,42.003)</text>\n  <text x=\"300\" y=\"102\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10.5\" font-weight=\"700\" fill=\"#a61b1b\">Result: Node 2 stores x = 1 and discards causally newer x = 2</text>\n</svg>",
+    "explanation": "When Node 3's wall clock lags Node 1's by even a millisecond, the causally newer increment gets a smaller timestamp (42.003 &lt; 42.004), so LWW drops it. <strong>Architect's Takeaway:</strong> Wall-clock LWW cannot distinguish causality from skew."
+  },
+  {
+    "id": "ddia_c9_m6",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "How does replacing System.currentTimeMillis() with System.nanoTime() affect a leader's lease-check loop?",
+    "options": [
+      "It eliminates split brain completely across all cluster nodes",
+      "It prevents JVM stop-the-world GC pauses during lease checks",
+      "It lets two servers compare lease expiration numbers directly",
+      "It fixes NTP jumps, yet pauses still break safety"
+    ],
+    "answerIndex": 3,
+    "explanation": "A monotonic clock stops NTP jump bugs, but a 15-second GC or VM pause between <code>isValid()</code> and <code>process()</code> still lets an expired leader write. <strong>Architect's Takeaway:</strong> Always back leases with server-side fencing tokens."
+  },
+  {
+    "id": "ddia_c9_m7",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "Why does a 'limping node' (gray failure) hurt more than a node that cleanly crashes?",
+    "options": [
+      "It passes pings while stalling work and slowing callers",
+      "It automatically triggers Byzantine consensus across all shards",
+      "It permanently deletes ZooKeeper metadata during every reboot",
+      "It forces every TCP connection to downgrade immediately to UDP"
+    ],
+    "answerIndex": 0,
+    "explanation": "A fail-slow host (e.g., degraded NIC, worn SSD, GC thrash) keeps staying in rotation while inflating tail latency across requests. <strong>Architect's Takeaway:</strong> Monitor latency/error SLIs per node, not just binary liveness pings."
+  },
+  {
+    "id": "ddia_c9_m8",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "Which combination describes the standard practical system model for real-world server software?",
+    "options": [
+      "Synchronous timing paired with crash-stop node failures",
+      "Partially synchronous with crash-recovery faults",
+      "Asynchronous timing paired with full Byzantine node failures",
+      "Synchronous timing paired with zero disk or packet corruption"
+    ],
+    "answerIndex": 1,
+    "explanation": "Real clusters behave normally most of the time, suffer occasional unbounded delays/pauses, and restart after crashes using durable storage. <strong>Architect's Takeaway:</strong> Design for partial synchrony and crash-recovery, not idealized bounds."
+  },
+  {
+    "id": "ddia_c9_m9",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "What is the primary limitation of model checking an algorithm in TLA+ or FizzBee?",
+    "options": [
+      "It cannot detect protocol bugs caused by message reordering",
+      "It requires running live Jepsen chaos scripts in production",
+      "It checks a bounded spec that can drift from the real code",
+      "It works only for single-threaded embedded C applications"
+    ],
+    "answerIndex": 2,
+    "explanation": "Model checkers explore a finite abstraction of the protocol, not your production binary, so specs can omit details or drift from code. <strong>Architect's Takeaway:</strong> Pair formal specs with fault injection or deterministic simulation on real code."
+  },
+  {
+    "id": "ddia_c9_m10",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Medium",
+    "question": "What is 'NTP smearing' designed to prevent?",
+    "options": [
+      "Quartz crystals drifting faster inside warm datacenter racks",
+      "Mobile users manually changing their phone clock backward",
+      "Rogue NTP servers broadcasting time skewed by several hours",
+      "Sudden 1-second jumps or repeats on leap seconds"
+    ],
+    "answerIndex": 3,
+    "explanation": "Smearing spreads a leap-second adjustment gently across a day so clocks never step backward or emit <code>23:59:60</code>. <strong>Architect's Takeaway:</strong> Leap seconds retire in 2035, but smearing still protects legacy setups until then."
   }
 ];

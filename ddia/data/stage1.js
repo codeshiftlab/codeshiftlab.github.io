@@ -1,4 +1,4 @@
-// DDIA 2nd Edition - Stage 1: Easy (Ch. 1–2 · 20 Questions)
+window.QUIZ_STAGES = window.QUIZ_STAGES || {};
 window.QUIZ_STAGES[1] = [
   {
     "id": "ddia_c1_e1",
@@ -1011,5 +1011,286 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Database partitioning (sharding) intentionally splits data across nodes for scalability; a network partition (netsplit) is a fault where nodes cannot communicate over the network (Ch. 9).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Saying 'sharding' instead of 'partitioning' in design docs avoids confusion with network netsplits.</p>"
+  },
+  {
+    "id": "ddia_c8_e1",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "In ACID terminology, which behavior best defines <em>Atomicity</em>?",
+    "options": [
+      "Abort all writes on fault.",
+      "Blocking concurrent threads.",
+      "Copying data to three zones.",
+      "Running SQL on one CPU core."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>ACID atomicity means abortability: if a fault happens midway through multiple writes, all prior writes in the transaction are undone so retrying is safe.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Concurrency separation is Isolation (I), not ACID Atomicity (A).</p>"
+  },
+  {
+    "id": "ddia_c8_e2",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "Which part of a system is primarily responsible for enforcing <em>Consistency</em> in ACID?",
+    "options": [
+      "The network load balancer.",
+      "The application's own logic.",
+      "The SSD firmware controller.",
+      "The TCP congestion window."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>The database enforces declared constraints (foreign keys, UNIQUE, CHECK), but complex domain invariants rely on the application defining valid transactions.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> 'Consistency' has at least five meanings in distributed systems; in ACID it means application invariants.</p>"
+  },
+  {
+    "id": "ddia_c8_e3",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "What are the two guarantees made by the <em>Read Committed</em> isolation level?",
+    "options": [
+      "No read skew and no phantoms.",
+      "No deadlocks and no retries.",
+      "No dirty reads or writes.",
+      "No write skew or lost updates."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Read committed ensures you only read committed values and only overwrite committed values, preventing dirty reads and dirty writes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Read committed is the default in Postgres, Oracle, and SQL Server, yet still allows read skew and write skew.</p>"
+  },
+  {
+    "id": "ddia_c8_e4",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "What problem occurs when a reader sees uncommitted data that is later rolled back?",
+    "options": [
+      "Consistent hashing skew.",
+      "Split-brain leader election.",
+      "Fixed-shard hot spotting.",
+      "Dirty read (cascade abort)."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Reading uncommitted writes can force the reader to abort as well once the writer rolls back, causing cascading aborts.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Read committed eliminates dirty reads by returning the old committed value until commit.</p>"
+  },
+  {
+    "id": "ddia_c8_e5",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "What is the key concurrency principle of MVCC-based <em>Snapshot Isolation</em>?",
+    "options": [
+      "Readers never block writers.",
+      "Writers drop old row heaps.",
+      "Reads grab table write locks.",
+      "All queries use one thread."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Under snapshot isolation, readers never block writers and writers never block readers because each transaction reads from a consistent point-in-time version.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> This makes snapshot isolation ideal for long-running backups and analytical scans.</p>"
+  },
+  {
+    "id": "ddia_c8_e6",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "In PostgreSQL MVCC, how is an <code>UPDATE</code> statement implemented internally?",
+    "options": [
+      "Overwriting bytes in place.",
+      "A delete plus a new insert.",
+      "Rewriting the full B-tree.",
+      "Copying rows to cold S3."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Postgres marks the old row's <code>deleted_by</code> with the current <code>txid</code> and inserts a new row version tagged with <code>inserted_by</code>; VACUUM cleans old rows later.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Old versions stay readable to concurrent snapshots without blocking updates.</p>"
+  },
+  {
+    "id": "ddia_c8_e7",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "Which classic anomaly happens when two clients read <code>42</code>, add <code>1</code>, and both write <code>43</code>?",
+    "options": [
+      "Dirty read.",
+      "Phantom read.",
+      "Lost update.",
+      "Write skew."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>A lost update occurs in concurrent read-modify-write cycles when the second write clobbers the first without incorporating its change.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use atomic SQL updates like <code>SET v = v + 1</code> whenever possible.</p>"
+  },
+  {
+    "id": "ddia_c8_e8",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "Which isolation level guarantees the same outcome as if transactions ran one at a time?",
+    "options": [
+      "Read uncommitted.",
+      "Read committed.",
+      "Snapshot isolation.",
+      "Serializable."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Serializable is the strongest isolation level and prevents all race conditions including dirty reads, read skew, lost updates, phantoms, and write skew.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Serializability trades some runtime overhead or abort retries for complete concurrency safety.</p>"
+  },
+  {
+    "id": "ddia_c8_e9",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "How do <em>2PL</em> and <em>2PC</em> differ?",
+    "options": [
+      "2PL isolates; 2PC commits.",
+      "Both require one CPU core.",
+      "2PL is for CRDTs only.",
+      "2PC replaces SQL indexes."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Two-phase locking (2PL) provides serializable isolation; two-phase commit (2PC) provides atomic commitment across multiple nodes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Despite similar acronyms, treat 2PL and 2PC as completely separate mechanisms.</p>"
+  },
+  {
+    "id": "ddia_c8_e10",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Easy",
+    "question": "What are the two phases of <em>Two-Phase Commit (2PC)</em>?",
+    "options": [
+      "Lock and unlock rows.",
+      "Prepare, then commit/abort.",
+      "Shard and rebalance keys.",
+      "Snapshot and vacuum pages."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>In Phase 1 the coordinator sends <code>prepare</code> to all participants; in Phase 2 it sends <code>commit</code> (only if all voted YES) or <code>abort</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> The coordinator's disk log decision is the atomic commit point of 2PC.</p>"
+  },
+  {
+    "id": "ddia_c9_e1",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "What defines a 'partial failure' in a distributed system?",
+    "options": [
+      "Every server in the cluster crashes together at the same instant",
+      "Some components fail unpredictably while others keep running",
+      "A single CPU instruction occasionally returns a random value",
+      "All database indexes rebuild slowly after a planned restart"
+    ],
+    "answerIndex": 1,
+    "svg": "<svg viewBox=\"0 0 600 130\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Timeout ambiguity between lost request, down node, and lost reply\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"130\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"14\" y=\"18\" width=\"176\" height=\"94\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"102\" y=\"39\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10.5\" font-weight=\"700\" fill=\"#a61b1b\">A: Request Lost</text>\n  <text x=\"102\" y=\"64\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"#5d584f\">Client ---x  Server</text>\n  <text x=\"102\" y=\"92\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9\" fill=\"#5d584f\">Server never saw it</text>\n  <rect x=\"212\" y=\"18\" width=\"176\" height=\"94\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"300\" y=\"39\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10.5\" font-weight=\"700\" fill=\"#b45309\">B: Node Paused/Down</text>\n  <text x=\"300\" y=\"64\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"#5d584f\">Client ----&#8594; [GC?]</text>\n  <text x=\"300\" y=\"92\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9\" fill=\"#5d584f\">May wake up later</text>\n  <rect x=\"410\" y=\"18\" width=\"176\" height=\"94\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"498\" y=\"39\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10.5\" font-weight=\"700\" fill=\"#1c5b2a\">C: Reply Lost</text>\n  <text x=\"498\" y=\"64\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"#1c5b2a\">Client &#8592;x--- Server</text>\n  <text x=\"498\" y=\"92\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9\" fill=\"#1c5b2a\">Write ALREADY ran!</text>\n</svg>",
+    "explanation": "Unlike a single node designed to crash cleanly on hardware faults, distributed systems routinely have broken links or stalled nodes while the rest stays healthy. <strong>Architect's Takeaway:</strong> Partial failures are nondeterministic, so error paths must be designed explicitly."
+  },
+  {
+    "id": "ddia_c9_e2",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "If you send an RPC over TCP and hit a timeout with no reply, what can you safely conclude?",
+    "options": [
+      "The server definitely never received or processed the request",
+      "The network cable at the destination rack is definitely unplugged",
+      "You cannot tell if the request, server, or reply failed",
+      "TCP will automatically replay the request on a new connection"
+    ],
+    "answerIndex": 2,
+    "explanation": "In an asynchronous packet network, a dropped request, paused/crashed server, and dropped response look identical to the sender. <strong>Architect's Takeaway:</strong> Treat timeouts as 'unknown outcome' and make retries idempotent."
+  },
+  {
+    "id": "ddia_c9_e3",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "Which clock API is safest for measuring HTTP request duration on a single JVM server?",
+    "options": [
+      "System.nanoTime() using the host's monotonic clock",
+      "System.currentTimeMillis() synced to public NTP servers",
+      "A remote Redis server's Unix epoch timestamp",
+      "The UTC wall-clock date parsed from response headers"
+    ],
+    "answerIndex": 0,
+    "explanation": "Monotonic clocks (<code>System.nanoTime()</code>, <code>CLOCK_MONOTONIC</code>) only move forward and never jump backward during NTP resets or leap seconds. <strong>Architect's Takeaway:</strong> Use monotonic clocks for durations and wall clocks only for calendar timestamps."
+  },
+  {
+    "id": "ddia_c9_e4",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "What does a 'network partition' (netsplit) refer to in DDIA Chapter 9?",
+    "options": [
+      "Splitting a large SQL table across shards by hash range",
+      "Breaking a monolith service into separate container images",
+      "Rotating old log files into cold object storage buckets",
+      "A fault cutting one part of the network off from the rest"
+    ],
+    "answerIndex": 3,
+    "explanation": "Network partition (netsplit) is a connectivity failure isolating nodes, unrelated to storage sharding (Chapter 7). <strong>Architect's Takeaway:</strong> Always clarify which meaning of 'partition' you are discussing in design reviews."
+  },
+  {
+    "id": "ddia_c9_e5",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "Why do landline telephone circuits achieve bounded latency unlike standard Ethernet/IP?",
+    "options": [
+      "They run faster fiber optics with larger checksum headers",
+      "They reserve fixed bandwidth per call along the entire route",
+      "They skip all routers and connect callers directly via copper",
+      "They retransmit dropped audio frames within two milliseconds"
+    ],
+    "answerIndex": 1,
+    "explanation": "Circuit-switched networks statically reserve slots (e.g., 16 bits every 250 &#181;s in ISDN), eliminating queueing at routers. <strong>Architect's Takeaway:</strong> Packet switching trades bounded delay for cheap, high-utilization burst handling."
+  },
+  {
+    "id": "ddia_c9_e6",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "What is a TCP ACK packet guaranteed to confirm when it reaches the sender?",
+    "options": [
+      "The remote app committed the payload safely to disk",
+      "The remote app parsed the JSON and started execution",
+      "The remote OS kernel received bytes into its socket buffer",
+      "The remote database flushed the write-ahead log with fsync"
+    ],
+    "answerIndex": 2,
+    "explanation": "TCP operates in the kernel; the application can crash right after the kernel sends ACK. <strong>Architect's Takeaway:</strong> End-to-end reliability requires an explicit application-level acknowledgment."
+  },
+  {
+    "id": "ddia_c9_e7",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "In a 5-node cluster using strict majority quorums, how many failed nodes can be tolerated?",
+    "options": [
+      "At most 2 failed nodes while keeping 3 healthy voters",
+      "At most 3 failed nodes while keeping 2 healthy voters",
+      "At most 1 failed node before all writes must stop",
+      "At most 4 failed nodes using one surviving leader"
+    ],
+    "answerIndex": 0,
+    "explanation": "A strict majority of 5 is 3 nodes, so the cluster stays available if up to 2 nodes are down. <strong>Architect's Takeaway:</strong> Odd cluster sizes (3, 5) maximize fault tolerance per node added."
+  },
+  {
+    "id": "ddia_c9_e8",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "Which statement best describes a 'zombie' in distributed lock/lease protocols?",
+    "options": [
+      "A dead process whose PID remains in the Linux process table",
+      "An old leaseholder unaware it lost the lease still acting active",
+      "A replica lagging slightly behind during initial data backfill",
+      "A corrupted disk block failing repeated CRC verification checks"
+    ],
+    "answerIndex": 1,
+    "explanation": "After a long GC pause or network delay, a former leaseholder may keep issuing writes even though another node already took the lease. <strong>Architect's Takeaway:</strong> Fence zombies at the storage layer using monotonic tokens."
+  },
+  {
+    "id": "ddia_c9_e9",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "Which phrase is a strong giveaway that a distributed system property is a liveness property?",
+    "options": [
+      "No two concurrent requests ever return duplicate IDs",
+      "Committed rows are never silently lost across restarts",
+      "Every transaction sees values strictly in monotonic order",
+      "The system eventually converges after the network recovers"
+    ],
+    "answerIndex": 3,
+    "explanation": "Liveness properties promise something good eventually happens (like eventual consistency or availability). <strong>Architect's Takeaway:</strong> Require safety properties always, and attach fair caveats to liveness properties."
+  },
+  {
+    "id": "ddia_c9_e10",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Easy",
+    "question": "Why are Byzantine fault-tolerant protocols rarely used in standard enterprise datacenters?",
+    "options": [
+      "They are costly and do not stop bugs shared by identical nodes",
+      "They require every machine to run an embedded RTOS kernel",
+      "They only work over circuit-switched landline telecom networks",
+      "They forbid any form of TLS encryption between microservices"
+    ],
+    "answerIndex": 0,
+    "explanation": "Enterprise nodes belong to one organization (honest but unreliable), and running identical code means a single bug hits every node at once. <strong>Architect's Takeaway:</strong> Use auth, firewalls, checksums, and input validation instead of full BFT inside a datacenter."
   }
 ];

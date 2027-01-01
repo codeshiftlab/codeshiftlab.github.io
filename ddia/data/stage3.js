@@ -1,4 +1,4 @@
-// DDIA 2nd Edition - Stage 3: Hard (Ch. 1–2 · 20 Questions)
+window.QUIZ_STAGES = window.QUIZ_STAGES || {};
 window.QUIZ_STAGES[3] = [
   {
     "id": "ddia_c1_h1",
@@ -1026,5 +1026,288 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Multitenancy sharding works cleanly until one tenant exceeds a single node's capacity; then you apply scalability sharding <em>within</em> that tenant (as Slack did with Vitess), preserving isolation for everyone else.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Design tenant routing so an oversized tenant can transparently graduate into a multi-shard cell.</p>"
+  },
+  {
+    "id": "ddia_c8_h1",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "Why can't <code>SELECT ... FOR UPDATE</code> stop meeting room double-booking under Snapshot Isolation?",
+    "options": [
+      "No rows exist to attach a lock.",
+      "FOR UPDATE fails on integer IDs.",
+      "INSERT bypasses table constraints.",
+      "Postgres ignores it on read/write."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Double-booking checks for the <em>absence</em> of overlapping rows. When zero rows are returned, <code>FOR UPDATE</code> has nothing to lock (a phantom).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use exclusion constraints, materialized slot locks, or true SERIALIZABLE.</p>"
+  },
+  {
+    "id": "ddia_c8_h2",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "Why is <code>index-range locking</code> (next-key locking) preferred over exact <em>predicate locks</em> in 2PL?",
+    "options": [
+      "Predicate locks cannot catch inserts.",
+      "Exact predicate checks are too slow.",
+      "Index locks ignore transaction rollbacks.",
+      "Predicate locks require three phases."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Checking every active predicate lock on every write is expensive; attaching coarser locks to index entries gives fast phantom protection.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Safe approximations may lock slightly more rows than needed to stay fast.</p>"
+  },
+  {
+    "id": "ddia_c8_h3",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "In <em>Serializable Snapshot Isolation (SSI)</em>, why wait until <code>COMMIT</code> to abort a stale MVCC read?",
+    "options": [
+      "Read-only txs cannot cause skew.",
+      "MVCC hides aborted writes at end.",
+      "Wait reduces index-range lock RAM.",
+      "Commit checks bypass WAL fsync."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>A reader might be read-only (safe from write skew), and the conflicting writer might still abort. Deferring the check avoids needless aborts.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> SSI preserves non-blocking long-running read snapshots.</p>"
+  },
+  {
+    "id": "ddia_c8_h4",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "Review this anomaly matrix for an isolation level. Which level matches the row shown?",
+    "svg": "<svg viewBox=\"0 0 640 90\" width=\"640\" height=\"90\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Isolation anomaly row showing dirty reads prevented, read skew prevented, phantom reads prevented, lost updates depends, and write skew possible\"><rect x=\"16\" y=\"10\" width=\"608\" height=\"70\" rx=\"7\" fill=\"#eef3f8\" stroke=\"#003366\" stroke-width=\"1.2\"/><text x=\"80\" y=\"34\" text-anchor=\"middle\" font-size=\"7.8\" font-weight=\"700\" fill=\"#003366\">Dirty Read</text><text x=\"200\" y=\"34\" text-anchor=\"middle\" font-size=\"7.8\" font-weight=\"700\" fill=\"#003366\">Read Skew</text><text x=\"320\" y=\"34\" text-anchor=\"middle\" font-size=\"7.8\" font-weight=\"700\" fill=\"#003366\">Phantoms (RO)</text><text x=\"440\" y=\"34\" text-anchor=\"middle\" font-size=\"7.8\" font-weight=\"700\" fill=\"#003366\">Lost Update</text><text x=\"560\" y=\"34\" text-anchor=\"middle\" font-size=\"7.8\" font-weight=\"700\" fill=\"#003366\">Write Skew</text><text x=\"80\" y=\"60\" text-anchor=\"middle\" font-size=\"8.0\" font-weight=\"700\" fill=\"#1c5b2a\">Prevented</text><text x=\"200\" y=\"60\" text-anchor=\"middle\" font-size=\"8.0\" font-weight=\"700\" fill=\"#1c5b2a\">Prevented</text><text x=\"320\" y=\"60\" text-anchor=\"middle\" font-size=\"8.0\" font-weight=\"700\" fill=\"#1c5b2a\">Prevented</text><text x=\"440\" y=\"60\" text-anchor=\"middle\" font-size=\"8.0\" font-weight=\"700\" fill=\"#8f5600\">? Depends</text><text x=\"560\" y=\"60\" text-anchor=\"middle\" font-size=\"8.0\" font-weight=\"700\" fill=\"#a61b1b\">Possible</text></svg>",
+    "options": [
+      "Read uncommitted.",
+      "Read committed.",
+      "Snapshot isolation.",
+      "True serializability."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Snapshot isolation prevents dirty reads, read skew, and read-only phantoms, depends on engine for lost updates, and still permits write skew.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Only true serializability prevents every anomaly in Table 8-1.</p>"
+  },
+  {
+    "id": "ddia_c8_h5",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "Why does an <em>orphaned in-doubt</em> 2PC transaction stay stuck even after restarting the database?",
+    "options": [
+      "Lock files sit in read-only RAM.",
+      "DNS caches keep the coordinator IP.",
+      "TCP retries ignore local restarts.",
+      "It must keep locks until decided."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>A correct 2PC participant preserves prepared state and row locks across restarts; dropping them could commit on one node and abort on another.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Locks stay held until the coordinator recovers or an admin intervenes.</p>"
+  },
+  {
+    "id": "ddia_c8_h6",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "Why doesn't <em>Three-Phase Commit (3PC)</em> solve 2PC blocking in real networks?",
+    "options": [
+      "It assumes bounded network delay.",
+      "It cannot log decisions to disk.",
+      "It drops all prepared row locks.",
+      "It requires one central SQL shard."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>In real networks with unbounded delays and process pauses (Ch. 9), 3PC cannot guarantee atomicity. Consensus protocols (Ch. 10) are preferred.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Replicate the coordinator with Raft/Paxos instead of using 3PC.</p>"
+  },
+  {
+    "id": "ddia_c8_h7",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "Why can't <em>XA transactions</em> detect cross-system deadlocks or use SSI?",
+    "options": [
+      "XA forces JSON over raw UDP.",
+      "Lowest-common-denominator C API.",
+      "XA disables unique constraints.",
+      "Only Oracle implements XA reads."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>XA has no standard protocol for exchanging lock-wait graphs or SSI conflict metadata across heterogeneous databases and brokers.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Database-internal distributed txs avoid XA's lowest-common-denominator trap.</p>"
+  },
+  {
+    "id": "ddia_c8_h8",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "How do you safely handle a <em>retry</em> when a database transaction fails with a transient error vs. a timeout?",
+    "options": [
+      "Retry forever with zero delay.",
+      "Ignore the error and return 200.",
+      "Cap backoff + idempotency key.",
+      "Disable constraints on retry."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Exponential backoff with capped retries prevents overload storms, while idempotency keys deduplicate commits whose acknowledgment was lost.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never retry permanent errors like unique/foreign-key constraint violations.</p>"
+  },
+  {
+    "id": "ddia_c8_h9",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "Why do multi-leader or leaderless databases break traditional locks and CAS writes?",
+    "options": [
+      "No single up-to-date data copy.",
+      "JSON documents lack primary keys.",
+      "Quorums ban integer comparisons.",
+      "TLS blocks lock heartbeat frames."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Because writes can land concurrently on multiple nodes asynchronously, there is no single authoritative copy to serialize locks or CAS checks.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Use commutative CRDTs or conflict resolution when consensus is absent.</p>"
+  },
+  {
+    "id": "ddia_c8_h10",
+    "topic": "Ch. 8: Transactions",
+    "grade": "Ch. 8 • Hard",
+    "question": "In the idempotent consumer pattern, when should you acknowledge the message to the broker?",
+    "options": [
+      "Before starting the DB transaction.",
+      "After deleting the message ID row.",
+      "Before inserting into processed_ids.",
+      "After the DB transaction commits."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Acking only after commit guarantees crashes before commit trigger redelivery, while crashes after commit are deduplicated by the UNIQUE message ID.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Exactly-once processing needs only one DB transaction, not XA/2PC.</p>"
+  },
+  {
+    "id": "ddia_c9_h1",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "In the fencing diagram, why is Client 1's write with token 33 rejected safely by the storage server?",
+    "options": [
+      "Storage already saw token 34 and rejects any lower token",
+      "The lock service sent a SIGKILL signal to Client 1 on expiry",
+      "TCP automatically cancels packets emitted before a GC pause",
+      "Token 33 fails a cryptographic signature check at the switch"
+    ],
+    "answerIndex": 0,
+    "svg": "<svg viewBox=\"0 0 600 130\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Storage accepting fencing token 34 and rejecting late write with token 33\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"130\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"18\" y=\"20\" width=\"160\" height=\"40\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"98\" y=\"38\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"#b45309\">Client 1 (paused)</text>\n  <text x=\"98\" y=\"52\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">token = 33</text>\n  <rect x=\"18\" y=\"72\" width=\"160\" height=\"40\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"98\" y=\"90\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"#1c5b2a\">Client 2 (active)</text>\n  <text x=\"98\" y=\"104\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">token = 34</text>\n  <line x1=\"178\" y1=\"92\" x2=\"365\" y2=\"52\" stroke=\"#1c5b2a\" stroke-width=\"1.8\"/>\n  <line x1=\"178\" y1=\"40\" x2=\"365\" y2=\"88\" stroke=\"#a61b1b\" stroke-width=\"1.8\" stroke-dasharray=\"4 2\"/>\n  <rect x=\"370\" y=\"18\" width=\"210\" height=\"94\" rx=\"5\" fill=\"#ffffff\" stroke=\"#272522\" stroke-width=\"1.4\"/>\n  <text x=\"475\" y=\"38\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10.5\" font-weight=\"700\" fill=\"#151412\">Storage Server</text>\n  <text x=\"475\" y=\"59\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">1. arrives: tok=34 &#8594; ACCEPT</text>\n  <text x=\"475\" y=\"80\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#a61b1b\">2. arrives: tok=33 &#8594; REJECT</text>\n  <text x=\"475\" y=\"100\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">lastAccepted = 34</text>\n</svg>",
+    "explanation": "Because fencing tokens increase monotonically, the storage layer simply records the highest token processed (34) and rejects older tokens (33). <strong>Architect's Takeaway:</strong> Mutual exclusion lives in the storage check, not in the client's memory."
+  },
+  {
+    "id": "ddia_c9_h2",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "You want to fence zombies across a leaderless replicated KV store that resolves conflicts using LWW. What works?",
+    "options": [
+      "Set a shorter client timeout and run NTP every 10 seconds",
+      "Put the fencing token in the timestamp's top bits",
+      "Use STONITH to reboot any node missing two heartbeat pings",
+      "Switch client connections from TCP to UDP with larger buffers"
+    ],
+    "answerIndex": 1,
+    "explanation": "Encoding token <code>34...</code> above <code>33...</code> ensures every new-leaseholder write outranks every zombie write on quorum reads and read repair. <strong>Architect's Takeaway:</strong> Logical epoch bits beat raw wall-clock comparisons across replicas."
+  },
+  {
+    "id": "ddia_c9_h3",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "Look at the TrueTime intervals diagram. How does Google Spanner guarantee global snapshot causality without a central counter?",
+    "options": [
+      "It drops any transaction whose read exceeds seven milliseconds",
+      "It pins all clients to one global leader in a single datacenter",
+      "It waits out the uncertainty window so intervals never overlap",
+      "It uses random tiebreakers whenever two timestamps collide"
+    ],
+    "answerIndex": 2,
+    "svg": "<svg viewBox=\"0 0 600 120\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Non-overlapping vs overlapping TrueTime confidence intervals\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"120\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <text x=\"150\" y=\"24\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10\" font-weight=\"700\" fill=\"#1c5b2a\">Strictly Ordered (No Overlap)</text>\n  <line x1=\"25\" y1=\"62\" x2=\"275\" y2=\"62\" stroke=\"#c8c1b2\" stroke-width=\"1.5\"/>\n  <rect x=\"42\" y=\"48\" width=\"84\" height=\"28\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"84\" y=\"66\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#003366\">A [10, 17]</text>\n  <rect x=\"168\" y=\"48\" width=\"84\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"210\" y=\"66\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">B [20, 27]</text>\n  <text x=\"150\" y=\"99\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9\" fill=\"#1c5b2a\">A.latest &lt; B.earliest &#8594; A before B</text>\n  <line x1=\"300\" y1=\"14\" x2=\"300\" y2=\"108\" stroke=\"#e2ddd2\" stroke-width=\"1.5\"/>\n  <text x=\"450\" y=\"24\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10\" font-weight=\"700\" fill=\"#b45309\">Ambiguous (Overlap)</text>\n  <line x1=\"325\" y1=\"62\" x2=\"575\" y2=\"62\" stroke=\"#c8c1b2\" stroke-width=\"1.5\"/>\n  <rect x=\"355\" y=\"42\" width=\"105\" height=\"24\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"407\" y=\"58\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#003366\">C [10, 22]</text>\n  <rect x=\"425\" y=\"66\" width=\"105\" height=\"24\" rx=\"4\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"477\" y=\"82\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#b45309\">D [18, 30]</text>\n  <text x=\"450\" y=\"106\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9\" fill=\"#b45309\">Order unknown without waiting</text>\n</svg>",
+    "explanation": "By commit-waiting until <code>earliest..latest</code> has definitely passed, dependent transactions always get strictly later non-overlapping intervals. <strong>Architect's Takeaway:</strong> Bounded clock uncertainty lets you trade a few ms of wait for global MVCC order."
+  },
+  {
+    "id": "ddia_c9_h4",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "Why does STONITH ('shoot the other node in the head') fail as a complete defense against split-brain corruption?",
+    "options": [
+      "It violates TCP flow control inside top-of-rack Ethernet switches",
+      "It disables quorum voting across the remaining healthy nodes",
+      "It requires every replica to run Byzantine consensus algorithms",
+      "In-flight delayed packets can arrive after failover succeeds"
+    ],
+    "answerIndex": 3,
+    "explanation": "Powering down an ex-leader cannot recall a write already queued in the network, and nodes can even shut each other down during netsplits. <strong>Architect's Takeaway:</strong> Always prefer storage-enforced fencing tokens over power-off scripts."
+  },
+  {
+    "id": "ddia_c9_h5",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "What key advantage does Deterministic Simulation Testing (DST) offer over classic Jepsen-style fault injection?",
+    "options": [
+      "Exact seed replayability and faster simulated time",
+      "Zero need to mock clocks, network sockets, or disk I/O calls",
+      "Automatic formal proof across an infinite state space",
+      "Guaranteed detection of hardware radiation bit flips in RAM"
+    ],
+    "answerIndex": 0,
+    "explanation": "Mocking nondeterminism lets DST jump over simulated timeouts instantly and reproduce any failing schedule bit-for-bit using its seed. <strong>Architect's Takeaway:</strong> Determinism turns rare distributed Heisenbugs into ordinary unit tests."
+  },
+  {
+    "id": "ddia_c9_h6",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "Which DST approach intercepts nondeterminism for unmodified containers running an entire distributed system?",
+    "options": [
+      "Application-level event loops such as FoundationDB Flow",
+      "Machine-level custom hypervisors such as Antithesis",
+      "Runtime-level async swaps such as Rust MadSim or FrostDB",
+      "Specification-level model checkers such as TLA+ or Gallina"
+    ],
+    "answerIndex": 1,
+    "explanation": "Machine-level DST (Antithesis) uses a custom deterministic hypervisor covering clocks, network, and storage for unmodified binaries. <strong>Architect's Takeaway:</strong> Choose app, runtime, or hypervisor DST based on how much code you control."
+  },
+  {
+    "id": "ddia_c9_h7",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "How does a 'safety' violation fundamentally differ from a 'liveness' violation during an outage?",
+    "options": [
+      "Safety violations auto-heal once the network partition clears",
+      "Liveness violations can never be fixed after they are logged",
+      "Safety breaks forever; liveness may recover later",
+      "Liveness must hold even when every single node has crashed"
+    ],
+    "answerIndex": 2,
+    "explanation": "Once a duplicate fencing token is returned (safety violation), the damage is irreversible; failing to reply yet (liveness) can still succeed later. <strong>Architect's Takeaway:</strong> Halt progress rather than violate safety during severe faults."
+  },
+  {
+    "id": "ddia_c9_h8",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "Why does a database storing its WAL on Amazon EBS still experience surprising process pauses even with zero GC?",
+    "options": [
+      "EBS disables Linux page caches and forces random disk seeks",
+      "EBS only exposes synchronous circuit-switched network paths",
+      "EBS runs periodic Byzantine consensus checks on every 4 KB page",
+      "EBS is a network block device subject to network tail delays"
+    ],
+    "answerIndex": 3,
+    "explanation": "Synchronous I/O to a network-attached volume inherits all variable latency and noisy-neighbor queueing of shared datacenter networks. <strong>Architect's Takeaway:</strong> Any thread blocking on disk I/O can stall past cluster timeouts."
+  },
+  {
+    "id": "ddia_c9_h9",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "You write to a single Amazon S3 bucket from competing batch workers to prevent duplicate file overwrites. What is the simplest safe design?",
+    "options": [
+      "Use S3 conditional writes (ETag/precondition) directly",
+      "Run a separate ZooKeeper cluster without any S3 checks",
+      "Rely on wall-clock timestamps inside each S3 object name",
+      "Pause workers with SIGSTOP during competing batch uploads"
+    ],
+    "answerIndex": 0,
+    "explanation": "For a single storage service supporting atomic conditional writes (S3, GCS, Azure), a separate lock service is redundant and lacks fencing without storage checks anyway. <strong>Architect's Takeaway:</strong> Enforce mutual exclusion right where the bytes land."
+  },
+  {
+    "id": "ddia_c9_h10",
+    "topic": "Ch. 9: Trouble with Distributed Systems",
+    "grade": "Hard",
+    "question": "Which statement correctly describes 'weak forms of lying' defenses inside a trusted datacenter?",
+    "options": [
+      "Replace all internal RPC calls with proof-of-work blockchains",
+      "Use app checksums, TLS, parser bounds, and multi-server NTP",
+      "Assume TCP checksums catch 100% of corrupted memory bits",
+      "Run four independent languages for every microservice endpoint"
+    ],
+    "answerIndex": 1,
+    "explanation": "TCP/UDP checksums occasionally miss corrupted packets, and rogue NTP servers happen, so pragmatic checks catch accidental corruption cheaply. <strong>Architect's Takeaway:</strong> Defend against bugs and hardware glitches without paying full BFT cost."
   }
 ];

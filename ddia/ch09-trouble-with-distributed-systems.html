@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 09: The Trouble with Distributed Systems &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 09</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=9">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 9;
+    window.CHAPTER_META = {
+      titleHtml: 'The Trouble with <span class="accent">Distributed Systems</span>',
+      intro: "Partial failures and unreliable asynchronous networks, TCP limitations, timeouts and switch queueing, monotonic vs. time-of-day clocks and NTP drift, LWW causality reversal and TrueTime confidence intervals, process pauses (GC, VM steal, paging, SIGSTOP), majority quorums, fencing tokens vs. zombies, Byzantine faults, safety vs. liveness, and verification via TLA+, Jepsen, and Deterministic Simulation Testing (DST).",
+      prevHref: "ch08-transactions.html",
+      prevLabel: "Chapter 08: Transactions",
+      appendixTitle: "Chapter 9 Quick Reference: Failure Model &amp; Diagnostic Commands",
+      appendixLead: "Match each distributed systems hazard to its safe primitive and a quick command to observe it on your own host.",
+      appendixHtml: `
+        <h4>1. Core Hazard to Safe Primitive Matrix</h4>
+        <table class="guide-table">
+          <tr><th>Hazard</th><th>Unsafe Shortcut</th><th>Safe Pattern</th></tr>
+          <tr><td><strong>Silent network timeout</strong></td><td>Assume server never executed write</td><td>Idempotency key + app-level reply</td></tr>
+          <tr><td><strong>Duration / TTL timing</strong></td><td><code>System.currentTimeMillis()</code></td><td><code>System.nanoTime()</code> / <code>CLOCK_MONOTONIC</code></td></tr>
+          <tr><td><strong>Cross-node write order</strong></td><td>Wall-clock LWW without bounds</td><td>Logical clocks / VV or TrueTime commit-wait</td></tr>
+          <tr><td><strong>Zombie leaseholder</strong></td><td><code>if (lease.isValid())</code> or STONITH</td><td>Storage-enforced monotonic fencing token</td></tr>
+          <tr><td><strong>Distributed bugs</strong></td><td>Unit tests on happy path only</td><td>TLA+ spec + Jepsen faults + DST replay</td></tr>
+        </table>
+
+        <h4>2. Quick Diagnostics for Networks, Clocks &amp; Pauses</h4>
+        <pre><code># Measure RTT jitter &amp; packet loss across hosts:
+ping -c 100 &lt;target-host&gt;
+
+# Check Linux TCP retransmissions:
+netstat -s | grep -i retrans
+
+# Inspect NTP offset &amp; drift (chrony) or macOS SNTP:
+chronyc tracking
+sntp time.apple.com
+
+# Verify swap is disabled &amp; watch JVM GC pauses:
+swapon --show
+# JVM flag: -Xlog:gc*:file=gc.log   (or JFR jdk.GCPhasePause)</code></pre>
+
+        <div class="guide-tip"><strong>Practical Default:</strong> Keep solvable problems on a single machine first. When you must distribute, design under partial synchrony with crash-recovery faults, verify safety invariants unconditionally, and back every lease with a storage-layer fencing token or conditional write.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=21"></script>
+  <script src="data/stage1.js?v=14"></script>
+  <script src="data/stage2.js?v=14"></script>
+  <script src="data/stage3.js?v=14"></script>
+  <script src="data/stage4.js?v=14"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

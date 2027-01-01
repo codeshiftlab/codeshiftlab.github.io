@@ -378,7 +378,7 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 290 practice questions
+      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 370 practice questions
         written as a companion while reading the book. Feel free to use it alongside your own copy.
       </p>
     </div>
@@ -388,7 +388,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>7 of 14 chapters live &middot; 290 quiz questions</span>
+    <span>9 of 14 chapters live &middot; 370 quiz questions</span>
     <span
       style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial
       personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a
@@ -483,24 +483,32 @@
       },
       {
         num: "08",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "Transactions",
-        desc: "Reproduce lost updates or duplicate fan-out with k6, comparing READ COMMITTED, REPEATABLE READ, and SERIALIZABLE.",
-        pills: ["ACID", "Isolation Levels", "Lost Updates", "MVCC"]
+        desc: "ACID semantics, read committed vs. snapshot isolation (MVCC), vendor naming traps, preventing lost updates, write skew & phantoms, serial execution, 2PL, SSI, and distributed transactions (2PC, XA, idempotent exactly-once).",
+        pills: ["ACID & MVCC", "Lost Updates", "Write Skew", "SSI & 2PC"],
+        labPill: "SQL Checks",
+        href: "ch08-transactions.html",
+        quizHref: "ch08-transactions.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "09",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "The Trouble with Distributed Systems",
-        desc: "Partial failures, timeouts, clock skew, and GC stop-the-world pauses tied back to jdk.GCPhasePause.",
-        pills: ["Timeouts", "Clock Skew", "GC Pauses", "Partial Failures"]
+        desc: "Partial failures, unreliable networks & TCP limits, timeouts & queueing, monotonic vs. wall clocks, NTP drift, TrueTime, GC/VM pauses, quorums, fencing tokens, Byzantine faults, safety vs. liveness, and TLA+/Jepsen/DST.",
+        pills: ["Partial Failures", "Clocks & TrueTime", "Fencing Tokens", "Safety & DST"],
+        labPill: "CLI Diagnostics",
+        href: "ch09-trouble-with-distributed-systems.html",
+        quizHref: "ch09-trouble-with-distributed-systems.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "10",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Consistency and Consensus",
         desc: "Linearizability, total order broadcast, two-phase commit, and why Raft and consensus protocols exist.",
         pills: ["Linearizability", "Raft", "2PC", "Total Order"]
