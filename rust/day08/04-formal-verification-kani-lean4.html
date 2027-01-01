@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 8.4: Formal Verification (Kani &amp; Lean 4) &middot; Module 08</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 08</a>
+        <span>&middot;</span>
+        <span>Topic 8.4</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 08 &middot; Topic 8.4 of 8.4 &middot; Track Capstone Finale</div>
+      <h1>Formal Verification: <span class="accent">Kani</span> &amp; Lean 4</h1>
+      <p class="hero-intro">Climbing from example tests to mathematical proofs: the 6-tier <strong>Rust Assurance Pyramid</strong>, bounded model checking with Amazon's <strong>Kani</strong> (<code>#[kani::proof]</code>, <code>kani::any()</code>, <code>kani::assume()</code>, <code>#[kani::unwind(N)]</code>, <code>cargo kani</code>), full theorem proving in <strong>Lean 4</strong> via <strong>Charon → LLBC → Aeneas</strong> and <strong>Hax</strong>, and the practical <strong>Thin I/O Shell + Pure Verified Core</strong> architecture.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 8.4</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>The 6-Tier Assurance Pyramid</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Bounded Model Checking with Kani</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Lean 4: Charon/Aeneas &amp; Hax</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Thin I/O Shell + Verified Core</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. The 6-Tier Rust Assurance Pyramid</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>Clear framing:</strong> <strong>Lean 4</strong> is not "lean testing" or lightweight unit testing; it is an interactive <strong>theorem prover</strong>. Each higher tier trades more effort and setup time for stronger guarantees over larger input spaces.</div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Tier</th><th>Tool(s)</th><th>Guarantee</th><th>Best Target</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>1. Examples</strong></td><td><code>cargo test</code> / <code>nextest</code></td><td>Finite hand-picked inputs</td><td>Everyday business logic</td></tr>
+            <tr><td><strong>2. Mutation</strong></td><td><code>cargo-mutants</code></td><td>Assertions kill injected bugs</td><td>Critical validators (e.g., Luhn)</td></tr>
+            <tr><td><strong>3. Properties &amp; Fuzz</strong></td><td><code>proptest</code> / <code>cargo-fuzz</code></td><td>Random &amp; coverage-guided search</td><td>Parsers (HL7, JSON, codecs)</td></tr>
+            <tr><td><strong>4. Dynamic UB</strong></td><td><code>Miri</code> (nightly)</td><td>No UB on executed paths</td><td><code>unsafe</code> data structures</td></tr>
+            <tr><td><strong>5. Model Checking</strong></td><td><code>Kani</code> (CBMC)</td><td>All inputs within loop bounds</td><td>Math kernels, bounds, panics</td></tr>
+            <tr><td><strong>6. Theorem Proving</strong></td><td><code>Lean 4</code> (Aeneas / Hax)</td><td>Proof for <strong>all</strong> inputs</td><td>Crypto, state machines, core</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Bounded Model Checking with <code>Kani</code></h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-kani">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: How Kani Verifies Symbolically</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Symbolic Input</button>
+          <button type="button" class="stepper-btn" role="tab">2. Assume &amp; Unwind</button>
+          <button type="button" class="stepper-btn" role="tab">3. SMT Proof</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="kani::any() creates a symbolic value covering every legal bit pattern of a type">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">STEP 1: #[kani::proof] + any()</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#ffe1a8">let x: u8 = kani::any();</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">// Models ALL 256 possible u8 values!</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Harness takes no args &amp; returns ()</text>
+            </svg>
+            <div class="stepper-caption"><strong>Symbolic vs. concrete:</strong> Unlike a random test picking one <code>u8</code>, <code>kani::any()</code> reasons over every legal bit pattern at once.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="kani::assume constrains inputs and #[kani::unwind(N)] bounds loop unrolling">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">STEP 2: assume() &amp; unwind(N)</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="82" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">kani::assume(x &gt; 0 &amp;&amp; x &lt; 5);</text>
+              <text x="36" y="102" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ff9f9a">#[kani::unwind(5)] // loop bound</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Warning: assume(false) = vacuous pass</text>
+            </svg>
+            <div class="stepper-caption"><strong>Watch out for vacuous proofs:</strong> Over-constraining with contradictory <code>kani::assume()</code> calls rules out every path so Kani reports a fake success.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="cargo kani invokes CBMC SAT/SMT solvers and reports SUCCESS or FAILURE with a counterexample">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#185227">STEP 3: CBMC / SAT-SMT SOLVER</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">cargo kani &#8594; MIR to logic formula</text>
+              <text x="210" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c6b3f">SUCCESS or exact counterexample</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Checks panics, overflows &amp; asserts</text>
+            </svg>
+            <div class="stepper-caption"><strong>Exact counterexamples:</strong> Whenever an assertion, bounds check, or arithmetic overflow can fail, CBMC prints the failing input.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">any() &#8594; assume/unwind &#8594; SMT</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Kani proof harness (run with: cargo kani)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[cfg(kani)]
+#[kani::proof]
+#[kani::unwind(5)]
+fn verify_process_data() {
+    let input: u8 = kani::any();
+    kani::assume(input &gt; 0 &amp;&amp; input &lt; 5);
+
+    let result = process_data(input);
+    assert!(result.is_some());
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Lean 4 Theorem Proving (Charon/Aeneas &amp; Hax)</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-lean">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Rust to Lean 4 &amp; Thin Shell</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Charon + Aeneas</button>
+          <button type="button" class="stepper-btn" role="tab">2. Hax Pipeline</button>
+          <button type="button" class="stepper-btn" role="tab">3. Thin I/O Shell</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Charon compiles Rust to LLBC; Aeneas translates LLBC to pure functional Lean 4 checked by the Lean kernel">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#2c4980">CHARON &#8594; LLBC &#8594; AENEAS &#8594; LEAN 4</text>
+              <rect x="24" y="60" width="110" height="44" rx="6" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="79" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Charon: LLBC</text>
+              <rect x="155" y="60" width="110" height="44" rx="6" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="210" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Aeneas: Pure</text>
+              <rect x="286" y="60" width="110" height="44" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="341" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Lean Kernel</text>
+              <text x="210" y="144" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">No raw pointers left in pure model</text>
+            </svg>
+            <div class="stepper-caption"><strong>Clean abstraction:</strong> Charon encodes Rust borrows in LLBC; Aeneas eliminates address tracking into pure Lean 4 functions.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Hax extracts Rust THIR into functional verification models checked by the Lean 4 kernel">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">HAX: THIR &#8594; LEAN 4 BACKEND</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="210" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#7c5222">Complementary extractor (Prossimo/ISRG)</text>
+              <text x="210" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#5d584f">Every proof verified by Lean 4 kernel</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Used in crypto, zkEVM &amp; core logic</text>
+            </svg>
+            <div class="stepper-caption"><strong>Kernel-checked soundness:</strong> Whether a human or an AI prover writes the proof, the small Lean 4 kernel verifies every step.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Architecture separates a thin HTTP/DB/UI I/O shell tested normally from a small pure verified core">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="118" rx="10" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="700" fill="#2c4980">THIN I/O SHELL (HTTP, DB, UI)</text>
+              <text x="210" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#5d584f">Integration tests + cargo-mutants</text>
+              <rect x="52" y="66" width="316" height="54" rx="8" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="700" fill="#185227">PURE VERIFIED CORE</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#2c6b3f">Parsers, math, state machines (Kani/Lean)</text>
+              <text x="210" y="156" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#5d584f">Never formally verify HTTP/DB glue!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Real-world boundary:</strong> Isolate your hardest invariants in a pure, side-effect-free crate so verification stays small and maintainable.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Aeneas &#183; Hax &#183; Thin Shell</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Practical Decision Guide: Thin I/O Shell + Verified Core</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <ul>
+        <li><strong>Everyday services:</strong> <code>cargo nextest run</code> + <code>cargo test --doc</code> + targeted <code>cargo mutants --in-diff</code> on PRs.</li>
+        <li><strong>Untrusted parsers (HL7, JSON, network framing):</strong> Add <code>proptest</code> round-trip tests and <code>cargo +nightly fuzz run</code>.</li>
+        <li><strong>Any <code>unsafe</code> module:</strong> Run <code>cargo +nightly miri test</code> (both Stacked Borrows and <code>-Zmiri-tree-borrows</code>).</li>
+        <li><strong>Financial / safety / crypto kernels:</strong> Extract a pure core, verify bounds with <strong>Kani</strong>, and reserve <strong>Lean 4</strong> (Aeneas/Hax) for critical invariants that must hold for <em>all</em> inputs.</li>
+      </ul>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What is the risk of writing an overly narrow <code>kani::assume(...)</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">If assumptions rule out every reachable path (e.g., contradictory bounds), the proof passes <strong>vacuously</strong> without verifying real behavior.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What intermediate representation does Charon emit before Aeneas translates to Lean 4?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><strong>LLBC</strong> (Low-Level Borrow Calculus), capturing Rust's ownership and borrowing semantics.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why is Lean 4 safe to combine with AI-generated proofs?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Every proof step must be accepted by Lean 4's small, trusted proof-checking kernel, so invalid proofs cannot pass.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Should you formally verify HTTP routing and database glue code in Lean 4?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">No. Keep I/O in a thin shell tested with integration tests and verify only the small pure core.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Kani vs. Miri</div>
+        <div class="ex-q">What is the core difference between <strong>Kani</strong> and <strong>Miri</strong>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Kani mutates AST.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Miri proves all.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Kani is symbolic.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Miri uses CBMC.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Miri interprets concrete test runs; Kani uses CBMC/SMT symbolic execution to explore all paths within bounds.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Symbolic Inputs</div>
+        <div class="ex-q">What does <code>kani::any::&lt;u8&gt;()</code> represent inside a <code>#[kani::proof]</code> harness?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>All 256 u8 values.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>One random sample.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Only zero and one.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>A fuzzer seed byte.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>kani::any()</code> represents every legal bit pattern of the type simultaneously in the solver model.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Vacuous Proofs</div>
+        <div class="ex-q">What risk arises from over-constraining a Kani harness with <code>kani::assume(false)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Out-of-memory OOM.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Linker collision.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Compile error E01.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Vacuously true pass.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Discarding all reachable paths makes Kani report success without actually checking any assertion.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Loop Unrolling</div>
+        <div class="ex-q">Why do bounded model checkers like Kani need <code>#[kani::unwind(N)]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Speeds up cargo.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Bounds loop unroll.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Enables heap drop.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Skips panic check.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Symbolic execution unrolls loops up to <code>N</code> iterations to prevent unbounded path explosion.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Charon IR</div>
+        <div class="ex-q">In the Charon + Aeneas pipeline, what IR does <strong>Charon</strong> emit from Rust?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>LLBC calculus</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>LLVM bitcode</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>JVM bytecode</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>x86_64 machine</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Charon translates Rust crates into LLBC (Low-Level Borrow Calculus) preserving borrow-checker semantics.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Aeneas Output</div>
+        <div class="ex-q">What does <strong>Aeneas</strong> produce from LLBC so Lean 4 can prove properties cleanly?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>C header files.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Fuzzing corpora.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Nightly binaries.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Pure functions.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Aeneas removes low-level address tracking and lifts borrowed Rust code into pure functional Lean 4 definitions.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Soundness Anchor</div>
+        <div class="ex-q">What guarantees soundness in Lean 4 even if an AI agent drafts the proof?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Cargo clippy lints.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Lean kernel checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Git commit signing.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Mutation score 99%.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Lean 4's small, trusted proof-checking kernel independently verifies every step before accepting a theorem.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Architecture</div>
+        <div class="ex-q">Which architecture makes formal verification practical in production services?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Verify HTTP glue.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Skip all unit tests.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Thin shell + core.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Rewrite DB in Lean.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Keep I/O in a thin shell tested normally and verify only the small, pure core (parsers, math, state machines).</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="03-nextest-and-miri.html">&larr; Topic 8.3: nextest &amp; Miri</a>
+      <a href="index.html">Module 08 Hub (4/4 Complete)</a>
+      <a href="../index.html">All 8 Rust Modules Complete! &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help systems, Java, and Python engineers climb pragmatically from unit tests to mutation, fuzzing, Miri, Kani, and Lean 4 proofs.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
