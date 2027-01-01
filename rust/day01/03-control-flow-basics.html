@@ -50,6 +50,7 @@
         <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Loops: loop, while, for &amp; Labels</span></a>
         <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Functions &amp; Unit Type ()</span></a>
         <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Standard Library Macros</span></a>
+        <a class="toc-item" href="#sec-7"><span class="toc-sec">&sect;7</span><span>Key Takeaways &amp; Best Practices</span></a>
         <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Exercise: Collatz (day1_collatz)</span></a>
         <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
       </div>
@@ -61,7 +62,7 @@
         <h2>1. Blocks, Scopes, Shadowing &amp; Expressions</h2>
         <span class="sec-num">&sect;1</span>
       </div>
-      <div class="plain-anchor"><strong>In plain English:</strong> Curly braces <code>{ ... }</code> create a scope <em>and</em> evaluate to their final line. Leave off the trailing semicolon to return the value; add a semicolon and the block evaluates to the <strong>0-byte unit type <code>()</code></strong>.</div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Curly braces <code>{ ... }</code> create a scope <em>and</em> evaluate to their final line. Leave off the trailing semicolon to return the value; add a semicolon and the block evaluates to the <strong>unit type <code>()</code></strong> (a 0-byte type representing "no value").</div>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 680 182" width="100%" role="img" aria-label="Comparison showing block ending with a + b returning 35 i32 versus block ending with a + b; returning 0-byte unit type ()">
@@ -114,7 +115,7 @@
         </div>
       </div>
 
-      <p><strong>Shadowing vs. <code>mut</code>:</strong> With <code>let mut</code>, the binding's type can never change (<code>spaces = spaces.len()</code> fails to compile). With shadowing, you create a fresh binding that can change both <strong>type</strong> and <strong>mutability</strong> without awkward names like <code>spaces_str</code> and <code>spaces_len</code>.</p>
+      <div class="plain-anchor"><strong>In plain English:</strong> With <code>let mut x</code>, you mutate the <em>value</em> of an existing binding (type is locked). With <code>let x</code> (shadowing), you create a <em>new binding</em> with the same name that can have a different type, mutability, or even scope lifetime. The old binding is simply hidden, not modified.</div>
 
       <h3>1.2 Block Expression Return</h3>
       <div class="code-block">
@@ -146,6 +147,8 @@
         <span class="sec-num">&sect;2</span>
       </div>
       <p>Rust skips parentheses around the condition (<code>if score &gt;= 90</code>) and skips Java/C's ternary operator (<code>cond ? a : b</code>) because <code>if / else</code> already evaluates to a value!</p>
+
+      <div class="callout-note"><strong><code>if</code> is an Expression, Not a Statement:</strong> Unlike Java/C, Rust's <code>if</code> always returns a value. This means <code>let x = if condition { 10 } else { 20 };</code> works, but <code>if condition { return 10; }</code> still needs explicit <code>return</code> syntax.</div>
 
       <div class="code-block">
         <div class="code-head">
@@ -203,6 +206,7 @@
         <li><strong>Exhaustive:</strong> The compiler rejects any <code>match</code> that misses a possible value or enum variant.</li>
         <li><strong>No fall-through:</strong> Each arm runs independently (no forgotten <code>break;</code> bugs like C/Java <code>switch</code>).</li>
         <li><strong>Evaluates to a value:</strong> Every arm must produce the same type.</li>
+        <li><strong>Partial matching:</strong> Use <code>if let</code> or <code>while let</code> when you only care about one pattern (e.g., <code>if let Some(x) = opt</code>).</li>
       </ul>
     </article>
 
@@ -221,7 +225,7 @@
           <rect x="24" y="46" width="204" height="74" rx="7" fill="#eef2fb" stroke="#7d97cc" stroke-width="1.4"/>
           <text x="126" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1e3563">loop { ... }</text>
           <text x="126" y="88" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#1e3563">Runs until explicit break</text>
-          <text x="126" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#2c4980">break val; returns value!</text>
+          <text x="126" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#2c4980">break val; returns value! (inner loop only)</text>
 
           <rect x="238" y="46" width="204" height="74" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.4"/>
           <text x="340" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#85450b">while cond { ... }</text>
@@ -258,25 +262,28 @@
         </div>
         <div class="code-block" style="margin:0;">
           <div class="code-head">
-            <span class="code-label"><span class="lang-pill">rust</span> while countdown</span>
+            <span class="code-label"><span class="lang-pill">rust</span> Nested loops: break inner vs. outer</span>
             <button type="button" class="copy-btn">Copy</button>
           </div>
           <pre><code data-lang="rust">fn main() {
-    let mut n = 5;
-    while n &gt; 0 {
-        println!("{n}...");
-        n -= 1;
+    'outer: for x in 0..3 {
+        for y in 0..3 {
+            if x == 1 && y == 1 {
+                break 'outer; // Breaks outer loop
+            }
+            if x == 0 && y == 2 {
+                break; // Breaks only inner loop
+            }
+            println!("x={x}, y={y}");
+        }
     }
-    println!("Liftoff!");
 }</code></pre>
-          <div class="code-output">5...
-4...
-3...
-2...
-1...
-Liftoff!</div>
+          <div class="code-output">x=0, y=0
+x=0, y=1</div>
         </div>
       </div>
+
+      <div class="callout-note"><strong>break vs. continue:</strong> <code>break</code> exits the loop; <code>continue</code> skips to the next iteration (like Java/C).</div>
 
       <h3>4.2 Ranges with <code>for</code> &amp; Nested Loop Labels</h3>
       <div class="side-by-side">
@@ -356,23 +363,23 @@ fn main() {
         </div>
         <div class="code-block" style="margin:0;">
           <div class="code-head">
-            <span class="code-label"><span class="lang-pill">rust</span> Implicit unit return ()</span>
+            <span class="code-label"><span class="lang-pill">rust</span> Explicit unit return ()</span>
             <button type="button" class="copy-btn">Copy</button>
           </div>
-          <pre><code data-lang="rust">fn print_greeting(name: &amp;str) {
+          <pre><code data-lang="rust">fn print_greeting(name: &amp;str) -&gt; () {
     println!("Hello, {name}!");
 }
 
 fn main() {
     let unit: () = print_greeting("Rustacean");
-    println!("Returned unit: {unit:?}");
+    println!("Returned: {unit:?}");
 }</code></pre>
           <div class="code-output">Hello, Rustacean!
-Returned unit: ()</div>
+Returned: ()</div>
         </div>
       </div>
 
-      <div class="callout-note"><strong>Forward-Referenced Types:</strong> <code>&amp;str</code> (borrowed string slice) and <code>String</code> (owned heap string) appear in a few examples here and are unpacked completely in Topic 1.5.</div>
+      <div class="callout-warn"><strong>Don't Write <code>-&gt; ()</code> Explicitly:</strong> The compiler infers unit return when no return type is specified. Clippy flags explicit <code>-&gt; ()</code> with the <code>unused_unit</code> lint since it's redundant.</div>
     </article>
 
     <!-- Section 6 -->
@@ -394,6 +401,7 @@ Returned unit: ()</div>
           <tr><td><code>unreachable!(...)</code></td><td>Marks a branch that should never execute; panics if reached.</td></tr>
           <tr><td><code>assert!(cond)</code></td><td>Panics when the boolean expression is <code>false</code>.</td></tr>
           <tr><td><code>assert_eq!(a, b)</code></td><td>Panics when <code>a != b</code>, printing both values.</td></tr>
+          <tr><td><code>panic!(...)</code></td><td>Unrecoverable error; prints message and backtrace, then aborts.</td></tr>
         </table>
       </div>
 
@@ -415,6 +423,40 @@ Returned unit: ()</div>
           <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>dbg!(expr)</code> return after printing?</span><span>+</span></button>
           <div class="sc-a" id="sc-4">It returns the value of <code>expr</code> itself, so you can wrap sub-expressions inline while debugging!</div>
         </div>
+      </div>
+    </article>
+
+    <!-- Key Takeaways -->
+    <article class="section-card" id="sec-7">
+      <div class="section-head">
+        <h2>7. Key Takeaways &amp; Best Practices</h2>
+        <span class="sec-num">&sect;7</span>
+      </div>
+      <div class="callout-note">
+        <strong>When to Use What:</strong>
+        <ul>
+          <li><strong>Shadowing (<code>let x</code>):</strong> When you want to transform a value to a different type, or when you need to rebind with different mutability</li>
+          <li><strong><code>let mut x</code>:</strong> When you need to mutate the value of an existing binding (same type)</li>
+          <li><strong>Trailing semicolon:</strong> Remove it to return a value; add it to produce <code>()</code></li>
+          <li><strong><code>if</code> as expression:</strong> Use when you need a conditional value (like ternary in other languages)</li>
+          <li><strong><code>match</code>:</strong> Use for exhaustive pattern matching on enums or when you need multiple patterns</li>
+          <li><strong><code>if let</code> / <code>while let</code>:</strong> Use for partial matching when you only care about one pattern</li>
+          <li><strong><code>loop</code> with <code>break val</code>:</strong> Use when you need to return a computed value from a loop</li>
+          <li><strong><code>while</code> / <code>for</code>:</strong> Use for condition-based or iterator-based loops (more idiomatic than manual <code>loop</code>)</li>
+        </ul>
+      </div>
+
+      <div class="callout-note">
+        <strong>Common Pitfalls to Avoid:</strong>
+        <ul>
+          <li><strong>Trailing semicolon surprise:</strong> Adding <code>;</code> to the last line of a block converts the expression to a statement, returning <code>()</code></li>
+          <li><strong>Shadowing confusion:</strong> Shadowing creates a new binding; the old one is hidden, not modified</li>
+          <li><code><strong>if</strong> branches must have same type:</strong> <code>if true { 10 } else { "hello" }</code> fails - branches must be same concrete type</li>
+          <li><strong>Non-exhaustive <code>match</code>:</strong> Missing patterns cause compile errors - use <code>_</code> wildcard when you can't match all cases</li>
+          <li><strong>Loop labels syntax:</strong> Use <code>'label: loop</code> and <code>break 'label</code> - both start with single quote</li>
+          <li><strong><code>break</code> vs <code>continue</code>:</strong> <code>break</code> exits loop; <code>continue</code> skips to next iteration</li>
+          <li><strong>Functions without return type:</strong> Implicitly return <code>()</code> - don't write <code>-&gt; ()</code> explicitly (Clippy warning)</li>
+        </ul>
       </div>
     </article>
 
@@ -535,7 +577,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Compile error</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>()</code> (unit type)</span></button>
         </div>
-        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (D)</strong></p><p>The semicolon after <code>a + b;</code> converts the expression into a statement, so the block returns the 0-byte unit type <code>()</code>.</p></div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (D)</strong></p><p>The semicolon after <code>a + b;</code> converts the expression into a statement, so the block returns the 0-byte unit type <code>()</code>.</p><p><em>Why the others are wrong:</em> (A) That would happen without the semicolon. (B) There's no <code>Option</code> involved. (C) This is valid syntax; it just evaluates to <code>()</code> instead of <code>35</code>.</p></div>
       </div>
 
       <div class="ex-card">
@@ -547,7 +589,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
           <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Fails (cannot change type).</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Keeps <code>spaces</code> as <code>&amp;str</code>.</span></button>
         </div>
-        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (B)</strong></p><p>Shadowing declares a new binding with the same name, letting both type (<code>&amp;str</code> to <code>usize</code>) and mutability change cleanly.</p></div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (B)</strong></p><p>Shadowing declares a new binding with the same name, letting both type (<code>&amp;str</code> to <code>usize</code>) and mutability change cleanly.</p><p><em>Why the others are wrong:</em> (A) Shadowing doesn't need <code>mut</code>. (C) Shadowing <em>can</em> change the type - that's one of its main features. (D) The old binding is hidden by the new one.</p></div>
       </div>
 
       <div class="ex-card">
@@ -559,7 +601,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
           <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>if</code> cannot assign to <code>let</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>String literals need <code>mut</code>.</span></button>
         </div>
-        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Every branch of an <code>if</code> expression must evaluate to the exact same concrete type (here <code>i32</code> vs. <code>&amp;str</code>).</p></div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Every branch of an <code>if</code> expression must evaluate to the exact same concrete type (here <code>i32</code> vs. <code>&amp;str</code>).</p><p><em>Why the others are wrong:</em> (B) Rust doesn't require parentheses around conditions. (C) <code>if</code> expressions work perfectly with <code>let</code> assignments. (D) String literals are immutable by default, but that's not the issue here.</p></div>
       </div>
 
       <div class="ex-card">
@@ -571,7 +613,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
           <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>12</code></span></button>
           <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>9</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Passing a value to <code>break c * 3;</code> exits the <code>loop</code> expression and evaluates to <code>12</code>.</p></div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Passing a value to <code>break c * 3;</code> exits the <code>loop</code> expression and evaluates to <code>12</code>.</p><p><em>Why the others are wrong:</em> (A) <code>()</code> is returned only if you use <code>break;</code> without a value. (B) <code>c</code> is 4 when breaking, but the expression is <code>c * 3</code>. (D) That would be <code>3 * c</code> if <code>c</code> were 3, but it's 4 when breaking.</p></div>
       </div>
 
       <div class="ex-card">
@@ -583,7 +625,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
           <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Falls through to the first arm.</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Returns <code>None</code> automatically.</span></button>
         </div>
-        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (B)</strong></p><p><code>match</code> is strictly exhaustive at compile time; missing cases are rejected before the program can run.</p></div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (B)</strong></p><p><code>match</code> is strictly exhaustive at compile time; missing cases are rejected before the program can run.</p><p><em>Why the others are wrong:</em> (A) Rust doesn't silently handle incomplete matches. (C) There's no fall-through in <code>match</code> - arms are independent. (D) <code>None</code> is for <code>Option</code> types, not exhaustiveness checking.</p></div>
       </div>
 
       <div class="ex-card">
@@ -595,7 +637,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
           <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>(2, 4)</code></span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>(2, 3)</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>For <code>x = 0, 1</code>, <code>x * y</code> never exceeds <code>4</code>. At <code>x = 2, y = 3</code> it is <code>6</code> (not <code>&gt; 6</code>). At <code>x = 2, y = 4</code> it is <code>8 &gt; 6</code>, breaking <code>'outer</code>.</p></div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p>For <code>x = 0, 1</code>, <code>x * y</code> never exceeds <code>4</code>. At <code>x = 2, y = 3</code> it is <code>6</code> (not <code>&gt; 6</code>). At <code>x = 2, y = 4</code> it is <code>8 &gt; 6</code>, breaking <code>'outer</code>.</p><p><em>Why the others are wrong:</em> (A) <code>3 * 3 = 9 &gt; 6</code>, but we'd break at <code>(2, 4)</code> first since <code>x</code> iterates in order. (B) <code>y</code> only goes to 4, never reaches 7. (D) At <code>(2, 3)</code>, <code>2 * 3 = 6</code>, which is not <code>&gt; 6</code>.</p></div>
       </div>
 
       <div class="ex-card">
@@ -607,7 +649,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>format!(expr)</code></span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>assert!(expr)</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>dbg!(expr)</code> logs the expression, its value, and source location to <code>stderr</code>, then passes the value right back through.</p></div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>dbg!(expr)</code> logs the expression, its value, and source location to <code>stderr</code>, then passes the value right back through.</p><p><em>Why the others are wrong:</em> (B) <code>eprintln!</code> prints but returns nothing (<code>()</code>). (C) <code>format!</code> builds a string but doesn't print or return the original value. (D) <code>assert!</code> panics on failure - it never returns the value.</p></div>
       </div>
 
       <div class="ex-card">
@@ -619,7 +661,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>n != 1</code> fails to compile in Rust.</span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>n &lt;= 0</code> exits instead of looping.</span></button>
         </div>
-        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>With <code>while n != 1</code>, <code>n = 0</code> spins forever (<code>0 -&gt; 0</code>) and negative numbers enter negative cycles. <code>while n &gt; 1</code> terminates immediately and returns <code>1</code>.</p></div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>With <code>while n != 1</code>, <code>n = 0</code> spins forever (<code>0 -&gt; 0</code>) and negative numbers enter negative cycles. <code>while n &gt; 1</code> terminates immediately and returns <code>1</code>.</p><p><em>Why the others are wrong:</em> (A) <code>!=</code> works fine for <code>i32</code> comparison. (B) <code>n &gt; 1</code> doesn't skip odd numbers - it just changes the exit condition. (C) <code>n != 1</code> compiles fine in Rust.</p></div>
       </div>
     </section>
 
