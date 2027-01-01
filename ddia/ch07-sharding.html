@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 07: Sharding &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 07</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=7">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 7;
+    window.CHAPTER_META = {
+      titleHtml: '<span class="accent">Sharding</span>',
+      intro: "Key-range vs. hash sharding, the mod-N rebalancing trap, fixed shards vs. hash ranges, consistent hashing and virtual nodes, multitenancy and cell-based architectures, broadcast hot keys and key salting, automatic vs. manual rebalancing, request routing (ZooKeeper, etcd, Raft, gossip), and local vs. global secondary indexes.",
+      prevHref: "ch06-replication.html",
+      prevLabel: "Chapter 06: Replication",
+      appendixTitle: "Chapter 7 Quick Reference: Sharding Strategy &amp; Index Picker",
+      appendixLead: "Match your data access pattern, growth curve, and secondary-index workload to the simplest sharding strategy.",
+      appendixHtml: `
+        <h4>1. Sharding Scheme Comparison</h4>
+        <table class="guide-table">
+          <tr><th>Scheme</th><th>Range Scans on Partition Key?</th><th>Adapts to Growth?</th><th>Main Trade-Off</th></tr>
+          <tr><td><strong>Key range</strong></td><td>Yes (fast sequential)</td><td>Yes (split / merge)</td><td>Hot shard on monotonic writes (e.g., timestamps)</td></tr>
+          <tr><td><strong>Fixed shards (hash)</strong></td><td>No (compound key only)</td><td>Hard cap (<code>shards &ge; nodes</code>)</td><td>Cheapest whole-shard moves; full resharding if wrong size</td></tr>
+          <tr><td><strong>Hash range / vnodes</strong></td><td>No (compound key only)</td><td>Yes (split / proportional)</td><td>Split I/O under load; metadata overhead at high vnodes</td></tr>
+        </table>
+
+        <h4>2. Run the Local Sharding Lab (<code>ddia2/notes/ch07-sharding-lab.mjs</code>)</h4>
+        <pre><code>node /Users/karthik/dev/ddia2/notes/ch07-sharding-lab.mjs
+
+# Quick live Postgres check for single-node partitions vs. tenant skew:
+SELECT tenant_id, count(*) AS rows
+FROM alerts
+GROUP BY tenant_id
+ORDER BY rows DESC
+LIMIT 10;</code></pre>
+
+        <div class="guide-tip"><strong>Measured Lab Summary (10,000 keys/writes, FNV-1a):</strong> Scaling <code>10 &rarr; 11</code> nodes moved <strong><code>91.0%</code></strong> under <code>mod N</code> vs. <strong><code>8.9%</code></strong> under fixed 1,000 shards &middot; Vnodes skew (4 nodes): <code>1=4,009.5x</code>, <code>16=8.62x</code>, <code>256=1.67x</code> &middot; Salting <code>#00..#99</code> dropped a 30%-hot broadcast key peak from <strong><code>38.8%</code> &rarr; <code>13.1%</code></strong> &middot; Scatter-gather p95 tail amplification: <code>16 shards=56.0%</code>, <code>64 shards=96.2%</code> slow. Full lab log in <code>ddia2/notes/ch07.md</code>.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=19"></script>
+  <script src="data/stage1.js?v=12"></script>
+  <script src="data/stage2.js?v=12"></script>
+  <script src="data/stage3.js?v=12"></script>
+  <script src="data/stage4.js?v=12"></script>
+  <script src="chapter.js?v=4"></script>
+</body>
+</html>

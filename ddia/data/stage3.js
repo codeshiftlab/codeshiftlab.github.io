@@ -886,5 +886,145 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 0,
     "explanation": "<p>Logical row-based events carry structured insert/update/delete payloads decoupled from internal disk page formats, making them easy for CDC tools (like Debezium) to parse.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Physical WAL is for exact replicas; logical logs are for upgrades and CDC.</p>"
+  },
+  {
+    "id": "ddia_c7_h1",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "One broadcast key (<code>unit:ICU_BROADCAST</code>) receives 30% of all writes in an 8-shard cluster. Applying 2-digit salting (<code>#00..#99</code>) drops the hottest shard from 38.8% to 13.1% of writes. What happens to reads of that broadcast key?",
+    "options": [
+      "Reads must fan out to all 100 salts and merge.",
+      "Reads automatically drop by 100x on every shard.",
+      "Reads hit only shard 0 because salts sort identically.",
+      "Reads become strongly linearizable without quorums."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Salting splits write load across 100 logical keys, so any reader wanting the full history must read all 100 keys across all shards and merge the results. It helps write-hot keys, not total read volume.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Only salt known write-hot keys, and track their metadata so normal keys never pay the fan-out read tax.</p>"
+  },
+  {
+    "id": "ddia_c7_h2",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "A sharded search service uses <strong>local secondary indexes</strong> across 16 shards. Each shard has a 5% chance of hitting its p95 slow latency (say 80 ms). What percentage of scatter-gather queries are slow?",
+    "options": [
+      "5.0% (the parallel queries hide tail latency).",
+      "56.0% (1 - 0.95^16 across 16 shards).",
+      "20.0% (linearly averaged across four racks).",
+      "0.3% (16 shards divide the p95 probability)."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Because a scatter-gather query cannot finish until the <em>slowest</em> shard replies, the chance at least one of 16 shards is slow is <code>1 - (0.95)^16 = 56.0%</code>. At 64 shards it climbs to 96.2%!</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Tail latency amplification is the hidden cost of local secondary indexes at high shard counts.</p>"
+  },
+  {
+    "id": "ddia_c7_h3",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "How do <strong>automatic failure detection</strong> and <strong>automatic rebalancing</strong> combine to create a cascading cluster outage?",
+    "options": [
+      "DNS TTL drops to zero and deletes the ZooKeeper quorum.",
+      "Hash ranges invert so reads write to follower replicas.",
+      "Slow node looks dead and triggers shard copies.",
+      "Client drivers disable TLS when more than two nodes lag."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>If an overloaded node responds slowly, peers may falsely mark it dead and automatically copy its shards onto surviving nodes. That extra CPU and network load pushes neighbors over the edge too, cascading across the cluster.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Keep a human approval step for major rebalances unless you have strict rate limiting and brownout protection.</p>"
+  },
+  {
+    "id": "ddia_c7_h4",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "An e-commerce app runs a multi-term query (<code>color = 'red' AND make = 'Honda'</code>) on a <strong>global (term-partitioned) secondary index</strong>. Why can this query still be slow?",
+    "options": [
+      "Global indexes cannot store strings shorter than 8 bytes.",
+      "Global indexes force writes to lock the entire table.",
+      "Term shards refuse to accept parallel HTTP connections.",
+      "Long postings lists must cross the network."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p><code>color:red</code> and <code>make:Honda</code> usually live on different index shards. Intersecting two very long postings lists requires transferring large ID lists across the network before even fetching full records.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Global indexes shine for single-term lookups with short postings lists and read-heavy workloads.</p>"
+  },
+  {
+    "id": "ddia_c7_h5",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "Why does Riak tolerate using a <strong>gossip protocol</strong> for shard assignment metadata, while HBase, Kafka, and ScyllaDB use ZooKeeper or Raft?",
+    "options": [
+      "Leaderless DBs tolerate brief split-brain disagreements.",
+      "Gossip guarantees linearizable cluster membership views.",
+      "ZooKeeper cannot track more than 10 shard IDs.",
+      "Raft automatically compresses postings lists on disk."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Gossip disseminates topology changes with weaker consistency and allows temporary split brain where nodes disagree on shard ownership. Leaderless databases already expose weak guarantees and handle this, whereas leader-based systems need consensus to prevent dual leaders.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Match metadata coordination strength to the consistency contract of the storage engine itself.</p>"
+  },
+  {
+    "id": "ddia_c7_h6",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "Compare <strong>local</strong> vs. <strong>global</strong> secondary indexes when an application writes a single record containing 5 indexed fields:<div class='svg-wrap'><svg viewBox='0 0 640 94' width='640' height='94' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Write fan-out diagram comparing 1 shard write on local index versus 5 shard writes on global index'><rect x='20' y='16' width='280' height='62' rx='6' fill='#eaf4ec' stroke='#1c5b2a' stroke-width='1.2'/><text x='160' y='38' text-anchor='middle' font-size='8' font-weight='700' fill='#1c5b2a'>Local Index: 1 Write</text><text x='160' y='55' text-anchor='middle' font-size='6.8' fill='#1c5b2a'>Record + all 5 index entries on SAME shard</text><rect x='340' y='16' width='280' height='62' rx='6' fill='#fef6df' stroke='#b45309' stroke-width='1.2'/><text x='480' y='38' text-anchor='middle' font-size='8' font-weight='700' fill='#8f5600'>Global Index: Up to 6 Shards</text><text x='480' y='55' text-anchor='middle' font-size='6.8' fill='#8f5600'>1 primary shard + up to 5 term index shards</text></svg></div>",
+    "options": [
+      "Local writes need distributed tx; global writes stay local.",
+      "Local writes hit 1 shard; global hit multiple.",
+      "Both write only 1 shard because indexes share primary keys.",
+      "Global indexes never update when a record is deleted."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>With a local index, the owning shard updates the record and all its local index entries together. With a global index, each indexed term can hash to a different shard, requiring either distributed transactions (sync) or asynchronous updates (stale reads).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> High write throughput favors local indexes; high single-term read throughput favors global indexes.</p>"
+  },
+  {
+    "id": "ddia_c7_h7",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "A team uses a pure key-value store with no secondary indexes and writes application code to insert both <code>user:{id}</code> and <code>email:{addr}</code> sequentially. What goes wrong in production?",
+    "options": [
+      "Hash rings automatically merge both keys into one slot.",
+      "Consistent hashing rejects string prefixes containing colons.",
+      "Races or failures can desync the manual index.",
+      "DNS caches return stale values for the email key prefix."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Without multi-object transactions, a crash, timeout, or concurrent update between writing the primary key and updating the manual index leaves dangling or missing index pointers.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never hand-roll secondary indexes in app code on a KV store unless you have transactional atomicity or idempotent reconciliation.</p>"
+  },
+  {
+    "id": "ddia_c7_h8",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "How do <strong>rendezvous hashing</strong> and <strong>jump consistent hashing</strong> differ from Cassandra's vnode range splitting when a new node is added?",
+    "options": [
+      "They reassign individual keys scattered across all nodes.",
+      "They require copying 100% of every existing node's disk.",
+      "They force keys to be sorted alphabetically by timestamp.",
+      "They store every key on two leaders simultaneously."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Instead of splitting contiguous subranges from a few existing nodes, rendezvous and jump hashing deterministically pick individual keys scattered across all existing nodes to migrate to the new node.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Know whether your consistent hash moves contiguous ranges (easier sequential copy) or scattered keys (finer balance).</p>"
+  },
+  {
+    "id": "ddia_c7_h9",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "Why does adding more shards to a database with <strong>local secondary indexes</strong> fail to increase query throughput for searches lacking the partition key?",
+    "options": [
+      "Local indexes disable CPU multithreading inside each node.",
+      "Every shard must still process every scatter-gather query.",
+      "Shard leaders drop read queries while followers compact.",
+      "More shards reduce the total RAM available to the OS page cache."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>When you query by a non-partition column (like <code>color = 'red'</code>) and need all matches, every shard must run the query. Doubling the shard count adds storage capacity but does not reduce per-shard query rate.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Adding shards scales capacity and partition-key lookups, not full-cluster scatter-gather query QPS.</p>"
+  },
+  {
+    "id": "ddia_c7_h10",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Hard",
+    "question": "A SaaS platform puts one customer per shard to get GDPR deletion and fault isolation. Two years later, its largest enterprise customer outgrows a single machine. What is the right architectural response?",
+    "options": [
+      "Move the enterprise customer to a global gossip ring.",
+      "Disable secondary indexes for that single customer only.",
+      "Merge every small tenant into that enterprise customer's shard.",
+      "Keep others intact; shard inside that tenant."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Multitenancy sharding works cleanly until one tenant exceeds a single node's capacity; then you apply scalability sharding <em>within</em> that tenant (as Slack did with Vitess), preserving isolation for everyone else.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Design tenant routing so an oversized tenant can transparently graduate into a multi-shard cell.</p>"
   }
 ];

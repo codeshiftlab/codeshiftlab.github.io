@@ -378,7 +378,7 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 250 practice questions
+      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 290 practice questions
         written as a companion while reading the book. Feel free to use it alongside your own copy.
       </p>
     </div>
@@ -388,7 +388,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>6 of 14 chapters live &middot; 250 quiz questions</span>
+    <span>7 of 14 chapters live &middot; 290 quiz questions</span>
     <span
       style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial
       personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a
@@ -471,16 +471,20 @@
       },
       {
         num: "07",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "Sharding",
-        desc: "Compare shard keys (clinician_id vs. patient_id) and tie directly back to hot spots from broadcast units.",
-        pills: ["Partitioning", "Hot Spots", "Consistent Hashing"]
+        desc: "Key-range vs. hash sharding, mod-N trap, fixed shards, consistent hashing & vnodes, multitenancy & cells, hot keys & salting, request routing, and local vs. global secondary indexes.",
+        pills: ["Key Range vs Hash", "Consistent Hashing", "Salting & Hot Spots", "Local / Global Index"],
+        labPill: "Sharding Lab",
+        href: "ch07-sharding.html",
+        quizHref: "ch07-sharding.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "08",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Transactions",
         desc: "Reproduce lost updates or duplicate fan-out with k6, comparing READ COMMITTED, REPEATABLE READ, and SERIALIZABLE.",
         pills: ["ACID", "Isolation Levels", "Lost Updates", "MVCC"]

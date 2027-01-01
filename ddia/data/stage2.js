@@ -884,5 +884,145 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>Because reads query multiple replicas concurrently and accept the first valid responses, one gray-failed slow node barely dents tail latency.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Leaderless systems blur normal vs. failure paths to smooth out gray failures.</p>"
+  },
+  {
+    "id": "ddia_c7_m1",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "A Java microservice routes keys using <code>Math.abs(key.hashCode()) % numShards</code>. Why is this a production bug waiting to happen?",
+    "options": [
+      "Java's hashCode() only accepts numeric primary keys.",
+      "Object.hashCode() varies across JVMs and runs.",
+      "Modulo arithmetic fails for prime shard counts.",
+      "Math.abs() turns strings into sorted key ranges."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Built-in language hashes such as Java's <code>Object.hashCode()</code> and Ruby's <code>Object#hash</code> are designed for in-memory hash tables and are not guaranteed to return identical values across different processes or versions, causing nodes to disagree on shard ownership.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always use a deterministic, cross-process hash function (such as Murmur3, xxHash, or MD5) for sharding.</p>"
+  },
+  {
+    "id": "ddia_c7_m2",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "In our Chapter 7 lab (10,000 keys), scaling from 10 nodes to 11 nodes moved <strong>91.0%</strong> of keys with <code>hash(k) % N</code> versus <strong>8.9%</strong> with 1,000 fixed shards. Why?",
+    "options": [
+      "Fixed shards ignore the hash function completely.",
+      "Modulo 11 only works on 16-bit cryptographic hashes.",
+      "Fixed shards only move whole shards to the new node.",
+      "Adding a node doubles the replication factor on mod N."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Under <code>hash(k) % N</code>, changing the divisor remaps nearly every key. With fixed shards (<code>hash(k) % 1000</code>), key-to-shard assignment never changes; only ~90 whole shards move from existing nodes to node 11.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Decouple logical shards from physical nodes so scaling transfers whole shards instead of rehashing the entire dataset.</p>"
+  },
+  {
+    "id": "ddia_c7_m3",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "An IoT platform shards measurements by <code>timestamp</code> using key-range sharding across 10 nodes. What happens during live ingestion?",
+    "options": [
+      "All live writes hit the single shard for 'now', idling 9 nodes.",
+      "Writes spread evenly because timestamps increase smoothly.",
+      "Reads fail unless every query hashes the sensor ID first.",
+      "The database automatically switches to global secondary indexes."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Consecutive timestamps fall into the same contiguous key range (the newest shard). All 10,000 writes in our lab piled onto shard 9 while shards 0 to 8 received zero writes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never use a monotonically increasing timestamp as the leading key in key-range sharding without a high-cardinality prefix.</p>"
+  },
+  {
+    "id": "ddia_c7_m4",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "To fix the timestamp hot shard, you change the key to <code>(sensor_id, timestamp)</code>. What new cost do you accept?",
+    "options": [
+      "You can no longer read a single sensor's time range.",
+      "Writes for the same sensor scatter across all shards.",
+      "Cross-sensor queries need one range scan each.",
+      "Sensors can no longer share the same B-tree file format."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Prefixing with <code>sensor_id</code> spreads active writers across shards and keeps single-sensor time scans fast, but fetching all sensors for one hour requires issuing separate range queries per sensor.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Compound keys trade cross-entity range scans for write scalability and single-entity range locality.</p>"
+  },
+  {
+    "id": "ddia_c7_m5",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "How does a <em>cell-based architecture</em> improve on plain storage-level multitenant sharding?",
+    "options": [
+      "It shares one global application tier across all customers.",
+      "It eliminates the need for backups inside each region.",
+      "It removes tenant IDs from HTTP authentication tokens.",
+      "It bundles app services and DB shards per tenant group."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>A cell groups both application services and storage for a subset of tenants into an independent unit, containing both traffic spikes and application faults inside that single cell.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Cell-based architectures turn platform-wide outages into small, predictable blast-radius events.</p>"
+  },
+  {
+    "id": "ddia_c7_m6",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "What is the main operational disadvantage of choosing a <em>fixed</em> number of shards (e.g., 1,000) when your dataset grows 100x larger than expected?",
+    "options": [
+      "Hard cap of 1,000 nodes without resharding.",
+      "Range scans stop working on compound sort keys.",
+      "The hash function automatically stops being deterministic.",
+      "Client routing tiers lose access to DNS records."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>With a fixed shard count, each shard grows proportionally to total data size and you can never have more nodes than shards. Resizing the shard count requires a costly full resharding rewrite.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fixed shards shine when dataset size is bounded; use hash-range splitting when total growth spans orders of magnitude.</p>"
+  },
+  {
+    "id": "ddia_c7_m7",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "Why do Cassandra (default 16) and ScyllaDB (default 256) assign multiple random hash ranges (<em>vnodes</em>) to each physical node?",
+    "options": [
+      "To force clients to send every write to all 256 ranges.",
+      "To average out uneven gaps from random ring boundaries.",
+      "To enable synchronous global secondary indexes.",
+      "To avoid running any hash function on partition keys."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Randomly chosen range boundaries create unequal chunks. Giving each machine many smaller ranges averages out those imbalances (in our 4-node lab, skew fell from 4,009.5x at 1 vnode to 1.67x at 256 vnodes).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Virtual nodes use the law of large numbers to keep consistent-hash rings balanced without manual boundary tuning.</p>"
+  },
+  {
+    "id": "ddia_c7_m8",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "Which routing pattern minimizes network hops for OLTP point lookups by eliminating any forwarding or proxy layer?",
+    "options": [
+      "Round-robin load balancer forwarding to random nodes.",
+      "A centralized mongos-style routing proxy tier.",
+      "A shard-aware client talking to the owner.",
+      "Broadcasting every primary-key lookup to all nodes."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>A shard-aware (smart) client subscribes to shard-assignment updates (via ZooKeeper, etcd, or Raft) and opens connections directly to the owning node with zero extra intermediary hops.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Smart clients give lowest latency when you can ship a rich driver; routing tiers simplify polyglot client ecosystems.</p>"
+  },
+  {
+    "id": "ddia_c7_m9",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "In BigQuery, Snowflake, and Delta Lake, what is the role of <em>cluster columns / cluster keys</em> compared to the partition key?",
+    "options": [
+      "They encrypt rows before writing to cloud object storage.",
+      "They assign records to physical availability zones.",
+      "They replace primary keys for OLTP foreign-key joins.",
+      "They sort rows inside each partition for faster scans."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>The partition key determines which partition owns a record, while cluster keys sort records <em>within</em> that partition, improving range filtering and columnar compression.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Partition for coarse pruning and cluster for fine-grained sorted scans and tighter compression.</p>"
+  },
+  {
+    "id": "ddia_c7_m10",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Medium",
+    "question": "Look at the diagram below showing a shard split during peak write load. Why does splitting a key-range shard sometimes cause an outage?<div class='svg-wrap'><svg viewBox='0 0 640 94' width='640' height='94' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Hot shard at 95 percent CPU triggering a disk-heavy split into two smaller shards'><rect x='20' y='18' width='180' height='58' rx='6' fill='#fef2f2' stroke='#a61b1b' stroke-width='1.3'/><text x='110' y='41' text-anchor='middle' font-size='8' font-weight='700' fill='#a61b1b'>Hot Shard (95% CPU/IO)</text><text x='110' y='56' text-anchor='middle' font-size='6.8' fill='#a61b1b'>10 GB threshold hit!</text><line x1='200' y1='47' x2='274' y2='47' stroke='#b45309' stroke-width='1.6'/><text x='237' y='39' text-anchor='middle' font-size='6.5' font-weight='700' fill='#8f5600'>Rewrite all</text><text x='237' y='60' text-anchor='middle' font-size='6.5' fill='#8f5600'>files now!</text><rect x='278' y='12' width='164' height='32' rx='5' fill='#fef6df' stroke='#b45309' stroke-width='1.1'/><text x='360' y='31' text-anchor='middle' font-size='7' fill='#8f5600'>New Shard A (copying)</text><rect x='278' y='50' width='164' height='32' rx='5' fill='#fef6df' stroke='#b45309' stroke-width='1.1'/><text x='360' y='69' text-anchor='middle' font-size='7' fill='#8f5600'>New Shard B (copying)</text><rect x='462' y='24' width='158' height='46' rx='6' fill='#fef2f2' stroke='#a61b1b' stroke-width='1.2'/><text x='541' y='44' text-anchor='middle' font-size='7.2' font-weight='700' fill='#a61b1b'>Combined Load &gt; 100%</text><text x='541' y='58' text-anchor='middle' font-size='6.4' fill='#a61b1b'>Requests stall or timeout</text></svg></div>",
+    "options": [
+      "Splitting drops all secondary indexes until a restart.",
+      "Splitting adds I/O on the already busy shard.",
+      "Merging shards deletes incoming writes silently.",
+      "HBase blocks writes globally across unrelated shards."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Splitting a shard behaves like log-structured compaction: it rewrites the shard's data into new files. Because hot shards are usually the ones hitting size or write thresholds, split I/O stacks right on top of peak traffic.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pre-split ranges when you know traffic patterns ahead of time so peak load never triggers surprise split storms.</p>"
   }
 ];

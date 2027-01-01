@@ -45,6 +45,7 @@ Before finishing any study card, verify it clearly answers:
 ## 5. Quiz Question Quality (40 per Chapter: 10 Easy / 10 Med / 10 Hard / 10 Very Hard)
 - Realistic production, benchmark, or trade-off scenarios (never shallow definitions only).
 - Balanced **`A / B / C / D`** answer distribution across every stage.
+- **No option-length bias:** Keep `strictLongest <= 25%` per stage/chapter (never let the correct answer systematically be the longest option) and zero bloated answers (`<= 1.45x` average distractor length).
 - Add inline **`svg`** diagrams on the 3-5 trickiest visual/timeline/index questions per chapter.
 - Always include a concise **`Architect's Takeaway`** inside the explanation.
 - Keep feedback tone calm, neutral, and growth-oriented (`Spot on!`, `Good attempt`, `Revisit`, `Building momentum`).
@@ -54,7 +55,8 @@ Before finishing any study card, verify it clearly answers:
 - **Zero unexplained acronyms:** Spell out every tool or acronym on first mention with a crisp 1-liner.
 - **100% original wording and custom SVGs** (never copy copyrighted book prose or figures), with an honest unofficial study-companion attribution footer crediting the book's authors and publisher.
 - **No personal or private notes** anywhere in repo files or UI text.
-- **Bump `?v=N` query strings** on edited CSS/JS/data files across chapter HTML pages, `quiz.html`, and `index.html`.
+- **Bump `?v=N` query strings** on edited CSS/JS/data files across **all** chapter HTML pages (`ch01`–`chNN`), `quiz.html`, and `index.html` (never leave older chapters pointing at stale `?v=` numbers).
+- **Valid XML inside every `<svg>`:** Use numeric XML entities (`&#8594;`, `&#183;`, `&#8805;`, `&#8804;`) instead of HTML named entities (`&rarr;`, `&middot;`, `&ge;`, `&le;`) so every `<svg>` parses cleanly with `ET.fromstring`, and never put `<strong>` inside `<svg>`.
 - **Preview locally** with `python3 -m http.server 8000` before pushing.
 - **Run `node ddia/scripts/verify.mjs`** before committing:
   - Zero syntax errors, balanced CSS braces, all DOM IDs matched

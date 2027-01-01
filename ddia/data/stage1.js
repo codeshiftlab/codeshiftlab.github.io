@@ -871,5 +871,145 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "<p>With 2 nodes still reachable, both <code>w=2</code> writes and <code>r=2</code> reads succeed while preserving <code>w + r = 4 &gt; 3</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Majority quorums tolerate up to <code>floor((n - 1) / 2)</code> dead replicas.</p>"
+  },
+  {
+    "id": "ddia_c7_e1",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "What is the primary reason to shard a database across multiple nodes instead of only adding read replicas?",
+    "options": [
+      "Data volume or write throughput exceeds a single node.",
+      "Read replicas cannot serve SQL SELECT queries.",
+      "Sharding eliminates the need for network encryption.",
+      "Single-node databases cannot create B-tree indexes."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Read replicas handle high read throughput, but every leader still stores the full dataset and processes every write. Sharding splits data and writes across multiple machines.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Scale reads with replicas first; shard when storage or write throughput outgrows one machine.</p>"
+  },
+  {
+    "id": "ddia_c7_e2",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "How does PostgreSQL typically distinguish <em>partitioning</em> from <em>sharding</em>?",
+    "options": [
+      "Partitioning copies rows across regions; sharding is local.",
+      "Partitioning splits a table on one host; sharding spans hosts.",
+      "Partitioning is only for JSONB; sharding is for integers.",
+      "Partitioning uses Raft; sharding uses gossip protocols."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>In PostgreSQL terminology, partitioning breaks one large table into multiple files on the same machine (for example, to drop old months quickly), whereas sharding distributes subsets across multiple machines.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always check vendor terminology: range, region, tablet, vBucket, vnode, and partition can all mean shard.</p>"
+  },
+  {
+    "id": "ddia_c7_e3",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "In a distributed database that combines sharding with single-leader replication, which statement is true?",
+    "options": [
+      "Every node holds only one replica of the entire dataset.",
+      "Each shard must have two active leaders for failover.",
+      "One node can lead some shards and follow others.",
+      "Sharding replaces replication so followers are deleted."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Each record belongs to one shard, and each shard has one leader plus followers spread across other nodes. A single physical machine routinely acts as leader for some shards and follower for others.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Sharding and replication are orthogonal: shard for scale, replicate each shard for fault tolerance.</p>"
+  },
+  {
+    "id": "ddia_c7_e4",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "What is a <em>hot key</em> (celebrity key) in a sharded database?",
+    "options": [
+      "A primary key encrypted with a rotating TLS key.",
+      "An expired cache key waiting for background eviction.",
+      "A composite key containing three or more columns.",
+      "One key receiving far more traffic than other keys."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Even when keys are evenly assigned across shards, a single popular entity (like a viral post or hospital-wide broadcast unit) concentrates disproportionate read or write load on one key and its owning shard.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Balanced key counts do not guarantee balanced traffic; always monitor per-shard CPU and IOPS skew.</p>"
+  },
+  {
+    "id": "ddia_c7_e5",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "Which workload benefit is the main advantage of <em>key-range sharding</em> over hash sharding?",
+    "options": [
+      "Fast range scans over nearby sorted partition keys.",
+      "Zero possibility of hot shards on timestamp writes.",
+      "Automatic elimination of secondary index updates.",
+      "Guaranteed equal row counts with fixed letter splits."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Because keys stay sorted within each contiguous shard range (like encyclopedia volumes), range scans fetch sequential records from a single shard efficiently.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Choose key-range sharding when range queries over the partition key matter, and watch closely for sequential write hot spots.</p>"
+  },
+  {
+    "id": "ddia_c7_e6",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "Which database sharding model is used when you want range queries on the partition key to be unnecessary and keys spread uniformly?",
+    "options": [
+      "Single-column timestamp range sharding.",
+      "Hashing the partition key before mapping to a shard.",
+      "Storing all rows on one leader without partitioning.",
+      "Manual alphabetical boundaries spaced two letters apart."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>A good deterministic hash function maps even very similar keys uniformly across the hash space, eliminating natural clustering at the cost of losing range scans over the partition key.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Hash the partition key when access is mostly point lookups by key and uniform write distribution is the priority.</p>"
+  },
+  {
+    "id": "ddia_c7_e7",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "What does the word <em>consistent</em> mean in <em>consistent hashing</em>?",
+    "options": [
+      "Every read always sees the most recent committed write.",
+      "Cross-shard SQL transactions satisfy ACID serializability.",
+      "Most keys stay on the same shard when nodes change.",
+      "Replicas use synchronous ACK before replying to clients."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Consistent hashing refers strictly to key placement stability when the number of shards or nodes changes; it has nothing to do with replica consistency (Ch. 6) or ACID consistency (Ch. 8).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never confuse consistent hashing (data placement) with strong consistency (read/write ordering guarantees).</p>"
+  },
+  {
+    "id": "ddia_c7_e8",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "Why do systems like Redis, VoltDB, and FoundationDB sometimes use sharding even on a single physical machine?",
+    "options": [
+      "To force network round trips for local memory lookups.",
+      "To disable B-tree and LSM-tree indexing inside RAM.",
+      "To comply with cross-region GDPR residency laws.",
+      "To spread load across CPU cores and NUMA memory banks."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Running one single-threaded shard process per CPU core avoids cross-core locking overhead and keeps memory accesses local to each core's NUMA bank.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Sharding is not just for clusters; partitioning state per core eliminates lock contention on modern multi-core hardware.</p>"
+  },
+  {
+    "id": "ddia_c7_e9",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "What is a <em>local secondary index</em> also called in information retrieval?",
+    "options": [
+      "A document-partitioned index.",
+      "A term-partitioned global index.",
+      "A rendezvous hash ring index.",
+      "A gossip-replicated routing index."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>With a local (document-partitioned) index, each shard maintains secondary index entries covering only the documents/records stored inside that shard.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Local = document-partitioned (fast writes, scatter-gather reads). Global = term-partitioned (fast single-term reads, multi-shard writes).</p>"
+  },
+  {
+    "id": "ddia_c7_e10",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Easy",
+    "question": "Which open-source statement is true about <em>network partitions (netsplits)</em> and <em>database partitioning (sharding)</em>?",
+    "options": [
+      "Adding shards automatically heals broken network switches.",
+      "Network partitions require fixed 1,000-shard pre-splitting.",
+      "Both refer to splitting a B-tree leaf page on disk.",
+      "They are completely unrelated concepts sharing a word."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Database partitioning (sharding) intentionally splits data across nodes for scalability; a network partition (netsplit) is a fault where nodes cannot communicate over the network (Ch. 9).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Saying 'sharding' instead of 'partitioning' in design docs avoids confusion with network netsplits.</p>"
   }
 ];

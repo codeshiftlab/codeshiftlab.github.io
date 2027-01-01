@@ -871,5 +871,145 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>If the primary retains 4 days of WAL (e.g. via replication slot), it risks running out of disk and crashing! If it discards old WAL, the returning follower must rebuild from a backup/snapshot.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Alert on inactive Postgres replication slots and set <code>max_slot_wal_keep_size</code>.</p>"
+  },
+  {
+    "id": "ddia_c7_v1",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "During a live shard cutover from Node A to Node B, a smart client still holds a cached routing table pointing to Node A and sends a write. Which mechanism is required to keep data safe?",
+    "options": [
+      "Letting Node A accept the write and email ops later.",
+      "Dropping DNS records for Node B until midnight.",
+      "Check an ownership epoch; reject stale writes.",
+      "Switching the cluster from hash sharding to modulo N."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>In-flight requests against the old owner are guaranteed during cutover. Node A must reject (or redirect) stale-epoch writes once ownership transfers to Node B so split-brain updates cannot be silently lost.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Routing caches are always eventually consistent; enforce shard ownership epochs on the storage node itself.</p>"
+  },
+  {
+    "id": "ddia_c7_v2",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "A clinical alert platform has 5,000 hospitals (tenants). Most are tiny, 5 are huge, and EU hospitals require strict data residency. What sharding design balances cost, compliance, and whale growth?",
+    "options": [
+      "Put all 5,000 hospitals in one US-East shard with read replicas.",
+      "Create 5,000 separate bare-metal clusters across 50 regions.",
+      "Hash by alert timestamp so EU and US writes spread equally.",
+      "Region-pinned cells grouping small tenants; split whales inside."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Pinning cells to legal regions satisfies residency laws, grouping small tenants avoids 5,000x operational overhead, and sub-sharding whale tenants prevents a single huge customer from saturating one machine.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Real-world multitenant sharding is almost always hybrid: grouped cells by region, plus a split path for whale tenants.</p>"
+  },
+  {
+    "id": "ddia_c7_v3",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "An engineer salts every key in a table with 2 random digits (<code>00..99</code>) to 'future-proof against hot spots.' Traffic is 95% reads and 5% writes, and no key is currently hot. What is the real-world impact?",
+    "options": [
+      "Reads blow up to 100x fan-out with zero write benefit.",
+      "Writes become slower while reads drop by 100x.",
+      "Both reads and writes speed up linearly across shards.",
+      "Consistent hashing automatically strips the salt on reads."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Salting is strictly for <em>known write-hot keys</em>. Applying it globally forces every single read in a 95%-read workload to scatter-gather 100 keys and merge them, destroying latency and wasting CPU.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never pay a permanent 100x read tax to prevent a hypothetical write hot spot.</p>"
+  },
+  {
+    "id": "ddia_c7_v4",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "You deploy DynamoDB with a <strong>global secondary index (GSI)</strong>. Right after writing a new order, a read-after-write lookup through the GSI returns 'not found.' Why?",
+    "options": [
+      "DynamoDB drops GSI writes whenever the partition key is UUID.",
+      "DynamoDB updates global secondary indexes asynchronously.",
+      "Global secondary indexes never support single-term reads.",
+      "Read replicas cannot see writes on hash-range tables."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Unlike CockroachDB, TiDB, or YugabyteDB (which update global indexes synchronously using distributed transactions), DynamoDB updates GSIs asynchronously, introducing replication-style lag where immediate reads can be stale.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Know whether your database maintains global secondary indexes via sync distributed transactions or async eventual consistency.</p>"
+  },
+  {
+    "id": "ddia_c7_v5",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "Your team runs a 32-shard OLTP cluster with local secondary indexes. Adding a 33rd to 64th shard is proposed to speed up a slow admin search (<code>status='PENDING'</code>). What will actually happen?<div class='svg-wrap'><svg viewBox='0 0 640 92' width='640' height='92' xmlns='http://www.w3.org/2000/svg' role='img' aria-label='Tail latency amplification from 56 percent slow at 16 shards to 80.6 percent at 32 shards to 96.2 percent at 64 shards'><rect x='20' y='18' width='180' height='54' rx='6' fill='#fef6df' stroke='#b45309' stroke-width='1.2'/><text x='110' y='40' text-anchor='middle' font-size='8' font-weight='700' fill='#8f5600'>16 shards</text><text x='110' y='56' text-anchor='middle' font-size='7.2' fill='#8f5600'>56.0% slow queries</text><rect x='230' y='18' width='180' height='54' rx='6' fill='#fef6df' stroke='#b45309' stroke-width='1.2'/><text x='320' y='40' text-anchor='middle' font-size='8' font-weight='700' fill='#8f5600'>32 shards</text><text x='320' y='56' text-anchor='middle' font-size='7.2' fill='#8f5600'>80.6% slow queries</text><rect x='440' y='18' width='180' height='54' rx='6' fill='#fef2f2' stroke='#a61b1b' stroke-width='1.3'/><text x='530' y='40' text-anchor='middle' font-size='8' font-weight='700' fill='#a61b1b'>64 shards</text><text x='530' y='56' text-anchor='middle' font-size='7.2' fill='#a61b1b'>96.2% slow queries!</text></svg></div>",
+    "options": [
+      "p95 latency improves by 50% because each shard holds less data.",
+      "The query automatically converts into a global index scan.",
+      "Tail latency worsens: P(any slow shard) jumps 80.6% to 96.2%.",
+      "Throughput doubles for every non-partition-key filter."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>With per-shard p95 = 5% slow, doubling from 32 to 64 shards increases the probability that at least one shard is slow from <code>1 - 0.95^32 = 80.6%</code> to <code>1 - 0.95^64 = 96.2%</code>. Fix it by adding a global index, dedicated search/OLAP store, or scoping by partition key.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never throw more shards at a scatter-gather latency bug without checking the math on tail amplification.</p>"
+  },
+  {
+    "id": "ddia_c7_v6",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "A team prepares for a known massive ticket drop (similar to World Cup sales) on a cluster with automatic rebalancing enabled. What is the safest operational plan?",
+    "options": [
+      "Disable monitoring so alerts do not trigger rebalancing.",
+      "Switch from Murmur3 to Java hashCode() for faster CPU.",
+      "Wait for automatic splits to fire after traffic peaks.",
+      "Pre-split and preemptively rebalance before the event."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Manual preemptive rebalancing lets you spread data and warm caches while nodes are calm, avoiding expensive shard splits and cascading rebalance storms during the peak surge.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> For predictable traffic spikes, pre-split and rebalance ahead of time while you have spare I/O headroom.</p>"
+  },
+  {
+    "id": "ddia_c7_v7",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "You want to store time-series readings per device, allow fast range scans for one device's last 30 days, AND adapt seamlessly from 10 GB to 100 TB without choosing a fixed shard count. Which key and sharding combo fits best?",
+    "options": [
+      "Hash-range on device_id, sorted by timestamp.",
+      "Key-range sharding on raw timestamp with modulo N nodes.",
+      "Fixed 10 shards using random MD5 of the sensor reading.",
+      "Global secondary index on timestamp with gossip metadata."
+    ],
+    "answerIndex": 0,
+    "explanation": "<p>Hash-range sharding on <code>device_id</code> spreads live writes evenly across nodes and lets the shard count split adaptively from 10 GB to 100 TB; sorting by <code>timestamp</code> inside each shard keeps single-device 30-day range scans sequential and fast.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Combine hash-range sharding on the entity ID with a sorted clustering column for time-series data that scales unpredictably.</p>"
+  },
+  {
+    "id": "ddia_c7_v8",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "Why is a <strong>global secondary index</strong> lookup that returns full rows (not just IDs) still not a single-shard operation?",
+    "options": [
+      "Global indexes cannot store primary-key record IDs.",
+      "IDs come from 1 shard; rows span many shards.",
+      "ZooKeeper blocks full-row reads across different zones.",
+      "Murmur3 hashes are reversed during the fetch phase."
+    ],
+    "answerIndex": 1,
+    "explanation": "<p>Reading the postings list for one term (like <code>color:red</code>) hits only one global index shard, giving you the list of matching IDs. Unless all needed columns are duplicated inside the index, fetching full records still reads from the primary shards owning those IDs.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> A global index turns a scatter-gather search into a targeted lookup plus primary-shard fetches (or a covering projection).</p>"
+  },
+  {
+    "id": "ddia_c7_v9",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "You adopt a fixed-shard database (like Citus or Couchbase) on 6 nodes with heterogeneous hardware: 2 large nodes (2x RAM/CPU) and 4 small nodes. How should you choose the initial shard count and assignment?",
+    "options": [
+      "Pick 6 shards (1 per node) so every node looks identical.",
+      "Pick 7 shards (prime) to block even division across racks.",
+      "Use a divisible count (960); give 2x to big nodes.",
+      "Assign all shards to the 2 large nodes and idle the 4 small ones."
+    ],
+    "answerIndex": 2,
+    "explanation": "<p>Choosing a shard count with many factors allows clean splits across different cluster sizes, and assigning twice as many whole shards to the 2x hardware nodes matches load to capacity smoothly.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fixed shards make heterogeneous hardware weighting trivial: assign more shards to bigger machines.</p>"
+  },
+  {
+    "id": "ddia_c7_v10",
+    "topic": "Ch. 7: Sharding",
+    "grade": "Ch. 7 • Very Hard",
+    "question": "Why does gradual per-tenant schema rollout in a multitenant sharded database still carry a subtle engineering trade-off?",
+    "options": [
+      "Per-tenant shards prohibit adding nullable columns.",
+      "It forces all customers to share one global WAL file.",
+      "GDPR forbids changing schemas in European regions.",
+      "App code handles mixed schema versions."
+    ],
+    "answerIndex": 3,
+    "explanation": "<p>Rolling out migrations one tenant at a time shrinks blast radius, but during the rollout window different shards are on different schema versions, making transactional coordination and app compatibility harder (requiring tools like <code>pg_karnak</code> or dual-version code).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Per-tenant schema rollouts reduce outage risk, provided your application code handles forward and backward schema compatibility.</p>"
   }
 ];
