@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 7.4: Pinning in Depth (Pin &amp; Unpin) &middot; Module 07</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 07</a>
+        <span>&middot;</span>
+        <span>Topic 7.4</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 07 &middot; Topic 7.4 of 7.5 &middot; Companion Crate: unsafe_maybeuninit_pin (6/6)</div>
+      <h1>Pinning in Depth: <span class="accent">Pin</span> &amp; <code>Unpin</code></h1>
+      <p class="hero-intro">The formal contract behind async <code>Future</code> state machines and inline self-referential structs: why moves (bitwise <code>memcpy</code>) break internal pointers, <code>Pin&lt;P&gt;</code>, <code>Unpin</code>, <code>PhantomPinned</code>, the Drop Guarantee, building a sound <code>SelfRefBuffer</code> without Stacked Borrows UB (plus UTF-8 boundary safety!), stack pinning via <code>std::pin::pin!</code>, and pin projection.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 7.4</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Why Moves Break Self-References</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Pin&lt;P&gt;, Unpin &amp; Drop Guarantee</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Sound SelfRefBuffer &amp; Drop</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>pin! Macro &amp; Pin Projection</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Why Moves Break Inline Self-References</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> A move in Rust is a bitwise <code>memcpy</code> plus invalidating the old binding. A <code>String</code> avoids self-reference trouble because its bytes live on the <strong>heap</strong>. When a struct holds an <strong>inline</strong> <code>[u8; 64]</code> array and a pointer into it, moving the struct leaves the pointer aimed at the dead old address.</div>
+
+      <div class="svg-stepper" id="stepper-pin-move">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Move Hazard &amp; Pin Contract</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Before Move</button>
+          <button type="button" class="stepper-btn" role="tab">2. After Move (UB)</button>
+          <button type="button" class="stepper-btn" role="tab">3. Pin Contract</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Before move at 0x1000, inline buf and internal ptr both point to 0x1000">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#185227">BEFORE MOVE (STACK 0x1000)</text>
+              <rect x="34" y="62" width="352" height="58" rx="8" fill="#ffffff" stroke="#3b8855"/>
+              <text x="50" y="84" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">buf: [u8; 64] = "Hello World..."</text>
+              <text x="50" y="106" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c6b3f">ptr: Some(0x1000) &#8594; own buf!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">Valid self-reference at 0x1000</text>
+            </svg>
+            <div class="stepper-caption"><strong>Initial layout:</strong> Both the inline buffer and the internal pointer agree on address <code>0x1000</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="After memcpy move to 0x2000, ptr still points to dangling old address 0x1000">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fdf2f2" stroke="#b43a32" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#8b251e">AFTER MOVE (0x1000 &#8594; 0x2000)</text>
+              <rect x="24" y="62" width="176" height="58" rx="8" fill="#fdf2f2" stroke="#b43a32"/>
+              <text x="112" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#8b251e">Old Frame 0x1000</text>
+              <text x="112" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#8b251e">DANGLING / FREED</text>
+              <rect x="220" y="62" width="176" height="58" rx="8" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="308" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#85450b">New Frame 0x2000</text>
+              <text x="308" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#7c5222">ptr still = 0x1000!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#8b251e">Dereferencing ptr is immediate UB</text>
+            </svg>
+            <div class="stepper-caption"><strong>Broken invariant:</strong> Bitwise relocation does not rewrite internal pointers, turning <code>ptr</code> into a dangling pointer.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Pin&lt;P&gt; with PhantomPinned guarantees immovability and Drop before deallocation">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">PIN&lt;P&gt; + PhantomPinned (!Unpin)</text>
+              <rect x="24" y="62" width="176" height="58" rx="8" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="112" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">1. Immovable</text>
+              <text x="112" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#2c6b3f">Never moved or overwritten</text>
+              <rect x="220" y="62" width="176" height="58" rx="8" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="308" y="84" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c4980">2. Drop Guarantee</text>
+              <text x="308" y="104" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#5d584f">Drop runs before free</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Unpin types (i32, String) ignore Pin</text>
+            </svg>
+            <div class="stepper-caption"><strong>Two promises for <code>!Unpin</code>:</strong> Never move the bytes, and never reuse or free the storage before <code>Drop::drop</code> completes.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Move &#8594; Dangling &#8594; Pin</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. <code>Pin&lt;P&gt;</code>, <code>Unpin</code> &amp; the Drop Guarantee</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <ul>
+        <li><strong><code>T: Unpin</code> (most standard types: <code>i32</code>, <code>String</code>, <code>Vec&lt;T&gt;</code>):</strong> <code>Pin&lt;P&gt;</code> imposes <strong>no</strong> restrictions; <code>Pin::new(&amp;mut x)</code> and <code>Pin::into_inner(pin)</code> are completely safe.</li>
+        <li><strong><code>T: !Unpin</code> (embed <code>std::marker::PhantomPinned</code>):</strong>
+          <ol>
+            <li><strong>Immovability Contract:</strong> Memory location never changes until <code>T</code> is dropped.</li>
+            <li><strong>Drop Guarantee:</strong> Backing memory cannot be freed, reused, or forgotten (e.g., via <code>mem::forget</code> on storage) before <code>Drop::drop</code> finishes.</li>
+          </ol>
+        </li>
+      </ul>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Sound Inline <code>SelfRefBuffer</code> (Zero Stacked Borrows UB)</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="plain-anchor"><strong>Two subtle catches:</strong> (1) Taking <code>let self_ptr = &amp;*boxed;</code> before calling <code>Pin::get_unchecked_mut(boxed.as_mut())</code> creates a conflicting exclusive <code>&amp;mut</code> tag that invalidates <code>self_ptr</code> (Stacked Borrows UB). Derive <code>&amp;raw mut this.buf</code> from the single pinned <code>&amp;mut</code> instead. (2) Clamp <code>copy_len</code> back to a valid UTF-8 <code>is_char_boundary</code> before <code>from_utf8_unchecked</code>! (Also note <code>*const str</code> is a fat pointer and cannot start as <code>ptr::null()</code>.)</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Complete runnable SelfRefBuffer with UTF-8 boundary fix (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomPinned;
+use std::pin::Pin;
+use std::ptr::NonNull;
+
+pub struct SelfRefBuffer {
+    buf: [u8; 64],
+    len: usize,
+    ptr: Option&lt;NonNull&lt;u8&gt;&gt;,
+    _pin: PhantomPinned,
+}
+
+impl SelfRefBuffer {
+    pub fn new(text: &amp;str) -&gt; Pin&lt;Box&lt;Self&gt;&gt; {
+        let mut copy_len = text.len().min(64);
+        // Keep UTF-8 boundary intact so `from_utf8_unchecked` stays sound!
+        while copy_len &gt; 0 &amp;&amp; !text.is_char_boundary(copy_len) {
+            copy_len -= 1;
+        }
+        let mut buf = [0u8; 64];
+        buf[..copy_len].copy_from_slice(&amp;text.as_bytes()[..copy_len]);
+
+        let mut boxed = Box::pin(SelfRefBuffer {
+            buf,
+            len: copy_len,
+            ptr: None,
+            _pin: PhantomPinned,
+        });
+
+        // SAFETY: `boxed` is heap-pinned and `!Unpin`; we never move `this`.
+        // Deriving `&amp;raw mut this.buf` from the single pinned `&amp;mut` avoids Stacked Borrows UB.
+        unsafe {
+            let this = Pin::get_unchecked_mut(boxed.as_mut());
+            let raw_buf = &amp;raw mut this.buf as *mut u8;
+            this.ptr = NonNull::new(raw_buf);
+        }
+        boxed
+    }
+
+    pub fn read_str(self: Pin&lt;&amp;Self&gt;) -&gt; &amp;str {
+        let ptr = self.ptr.expect("initialized after pinning");
+        // SAFETY: `ptr` points into `self.buf[0]` and `len` stops on a UTF-8 char boundary.
+        unsafe {
+            let bytes = std::slice::from_raw_parts(ptr.as_ptr(), self.len);
+            std::str::from_utf8_unchecked(bytes)
+        }
+    }
+}
+
+impl Drop for SelfRefBuffer {
+    fn drop(&amp;mut self) {
+        // Note: `drop` receives `&amp;mut Self`; never move out of `self` for `!Unpin` types!
+        self.ptr = None;
+    }
+}
+
+fn main() {
+    let pinned = SelfRefBuffer::new("Inline self-referential data!");
+    println!("Read from pinned buffer: {}", pinned.as_ref().read_str());
+}</code></pre>
+        <div class="code-output">Read from pinned buffer: Inline self-referential data!</div>
+      </div>
+
+      <p>Notice <code>Drop::drop(&amp;mut self)</code> receives plain <code>&amp;mut self</code> even for <code>!Unpin</code> types: <strong>never</strong> move out of <code>self</code> (e.g., via <code>mem::replace</code> or <code>mem::swap</code> on structurally pinned fields). If a helper needs <code>Pin&lt;&amp;mut Self&gt;</code>, wrap <code>self</code> via <code>unsafe { Pin::new_unchecked(self) }</code>.</p>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Stack Pinning (<code>std::pin::pin!</code>) &amp; Pin Projection</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-projection">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: pin! &amp; Projection Rules</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Stack pin!</button>
+          <button type="button" class="stepper-btn" role="tab">2. Structural Pin</button>
+          <button type="button" class="stepper-btn" role="tab">3. Non-Structural</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="std::pin::pin! shadows a value on the stack so safe code cannot move or forget it">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#185227">STACK PINNING: std::pin::pin! (1.68+)</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#a8e6b8">let fut: Pin&lt;&amp;mut _&gt; = pin!(work());</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">Shadows backing binding on the stack</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Zero heap allocation required</text>
+            </svg>
+            <div class="stepper-caption"><strong>No <code>Box</code> needed:</strong> <code>std::pin::pin!</code> shadows the original variable so safe code cannot move or <code>mem::forget</code> it before the frame drops.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Structural pinning projects Pin&lt;&amp;mut Parent&gt; to Pin&lt;&amp;mut Child&gt; with strict rules">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="700" fill="#85450b">STRUCTURAL: Pin&lt;&amp;mut Parent&gt; &#8594; Child</text>
+              <rect x="24" y="58" width="372" height="72" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="36" y="77" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">1. Parent is !Unpin if Child is !Unpin</text>
+              <text x="36" y="96" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">2. Parent::drop must NOT move child</text>
+              <text x="36" y="115" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#7c5222">3. Never expose &amp;mut Child in safe code</text>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Use pin-project / pin-project-lite</text>
+            </svg>
+            <div class="stepper-caption"><strong>Pin projection:</strong> Use <code>pin-project</code> (or <code>pin-project-lite</code>) in production crates so the compiler verifies all projection rules automatically.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Non-structural pinning projects Pin&lt;&amp;mut Parent&gt; to plain &amp;mut Meta when Meta is never pinned">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="700" fill="#2c4980">NON-STRUCTURAL: &amp;mut Meta (Unpin)</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">meta: u32 (never treated as pinned)</text>
+              <text x="210" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#5d584f">Safe to return &amp;mut u32 from Pin&lt;&amp;mut Self&gt;</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Pick one: always pinned OR never pinned</text>
+            </svg>
+            <div class="stepper-caption"><strong>Never mix:</strong> Each field of a pinned struct must be consistently structural (always pinned) or non-structural (never pinned).</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">pin! &#183; Structural &#183; Unpin</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Stack-pinned async Future via std::pin::pin! (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::pin::{pin, Pin};
+
+async fn work() -&gt; i32 {
+    42
+}
+
+fn main() {
+    let pinned_fut: Pin&lt;&amp;mut _&gt; = pin!(work());
+    println!("Stack-pinned Future at {:p}", &amp;*pinned_fut);
+}</code></pre>
+        <div class="code-output">Stack-pinned Future at 0x16b439c26 (address varies per run)</div>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why doesn't a plain <code>String</code> suffer from self-reference breakage when moved?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Because <code>String</code> stores its character bytes on the heap; moving the <code>String</code> struct only copies its 24-byte header (ptr, len, cap), leaving the heap buffer at the same address.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>Pin::new_unchecked</code> marked <code>unsafe</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">The caller must uphold both the immovability contract and the Drop Guarantee (running <code>drop</code> before backing memory is freed or reused).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why can't <code>SelfRefBuffer</code> store <code>*const str</code> initialized with <code>ptr::null()</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>*const str</code> is a fat pointer (data pointer + length), so <code>std::ptr::null()</code> cannot construct it; <code>Option&lt;NonNull&lt;u8&gt;&gt;</code> + <code>len: usize</code> works cleanly.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What crates are commonly used to make pin projection safe and ergonomic?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>pin-project</code> or <code>pin-project-lite</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Move Semantics</div>
+        <div class="ex-q">Why does moving an inline self-referential struct break its internal pointer?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Move zeroes its bytes.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Move frees heap buf.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Old address dangles.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Drop runs on memcpy.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Rust moves are bitwise <code>memcpy</code> operations that do not rewrite internal pointers, so <code>ptr</code> keeps pointing at the old frame.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Unpin Types</div>
+        <div class="ex-q">What happens when you wrap a normal <code>i32</code> or <code>String</code> (<code>Unpin</code>) in <code>Pin&lt;&amp;mut T&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Freely movable.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Heap allocated.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Cannot be read.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Leaks on drop.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>Pin</code> imposes no restrictions on <code>T: Unpin</code> types; <code>Pin::new</code> and <code>Pin::into_inner</code> are completely safe.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Opting Out of Unpin</div>
+        <div class="ex-q">Which standard marker type opts a struct out of the automatic <code>Unpin</code> trait?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>PhantomData&lt;T&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>ManuallyDrop&lt;T&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>UnsafeCell&lt;T&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>PhantomPinned</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Embedding <code>std::marker::PhantomPinned</code> makes the enclosing type <code>!Unpin</code> with zero runtime size overhead.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Drop Guarantee</div>
+        <div class="ex-q">What does the <code>Pin</code> <strong>Drop Guarantee</strong> require for <code>!Unpin</code> values?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Call forget on exit.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Run drop before free.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Clone before moving.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Zero bytes in drop.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Backing memory must not be freed, reused, or forgotten before <code>Drop::drop</code> finishes running on the pinned value.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Stacked Borrows</div>
+        <div class="ex-q">Why derive <code>&amp;raw mut this.buf</code> from <code>Pin::get_unchecked_mut</code> instead of saving <code>&amp;*boxed</code> first?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Avoids alias UB.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Saves 8B padding.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Avoids heap box.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Skips Drop call.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Creating a <code>&amp;mut Self</code> after saving <code>&amp;*boxed</code> immediately invalidates the earlier borrow tag under Stacked Borrows.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Drop on !Unpin</div>
+        <div class="ex-q">What must you <strong>never</strong> do inside <code>Drop::drop(&amp;mut self)</code> for a <code>!Unpin</code> type?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Set ptr to None.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Log debug info.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Read len field.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Move self out.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>drop</code> receives <code>&amp;mut Self</code> rather than <code>Pin&lt;&amp;mut Self&gt;</code>, so you must never move structurally pinned fields out.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Stack Pinning</div>
+        <div class="ex-q">How does <code>std::pin::pin!(work())</code> (Rust 1.68+) keep a stack-pinned <code>Future</code> sound?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Allocates on heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Shadows the value.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Adds Send + Sync.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Skips Drop calls.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Shadowing prevents safe code from moving or forgetting the backing stack variable before the frame drops.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Pin Projection</div>
+        <div class="ex-q">Which crate automates structural vs. non-structural pin projection safety checks?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>tokio-util</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>futures-io</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>pin-project</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>bytes-mut</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>pin-project</code> (or <code>pin-project-lite</code>) generates checked structural/non-structural projections safely alongside <code>Drop</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="03-memory-lifecycle-and-uninit.html">&larr; Topic 7.3: MaybeUninit</a>
+      <a href="index.html">Module 07 Hub (4/5 Live)</a>
+      <a href="index.html">Next: Topic 7.5 (FFI &amp; Interop) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help systems, Java, and C++ engineers reason safely about pinning, self-referential layouts, Drop guarantees, and async state machines.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
