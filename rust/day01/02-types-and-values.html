@@ -47,7 +47,8 @@
         <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Variables, Immutability &amp; Formatting</span></a>
         <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Scalar Types (int, float, bool, char)</span></a>
         <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Operators, Division &amp; Overflow</span></a>
-        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Type Inference &amp; Casting Pitfalls</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Type Inference &amp; Strong Typing</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Key Takeaways &amp; Best Practices</span></a>
         <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Exercise: Fibonacci (day1_fibonacci)</span></a>
         <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
       </div>
@@ -59,7 +60,7 @@
         <h2>1. Variables, Immutability &amp; Formatting</h2>
         <span class="sec-num">&sect;1</span>
       </div>
-      <div class="plain-anchor"><strong>In plain English:</strong> In Java, variables are mutable unless you write <code>final</code>. In Rust, the default is flipped: every <code>let</code> binding is <strong>immutable by default</strong> until you explicitly opt in with <code>mut</code>.</div>
+      <div class="plain-anchor"><strong>In plain English:</strong> In Java, variables are mutable unless you write <code>final</code>. In Rust, the default is flipped: every <code>let</code> binding is <strong>immutable by default</strong> until you explicitly opt in with <code>mut</code>.<br><br><em>Note:</em> Immutability applies to the <em>binding</em> (reassignment), not necessarily the data. For collections like <code>Vec</code> or <code>HashMap</code>, you need <code>let mut</code> to modify the collection structure itself.</div>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 680 156" width="100%" role="img" aria-label="Comparison of immutable let binding versus mutable let mut binding and Java final default flip">
@@ -164,7 +165,7 @@ Debug format:       (10, 20)</div>
 
           <rect x="26" y="48" width="76" height="44" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
           <text x="64" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">bool</text>
-          <text x="64" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#524d44">1 byte</text>
+          <text x="64" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#524d44">1 byte (at least 1 bit)</text>
 
           <rect x="112" y="48" width="76" height="44" rx="6" fill="#eef2fb" stroke="#7d97cc"/>
           <text x="150" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1e3563">u8 / i8</text>
@@ -182,7 +183,7 @@ Debug format:       (10, 20)</div>
           <text x="577" y="67" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#185227">f64 (default float)</text>
           <text x="577" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#185227">8 bytes (64 bits)</text>
 
-          <text x="26" y="120" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#524d44">Note: C char = 1 B ASCII | Java char = 2 B UTF-16 | Rust char = 4 B Unicode Scalar Value (use u8 for raw bytes!)</text>
+          <text x="26" y="120" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#524d44">Note: C char = 1 B ASCII | Java char = 2 B UTF-16 | Rust char = 4 B Unicode Scalar Value (use u8 for raw bytes!). Rust guarantees bool is at least 1 bit but allocates at least 1 byte.</text>
         </svg>
       </div>
 
@@ -322,7 +323,7 @@ fn main() {
 
           <rect x="352" y="98" width="300" height="58" rx="7" fill="#fbf4e9" stroke="#d99a56" stroke-width="1.5"/>
           <text x="502" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#85450b">Release Build (cargo run --release)</text>
-          <text x="502" y="140" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#85450b">Wraps via two's complement (250 + 10 = 4)</text>
+          <text x="502" y="140" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="9.5" fill="#85450b">Wraps via two's complement (250 + 10 = 4, defined behavior)</text>
         </svg>
       </div>
 
@@ -365,7 +366,21 @@ overflowing_add: 4, overflowed? true</div>
         <h2>4. Type Inference &amp; Strong Typing</h2>
         <span class="sec-num">&sect;4</span>
       </div>
-      <p>Rust is strictly statically typed, yet you rarely have to annotate local variables. The compiler can even infer a variable's type from <strong>how you use it later</strong>:</p>
+      <p>Rust is strictly statically typed, yet you rarely have to annotate local variables. The compiler can even infer a variable's type from <strong>how you use it later</strong> (type inference is based on type constraints, not just call site order):</p>
+
+      <div class="table-wrap">
+        <table class="guide-table">
+          <tr><th>Feature</th><th>Rust</th><th>Java</th><th>Python</th></tr>
+          <tr><td><strong>Default Integer</strong></td><td><code>i32</code></td><td><code>int</code> (32-bit)</td><td><code>int</code> (arbitrary precision)</td></tr>
+          <tr><td><strong>Default Float</strong></td><td><code>f64</code></td><td><code>double</code></td><td><code>float</code> (64-bit)</td></tr>
+          <tr><td><strong>Character</strong></td><td><code>char</code> (4 B, Unicode)</td><td><code>char</code> (2 B, UTF-16)</td><td><code>str</code> (length 1)</td></tr>
+          <tr><td><strong>Boolean</strong></td><td><code>bool</code> (1 B)</td><td><code>boolean</code></td><td><code>bool</code></td></tr>
+          <tr><td><strong>Indexing Type</strong></td><td><code>usize</code></td><td><code>int</code></td><td><code>int</code></td></tr>
+          <tr><td><strong>Mutability Default</strong></td><td>Immutable (<code>let</code>)</td><td>Mutable (<code>var</code>)</td><td>Mutable (all variables)</td></tr>
+          <tr><td><strong>Implicit Conversions</strong></td><td>None (explicit <code>as</code> only)</td><td>Some (widening)</td><td>Some (dynamic)</td></tr>
+          <tr><td><strong>Integer Overflow</strong></td><td>Debug: panic, Release: wrap</td><td>Defined by spec</td><td>Automatic promotion</td></tr>
+        </table>
+      </div>
 
       <div class="code-block">
         <div class="code-head">
@@ -376,8 +391,8 @@ overflowing_add: 4, overflowed? true</div>
 fn takes_i8(y: i8)   { println!("i8: {y}"); }
 
 fn main() {
-    let x = 10; // Compiler infers u32 because of takes_u32(x) below!
-    let y = 20; // Compiler infers i8 because of takes_i8(y) below!
+    let x = 10; // Compiler infers u32 from takes_u32's parameter type
+    let y = 20; // Compiler infers i8 from takes_i8's parameter type
 
     takes_u32(x);
     takes_i8(y);
@@ -426,7 +441,7 @@ truncated=44, wrapped=255, trunc_float=3
 safe try_from=Err(TryFromIntError(PosOverflow))</div>
       </div>
 
-      <div class="callout-warn"><strong>Prefer <code>TryFrom</code> When Data Loss Matters:</strong> <code>u8::try_from(300)</code> returns <code>Err(TryFromIntError(PosOverflow))</code> instead of quietly turning <code>300</code> into <code>44</code>! (In Rust Editions 2021 &amp; 2024, <code>TryFrom</code> is in the prelude automatically; standalone <code>rustc</code> defaults to 2015, so pass <code>--edition 2024</code> if running outside Cargo.)</div>
+      <div class="callout-warn"><strong>Prefer <code>TryFrom</code> When Data Loss Matters:</strong> <code>u8::try_from(300)</code> returns <code>Err(TryFromIntError(PosOverflow))</code> instead of quietly turning <code>300</code> into <code>44</code>! <code>TryFrom</code> is the idiomatic Rust way to attempt conversions that might fail. (In Rust Editions 2021 &amp; 2024, <code>TryFrom</code> is in the prelude automatically; standalone <code>rustc</code> defaults to 2015, so pass <code>--edition 2024</code> if running outside Cargo.)</div>
 
       <div class="sc-box">
         <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
@@ -446,6 +461,38 @@ safe try_from=Err(TryFromIntError(PosOverflow))</div>
           <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>(250u8).checked_add(10)</code> return?</span><span>+</span></button>
           <div class="sc-a" id="sc-4"><code>None</code> (of type <code>Option&lt;u8&gt;</code>), avoiding both panics and silent wrap-around.</div>
         </div>
+      </div>
+    </article>
+
+    <!-- Key Takeaways -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Key Takeaways &amp; Best Practices</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <div class="callout-note">
+        <strong>Type Selection Guide:</strong>
+        <ul>
+          <li><strong><code>usize</code> / <code>isize</code>:</strong> Use for indexing, collection sizes, and pointer arithmetic</li>
+          <li><strong><code>i32</code> / <code>u32</code>:</strong> Default for integers (balance of range and performance)</li>
+          <li><strong><code>i64</code> / <code>u64</code>:</strong> Large numbers, timestamps, file sizes</li>
+          <li><strong><code>isize</code>:</strong> When you need to store pointer-sized values</li>
+          <li><strong><code>f64</code>:</strong> Default for floating-point (hardware-optimized)</li>
+          <li><strong><code>bool</code>:</strong> Only <code>true</code> or <code>false</code> - never truthy integers!</li>
+          <li><strong><code>char</code>:</strong> Unicode Scalar Values (4 bytes), not bytes</li>
+        </ul>
+      </div>
+
+      <div class="callout-note">
+        <strong>Common Pitfalls to Avoid:</strong>
+        <ul>
+          <li><strong>Silent <code>as</code> casts:</strong> <code>as</code> truncates without warning. Use <code>u8::try_from(value)</code> or <code>value.try_into()</code> when data loss matters</li>
+          <li><strong>Integer division:</strong> Truncates toward zero (<code>7 / 2 = 3</code>, <code>-7 / 2 = -3</code>), unlike Python's floor division</li>
+          <li><code><strong>let mut</strong> doesn't make contents mutable:</strong> For collections, <code>let mut vec: Vec&lt;T&gt;</code> lets you add/remove elements, but you need <code>Rc&lt;RefCell&lt;T&gt;&gt;</code> or similar for interior mutability</li>
+          <li><strong>Overflow behavior:</strong> Debug panics, release wraps. Always use explicit methods (<code>saturating_add</code>, <code>checked_add</code>) when the behavior matters</li>
+          <li><strong>No implicit conversions:</strong> Rust requires explicit <code>as</code> casts for numeric type conversions</li>
+          <li><strong><code>usize</code> for indexing:</strong> Rust rejects <code>arr[i32]</code> - only <code>arr[usize]</code> works</li>
+        </ul>
       </div>
     </article>
 
@@ -554,7 +601,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Compile error (immutable binding).</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Keeps <code>x = 10</code> silently.</span></button>
         </div>
-        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Rust bindings are immutable by default. Write <code>let mut x = 10;</code> to permit reassignment.</p></div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Rust bindings are immutable by default. Write <code>let mut x = 10;</code> to permit reassignment.</p><p><em>Why the others are wrong:</em> (A) Rust doesn't allow reassignment to immutable bindings - no runtime or silent behavior, it fails at compile time. (B) It fails before runtime. (D) The compiler rejects the code entirely.</p></div>
       </div>
 
       <div class="ex-card">
@@ -566,7 +613,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
           <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>2</code> bytes (UTF-16 unit)</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>8</code> bytes (pointer size)</span></button>
         </div>
-        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Unlike Java's 2-byte UTF-16 <code>char</code> or C's 1-byte ASCII <code>char</code>, Rust's <code>char</code> is 4 bytes (UTF-32).</p></div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Unlike Java's 2-byte UTF-16 <code>char</code> or C's 1-byte ASCII <code>char</code>, Rust's <code>char</code> is 4 bytes (UTF-32).</p><p><em>Why the others are wrong:</em> (B) That's C's <code>char</code> or Rust's <code>u8</code> for bytes. (C) That's Java's UTF-16 <code>char</code>. (D) That's pointer size on 64-bit systems, but <code>char</code> is fixed at 4 bytes regardless of architecture.</p></div>
       </div>
 
       <div class="ex-card">
@@ -578,7 +625,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
           <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>isize</code></span></button>
           <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>usize</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>usize</code> is pointer-sized and unsigned, matching memory addresses and collection lengths across 32-bit and 64-bit targets.</p></div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>usize</code> is pointer-sized and unsigned, matching memory addresses and collection lengths across 32-bit and 64-bit targets.</p><p><em>Why the others are wrong:</em> (A) <code>i32</code> is rejected by the compiler for indexing. (B) <code>u32</code> is also rejected - Rust requires <code>usize</code> for safety and consistency. (C) <code>isize</code> is signed but indexing must be non-negative, so Rust uses the unsigned <code>usize</code>.</p></div>
       </div>
 
       <div class="ex-card">
@@ -590,7 +637,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
           <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>None</code> (<code>Option</code>)</span></button>
           <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>(4, true)</code> tuple</span></button>
         </div>
-        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>saturating_add</code> clamps at the type boundary (<code>255</code>). <code>wrapping_add</code> returns <code>4</code>, <code>checked_add</code> returns <code>None</code>, and <code>overflowing_add</code> returns <code>(4, true)</code>.</p></div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p><code>saturating_add</code> clamps at the type boundary (<code>255</code>). <code>wrapping_add</code> returns <code>4</code>, <code>checked_add</code> returns <code>None</code>, and <code>overflowing_add</code> returns <code>(4, true)</code>.</p><p><em>Why the others are wrong:</em> (A) That's what <code>wrapping_add</code> does. (C) That's what <code>checked_add</code> returns on overflow. (D) That's what <code>overflowing_add</code> returns.</p></div>
       </div>
 
       <div class="ex-card">
@@ -602,7 +649,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
           <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>3.5 -3.5</code></span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>4 -4</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Integer division truncates toward zero (unlike Python's floor division <code>//</code>, which gives <code>-4</code> for <code>-7 // 2</code>).</p></div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Integer division truncates toward zero (unlike Python's floor division <code>//</code>, which gives <code>-4</code> for <code>-7 // 2</code>).</p><p><em>Why the others are wrong:</em> (B) That's Python's floor division result. (C) Those are floating-point results; integer division discards fractional parts. (D) That would be ceiling behavior, not truncation.</p></div>
       </div>
 
       <div class="ex-card">
@@ -614,7 +661,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
           <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Compile error (sign)</span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Runtime panic</span></button>
         </div>
-        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p><code>-1i8</code> is <code>0xFF</code> in two's complement; casting with <code>as u8</code> reinterprets those bits as <code>255</code> with no warning. Use <code>u8::try_from(neg)</code> for checked conversions.</p></div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p><code>-1i8</code> is <code>0xFF</code> in two's complement; casting with <code>as u8</code> reinterprets those bits as <code>255</code> with no warning. Use <code>u8::try_from(neg)</code> for checked conversions.</p><p><em>Why the others are wrong:</em> (A) <code>as</code> doesn't clamp; it reinterprets bits. (C) Rust allows <code>as</code> casts between numeric types even with potential data loss. (D) No runtime - <code>as</code> is a compile-time operator.</p></div>
       </div>
 
       <div class="ex-card">
@@ -626,7 +673,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>i32</code> and <code>f64</code></span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>u32</code> and <code>f32</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Unconstrained integers default to <code>i32</code> and floats default to <code>f64</code>.</p></div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Unconstrained integers default to <code>i32</code> and floats default to <code>f64</code>.</p><p><em>Why the others are wrong:</em> (A) Rust uses <code>i32</code> not <code>i64</code> for default integers. (B) <code>isize</code> is pointer-sized, not the default integer. (D) Unsigned types require explicit suffixes like <code>u32</code>.</p></div>
       </div>
 
       <div class="ex-card">
@@ -638,7 +685,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>n = 47</code></span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>n = 48</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>F(47) = 2,971,215,073</code> fits inside <code>u32::MAX</code> (<code>4,294,967,295</code>), while <code>F(48) = 4,807,526,976</code> overflows (panicking in debug mode and wrapping to <code>512,559,680</code> in release mode).</p></div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>F(47) = 2,971,215,073</code> fits inside <code>u32::MAX</code> (<code>4,294,967,295</code>), while <code>F(48) = 4,807,526,976</code> overflows (panicking in debug mode and wrapping to <code>512,559,680</code> in release mode).</p><p><em>Why the others are wrong:</em> (A) <code>F(32)</code> is about 2 million - far from <code>u32::MAX</code>. (B) <code>F(46)</code> is about 1.8 billion, still fits. (C) <code>F(47)</code> fits, though barely - only <code>F(48)</code> overflows.</p></div>
       </div>
     </section>
 
