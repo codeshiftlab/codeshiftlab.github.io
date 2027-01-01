@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 6.5: Token Types &amp; Capability-Based Security &middot; Module 06</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 06</a>
+        <span>&middot;</span>
+        <span>Topic 6.5</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 06 &middot; Topic 6.5 of 6.7 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Token Types &amp; <span class="accent">Capabilities</span></h1>
+      <p class="hero-intro">Compile-time capability-based security at zero runtime cost: unforgeable 0-byte tokens (<code>AdminToken(())</code>), reusable (<code>&amp;T</code>) vs. exclusive (<code>&amp;mut T</code>) vs. single-use affine (<code>T</code>) permissions, why bare unit structs like <code>pub struct ClockConfigured;</code> are forgeable, invariant branded lifetimes (<code>BrandedVec&lt;'id, T&gt;</code> &amp; <code>GhostCell</code>), and uniting Module 6 idioms in <code>idiomatic_raii_tokens</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">idiomatic_raii_tokens (5/5) + 8 Qs</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 6.5</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Unforgeable Gatekeeper Tokens</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Reusable, Exclusive &amp; Single-Use</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Hardware Tokens &amp; Forgeable Trap</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Branded Lifetimes &amp; GhostCell</span></a>
+        <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>idiomatic_raii_tokens (5/5 Tests)</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Architecture &amp; Unforgeable Token Types</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Putting a <strong>private <code>()</code> field</strong> inside a public struct (<code>pub struct AdminToken(());</code>) lets a gatekeeper module issue <strong>0-byte unforgeable tickets</strong>. Privileged APIs require that token, so unauthorized calls fail to compile.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Gatekeeper authentication capability</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub mod security {
+    // Field `0` is private: cannot be forged outside `security`!
+    pub struct AdminToken(());
+
+    pub fn authenticate_admin(password: &amp;str) -&gt; Option&lt;AdminToken&gt; {
+        (password == "super_secret_rust_key").then_some(AdminToken(()))
+    }
+
+    pub fn wipe_database(_token: &amp;AdminToken) {
+        println!("Database wiped by authenticated administrator.");
+    }
+}
+
+fn main() {
+    // let fake = security::AdminToken(()); // COMPILE ERROR: field `0` is private!
+    if let Some(token) = security::authenticate_admin("super_secret_rust_key") {
+        security::wipe_database(&amp;token); // Authorized!
+    }
+}</code></pre>
+      </div>
+      <p>Because <code>std::mem::size_of::&lt;AdminToken&gt;() == 0</code>, passing the token adds zero stack bytes, zero heap allocations, and zero runtime branch checks.</p>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Reusable, Exclusive &amp; Single-Use Capabilities</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-cap-modes">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Three Capability Modes</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. &amp;Token</button>
+          <button type="button" class="stepper-btn" role="tab">2. &amp;mut Token</button>
+          <button type="button" class="stepper-btn" role="tab">3. Token (move)</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Shared borrow &amp;AuditToken grants reusable read capability callable multiple times">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">REUSABLE: &amp;AuditToken</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#2c4980">read_audit_log(&amp;audit);  // OK #1</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#2c4980">read_audit_log(&amp;audit);  // OK #2</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">Shareable across multiple callers / readers</text>
+            </svg>
+            <div class="stepper-caption"><strong>Reusable (<code>&amp;Token</code>):</strong> Can be passed repeatedly and shared simultaneously across readers.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Mutable borrow &amp;mut BusLockToken enforces sequential exclusive access without a runtime lock">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">EXCLUSIVE: &amp;mut BusLockToken</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="210" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">transfer_spi_frame(&amp;mut bus, 0xAA);</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">Only one caller at a time (no Mutex!)</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#85450b">Sequential access proven at compile time</text>
+            </svg>
+            <div class="stepper-caption"><strong>Exclusive (<code>&amp;mut Token</code>):</strong> Guarantees mutual exclusion over a shared bus or resource with zero runtime locking cost.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Passing OneTimeMigrationToken by value consumes it on first use so a second call fails to compile">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">SINGLE-USE (AFFINE): Token BY VALUE</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#232938"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">run_schema_migration(migrate); // OK once</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ff9e9e">// run_schema_migration(migrate); // MOVED!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">Compiler blocks running the action twice</text>
+            </svg>
+            <div class="stepper-caption"><strong>Single-use (<code>Token</code>):</strong> Consuming by value guarantees one-time operations (migrations, key rotations, nonces) cannot replay.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">&amp;T vs. &amp;mut T vs. T</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Reusable, exclusive &amp; single-use tokens (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">let (audit, mut bus, migrate) = ops::issue_tokens();
+ops::read_audit_log(&amp;audit);
+ops::read_audit_log(&amp;audit);        // Reusable!
+ops::transfer_spi_frame(&amp;mut bus, 0xAA); // Exclusive!
+ops::run_schema_migration(migrate); // Consumed on first use!</code></pre>
+        <div class="code-output">Reading audit log...
+Reading audit log...
+Sending SPI byte 0xaa
+Schema migration executed once!</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Hardware Init Tokens: Avoid Bare Unit Structs!</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="callout-note"><strong>Watch out for forgeable unit structs:</strong> Writing <code>pub struct ClockConfigured;</code> (with no private <code>()</code> field) lets <strong>any caller forge it</strong> directly (<code>let fake = ClockConfigured;</code>). Always wrap a private unit field: <strong><code>pub struct ClockConfigured(());</code></strong>.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Enforcing clock setup before UART init</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub mod hardware {
+    pub struct ClockConfigured(()); // Private () blocks forging!
+
+    pub fn configure_system_clocks() -&gt; ClockConfigured { ClockConfigured(()) }
+    pub fn init_uart(_proof: &amp;ClockConfigured) {
+        println!("UART initialized safely with active system clocks.");
+    }
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Branded Lifetimes (<code>GhostCell</code> Intuition)</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <p>How do you guarantee at compile time that an index from Container A can <strong>never</strong> index into Container B, with zero runtime bounds checks? Combine an <strong>invariant lifetime brand</strong> <code>PhantomData&lt;fn(&amp;'id ()) -&gt; &amp;'id ()&gt;</code> with a higher-ranked closure <code>for&lt;'id&gt; FnOnce(...)</code>!</p>
+
+      <div class="svg-stepper" id="stepper-branded-id">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Forgeable Trap &amp; Branded Lifetimes</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Forge Trap</button>
+          <button type="button" class="stepper-btn" role="tab">2. Brand&lt;'id&gt;</button>
+          <button type="button" class="stepper-btn" role="tab">3. No Mixing</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Bare unit struct ClockConfigured is forgeable; ClockConfigured(()) keeps field 0 private">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">UNIT STRUCT vs. PRIVATE (())</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#ff9e9e">pub struct ClockConfigured;     // FORGEABLE!</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#a8e6b8">pub struct ClockConfigured(()); // UNFORGEABLE!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#8b2626">Always add private (()) on token structs</text>
+            </svg>
+            <div class="stepper-caption"><strong>Gatekeeper rule:</strong> A public unit struct has a public constructor everywhere; a private <code>(())</code> field restricts construction strictly to the module.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Brand&lt;'id&gt; uses PhantomData&lt;fn(&amp;'id ()) -&gt; &amp;'id ()&gt; inside a higher-ranked for&lt;'id&gt; closure">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">INVARIANT BRAND: for&lt;'id&gt; FnOnce</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c4980">Brand&lt;'id&gt;(PhantomData&lt;fn(&amp;'id ()) -&gt; &amp;'id ()&gt;)</text>
+              <text x="210" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">Each scope gets a fresh, un-unifiable 'id</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Zero bytes at runtime (0-cost proof!)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Unique identity:</strong> Because <code>fn(&amp;'id ()) -&gt; &amp;'id ()</code> is invariant in <code>'id</code>, two separate <code>with_branded_vec</code> calls never unify.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Passing idx_a from vec_a into vec_b.get(idx_a) fails to compile due to mismatched 'id brands">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">CROSS-VEC MIXUP REJECTED</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">vec_a.get(idx_a); // OK: same 'id A</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ff9e9e">// vec_b.get(idx_a); // 'id A &#8800; 'id B!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">Exact foundation behind GhostCell graphs!</text>
+            </svg>
+            <div class="stepper-caption"><strong><code>GhostCell</code> connection:</strong> One <code>GhostToken&lt;'id&gt;</code> unlocks exclusive mutable access across arbitrarily many <code>GhostCell&lt;'id, T&gt;</code> graph nodes with zero runtime borrow checking!</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Unforgeable &amp; Branded Lifetimes</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> BrandedVec&lt;'id, T&gt; (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[derive(Clone, Copy)]
+pub struct Brand&lt;'id&gt;(PhantomData&lt;fn(&amp;'id ()) -&gt; &amp;'id ()&gt;);
+#[derive(Clone, Copy)]
+pub struct ValidIndex&lt;'id&gt; { index: usize, _brand: Brand&lt;'id&gt; }
+pub struct BrandedVec&lt;'id, T&gt; { data: Vec&lt;T&gt;, _brand: Brand&lt;'id&gt; }
+
+pub fn with_branded_vec&lt;T, R&gt;(f: impl for&lt;'id&gt; FnOnce(BrandedVec&lt;'id, T&gt;) -&gt; R) -&gt; R {
+    f(BrandedVec { data: Vec::new(), _brand: Brand(PhantomData) })
+}</code></pre>
+        <div class="code-output">vec_a[idx_a] = alpha
+vec_b[idx_b] = beta</div>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why does <code>pub struct AdminToken(());</code> prevent forgery while <code>pub struct AdminToken;</code> does not?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">The inner <code>()</code> field is private, so external modules cannot construct it directly; a bare unit struct is publicly constructible anywhere.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Which parameter mode enforces a single-use (affine) capability?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">Taking <code>Token</code> by value so ownership is consumed on the first call and replaying it triggers a move error.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why must <code>Brand&lt;'id&gt;</code> be <em>invariant</em> over <code>'id</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">So two distinct scope lifetimes can never coerce/shrink to match each other, stopping cross-container handle mix-ups.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What is the size of <code>AdminToken</code>, <code>KeyRotationToken</code>, and <code>ClockConfigured</code> in memory?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">All three are <strong>0 bytes</strong> (Zero-Sized Types), verified by <code>assert_eq!(size_of::&lt;...&gt;(), 0)</code> in <code>idiomatic_raii_tokens</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Companion Lab: idiomatic_raii_tokens -->
+    <article class="section-card" id="lab">
+      <div class="section-head">
+        <h2>Hands-On Lab: <code>idiomatic_raii_tokens</code> (5/5 Tests)</h2>
+        <span class="sec-num lab">Lab 6.5</span>
+      </div>
+      <p>Brings together Topics 6.2 and 6.5 in one tested crate: <code>Transaction</code> (auto-rollback on early <code>?</code> return and panic via <code>catch_unwind</code>), <code>StrTruncateExt</code> (UTF-8 emoji safe truncation), and 0-byte <code>AdminToken</code> / <code>KeyRotationToken</code> / <code>ClockConfigured</code> capability tokens.</p>
+
+      <div class="reveal-group">
+        <button type="button" class="reveal-btn" data-reveal="lab-hint" data-label-show="Show Hint" data-label-hide="Hide Hint">Show Hint</button>
+        <button type="button" class="reveal-btn amber" data-reveal="lab-sol" data-label-show="Show Verified Output" data-label-hide="Hide Verified Output">Show Verified Output</button>
+      </div>
+
+      <div class="reveal-panel" id="lab-hint">Check <code>size_of::&lt;AdminToken&gt;() == 0</code>, borrow <code>&amp;AdminToken</code> for repeated audit wipes, consume <code>KeyRotationToken</code> by value for one-time rotation, and test rollback on panic using <code>std::panic::catch_unwind(AssertUnwindSafe(...))</code>.</div>
+
+      <div class="reveal-panel" id="lab-sol">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; idiomatic_raii_tokens (5/5 passed)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p idiomatic_raii_tokens</code></pre>
+          <div class="code-output">running 5 tests
+test tests::test_capability_tokens_are_zero_sized_and_enforced ... ok
+test tests::test_extension_trait_truncate ... ok
+test tests::test_transaction_auto_rollback_on_early_return ... ok
+test tests::test_transaction_commit_skips_rollback ... ok
+test tests::test_transaction_auto_rollback_on_panic ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Unforgeable Token</div>
+        <div class="ex-q">Why can't external code construct <code>security::AdminToken(())</code> directly?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>AdminToken</code> is private.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>()</code> is non-<code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Field <code>0</code> is private.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Requires <code>unsafe</code> code.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>The struct itself is <code>pub</code>, while its tuple field <code>()</code> is private, so only functions inside <code>security</code> may instantiate it.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Runtime Size</div>
+        <div class="ex-q">What is <code>std::mem::size_of::&lt;security::AdminToken&gt;()</code> at runtime?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>0 bytes (ZST).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>1 byte flag.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>8 bytes token.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>16 bytes UUID.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Wrapping only <code>()</code> yields a Zero-Sized Type erased completely during compilation.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Affine Capability</div>
+        <div class="ex-q">Which signature guarantees a capability can be exercised at most <strong>once</strong> per issued token?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>_t: &amp;Token</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>_t: &amp;mut Token</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>_t: Option&lt;&amp;Token&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>_t: Token</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Passing <code>Token</code> by value moves and consumes it, so any second call triggers a compile-time use-after-move error.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Forgeable Unit Struct</div>
+        <div class="ex-q">What is wrong with declaring <code>pub struct ClockConfigured;</code> as a hardware proof token?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Uses 8 bytes RAM.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Anyone can forge it.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Cannot derive <code>Debug</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Fails on embedded.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>With no private field, callers can write <code>hardware::ClockConfigured</code> directly; use <code>pub struct ClockConfigured(());</code> instead.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Exclusive Access</div>
+        <div class="ex-q">Which token mode enforces sequential exclusive access (like an SPI bus) without a runtime lock?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>&amp;mut BusLockToken</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>&amp;BusLockToken</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>Rc&lt;BusLockToken&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>Box&lt;BusLockToken&gt;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Rust's exclusive borrowing rules guarantee only one caller holds <code>&amp;mut BusLockToken</code> at any point in time.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Lifetime Branding</div>
+        <div class="ex-q">Which combination prevents mixing a <code>ValidIndex&lt;'id&gt;</code> from <code>vec_a</code> into <code>vec_b</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Runtime <code>assert!</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>PhantomData&lt;&amp;'id ()&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Box::leak</code> arena</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Invariant <code>for&lt;'id&gt;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Invariant <code>PhantomData&lt;fn(&amp;'id ()) -&gt; &amp;'id ()&gt;</code> inside a higher-ranked <code>for&lt;'id&gt; FnOnce</code> gives each scope an un-unifiable identity.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Research Pattern</div>
+        <div class="ex-q">Which Rust pattern uses one branded <code>GhostToken&lt;'id&gt;</code> for zero-overhead mutable graph access?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>RefCell</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>GhostCell</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>OnceLock</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>RwLock</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>GhostCell</code> separates permissions (<code>GhostToken&lt;'id&gt;</code>) from data (<code>GhostCell&lt;'id, T&gt;</code>) with zero runtime borrow-check cost.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Lab Verification</div>
+        <div class="ex-q">In <code>idiomatic_raii_tokens</code>, what happens when a panic occurs inside an active <code>Transaction</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Auto-commits data.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Skips <code>Drop</code> call.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Auto-rolls back.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Deadlocks forever.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Stack unwinding calls <code>Drop::drop</code>, sees <code>!self.committed</code>, and logs <code>ROLLBACK;</code> without panicking.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="04-borrow-checker-invariants.html">&larr; Topic 6.4: Borrow Invariants</a>
+      <a href="index.html">Module 06 Hub (5/7 Live)</a>
+      <a href="index.html">Next: Topic 6.6 (Polymorphism) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers replace runtime permission flags and index bounds checks with zero-sized unforgeable capability tokens and branded lifetimes.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
