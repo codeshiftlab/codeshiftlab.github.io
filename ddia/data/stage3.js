@@ -1732,5 +1732,147 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 1,
     "explanation": "Offloading older log segments to S3 as Iceberg tables slashes disk cost and eliminates copying streams into a separate lakehouse. <strong>Architect's Takeaway:</strong> Blurs the boundary between streaming and batch storage."
+  },
+  {
+    "id": "ddia_c13_h1",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "A user revokes an ex-coworker's project access in Auth Service, then posts a sensitive note in Notes Service. The notifier reads two separate Kafka topics and still alerts the ex-coworker. Why?",
+    "options": [
+      "Kafka compaction deleted the note event before delivery",
+      "CRDT conflict resolution dropped the access revocation flag",
+      "Kafka orders within one partition, not across topics",
+      "Notes Service used read-committed isolation on PostgreSQL"
+    ],
+    "answerIndex": 2,
+    "explanation": "Because Auth and Notes live on separate topics/services, their causal order is lost. Passing a causal event ID or logical clock lets the notifier wait for the prerequisite revocation event. <strong>Architect's Takeaway:</strong> Cross-topic ordering is undefined unless you carry causality explicitly."
+  },
+  {
+    "id": "ddia_c13_h2",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "A team considers using CRDTs to fix the revoked-member alert bug above. Why will CRDTs alone not solve it?",
+    "options": [
+      "CRDTs require synchronous two-phase commit across regions",
+      "CRDTs only operate inside single-leader relational engines",
+      "CRDTs cannot represent set removal operations efficiently",
+      "CRDTs converge stored state, not irreversible sent alerts"
+    ],
+    "answerIndex": 3,
+    "explanation": "Automatic conflict resolution heals divergent internal state cleanly, but it cannot unsend a push notification, email, or webhook that already fired out of order. <strong>Architect's Takeaway:</strong> Side effects require causal ordering before emission."
+  },
+  {
+    "id": "ddia_c13_h3",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "You want to track exactly what shipping quote and stock count caused each customer to click Buy. How does treating 'reads as events' help?",
+    "options": [
+      "It records causal provenance of what users saw",
+      "It removes the need for any durable primary database",
+      "It eliminates all storage and I/O overhead on reads",
+      "It guarantees linearizable reads across global regions"
+    ],
+    "answerIndex": 0,
+    "explanation": "Recording read queries and their emitted answers as events captures what users observed before acting, preserving causal provenance at extra I/O and storage cost. <strong>Architect's Takeaway:</strong> Read-event logs capture provenance, though not for free."
+  },
+  {
+    "id": "ddia_c13_h4",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "Inspect the crash scenario below during a 3-shard transfer. What guarantees both payee and fee shards end up credited exactly once?",
+    "svg": "<svg viewBox=\"0 0 600 132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Three-shard payment processor crashing after writing outgoing event\">\n  <rect x=\"4\" y=\"4\" width=\"592\" height=\"124\" rx=\"8\" fill=\"#f9f7f2\" stroke=\"#d9d2c4\"/>\n  <text x=\"18\" y=\"24\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Crash During Step 2 (At-Least-Once Processing, req_id=R9)</text>\n  <rect x=\"18\" y=\"40\" width=\"160\" height=\"48\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"98\" y=\"60\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.2\" font-weight=\"700\" fill=\"#8f5600\">Payer Shard</text>\n  <text x=\"98\" y=\"75\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.4\" fill=\"#78350f\">Emits &#8594; crashes!</text>\n  <rect x=\"220\" y=\"34\" width=\"168\" height=\"28\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"304\" y=\"52\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.8\" font-weight=\"700\" fill=\"#1c5b2a\">Payee: got R9 once</text>\n  <rect x=\"220\" y=\"70\" width=\"168\" height=\"28\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"304\" y=\"88\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.8\" font-weight=\"700\" fill=\"#7f1d1d\">Fee: missed R9!</text>\n  <rect x=\"424\" y=\"40\" width=\"158\" height=\"48\" rx=\"5\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"503\" y=\"60\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#003366\">After Restart</text>\n  <text x=\"503\" y=\"75\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.4\" fill=\"#334155\">Re-emits same R9</text>\n  <line x1=\"178\" y1=\"54\" x2=\"220\" y2=\"48\" stroke=\"#1c5b2a\" stroke-width=\"1.5\"/>\n  <line x1=\"178\" y1=\"74\" x2=\"220\" y2=\"84\" stroke=\"#a61b1b\" stroke-width=\"1.5\" stroke-dasharray=\"4 3\"/>\n  <line x1=\"388\" y1=\"64\" x2=\"424\" y2=\"64\" stroke=\"#003366\" stroke-width=\"1.5\"/>\n  <text x=\"300\" y=\"114\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Both downstream shards deduplicate on req_id=R9.</text>\n</svg>",
+    "options": [
+      "A cross-shard XA coordinator rolls back the payee shard",
+      "Step 2 replays deterministically and sinks dedup on R9",
+      "The client opens a second transfer with a brand-new UUID",
+      "TCP automatically retransmits the missed fee shard write"
+    ],
+    "answerIndex": 1,
+    "explanation": "The atomic append to the payer shard ensures step 2 replays deterministically after recovery, emitting identical R9 events; the payee deduplicates and the fee credits once. <strong>Architect's Takeaway:</strong> Determinism + idempotent sinks replace cross-shard 2PC."
+  },
+  {
+    "id": "ddia_c13_h5",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "An engineer adds System.currentTimeMillis() and Math.random() inside the payer-shard step-2 processor. What breaks on crash recovery?",
+    "options": [
+      "Kafka rejects partitions containing floating-point fields",
+      "Consumer offsets move backward past the initial log entry",
+      "Replay emits new values that bypass deduplication",
+      "Downstream databases disable UNIQUE index verification"
+    ],
+    "answerIndex": 2,
+    "explanation": "Step-2 recovery relies on determinism: given the same input event, replaying must emit the exact same downstream events and request IDs, or duplicates will slip through. <strong>Architect's Takeaway:</strong> Keep stream handlers pure and deterministic across retries."
+  },
+  {
+    "id": "ddia_c13_h6",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "Classify the two statement-service incidents shown below.",
+    "svg": "<svg viewBox=\"0 0 600 124\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Comparing replication lag versus silent storage corruption\">\n  <rect x=\"4\" y=\"4\" width=\"592\" height=\"116\" rx=\"8\" fill=\"#f9f7f2\" stroke=\"#d9d2c4\"/>\n  <text x=\"18\" y=\"24\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Two Incidents Observed on a Payment Statement Service</text>\n  <rect x=\"18\" y=\"38\" width=\"268\" height=\"54\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"152\" y=\"59\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#8f5600\">Incident 1: Card swipe delayed</text>\n  <text x=\"152\" y=\"76\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#78350f\">Shows up accurately 4 minutes later</text>\n  <rect x=\"314\" y=\"38\" width=\"268\" height=\"54\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"448\" y=\"59\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#7f1d1d\">Incident 2: Balance != sum(txns)</text>\n  <text x=\"448\" y=\"76\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#991b1b\">Still wrong after 72 hours of waiting</text>\n  <text x=\"300\" y=\"108\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Classify Incident 1 vs. Incident 2 using timeliness and integrity.</text>\n</svg>",
+    "options": [
+      "Both incidents are temporary timeliness violations",
+      "Both incidents self-heal once replica caches expire",
+      "Incident 1 is integrity loss; Incident 2 is timeliness lag",
+      "Incident 1 is timeliness lag; Incident 2 is integrity loss"
+    ],
+    "answerIndex": 3,
+    "explanation": "A delayed swipe that soon appears correctly is temporary timeliness lag. A balance that disagrees with its summed transactions permanently violates integrity. <strong>Architect's Takeaway:</strong> Always separate temporary staleness from permanent corruption."
+  },
+  {
+    "id": "ddia_c13_h7",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "A mobile app must work offline in subways and reflect server updates within 1 second once reconnected. Which pattern fits best?",
+    "options": [
+      "Local state fed by SSE/WS deltas and offsets",
+      "Stateless HTML pages polled over HTTP every 60 seconds",
+      "Synchronous cross-region 2PC commits on every UI tap",
+      "Disabling local persistence so stale reads never appear"
+    ],
+    "answerIndex": 0,
+    "explanation": "Treating the device as a tiny log subscriber with persistent local state and a tracked offset lets it stay responsive offline and catch up missed deltas seamlessly. <strong>Architect's Takeaway:</strong> Extend consumer offsets and the write path to the client."
+  },
+  {
+    "id": "ddia_c13_h8",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "A team already logs immutable orders to Kafka, yet still builds a nightly job to migrate schemas by running ALTER TABLE in place. What advantage are they leaving unused?",
+    "options": [
+      "Kafka logs automatically enforce foreign-key constraints",
+      "Parallel v2 views allow zero-downtime rollback",
+      "ALTER TABLE never acquires metadata locks in Postgres",
+      "Reprocessing eliminates the need to store any backups"
+    ],
+    "answerIndex": 1,
+    "explanation": "Replaying immutable events into a separate v2 derived view lets you validate performance and accuracy side by side with v1 and revert instantly if bugs appear. <strong>Architect's Takeaway:</strong> Immutable history turns destructive migrations into safe parallel builds."
+  },
+  {
+    "id": "ddia_c13_h9",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "A retail warehouse refuses to sell items unless a synchronous global lock confirms inventory across 3 continents, causing frequent checkout outages. What alternative fits most retail businesses?",
+    "options": [
+      "Accept writes optimistically with backorder apologies",
+      "Drop all inventory records to keep checkout latency low",
+      "Move the entire warehouse database into a single thread",
+      "Switch from HTTPS to unencrypted UDP checkout requests"
+    ],
+    "answerIndex": 0,
+    "explanation": "Because physical shrinkage (damaged stock) already forces retailers to support backorder/refund workflows, loose constraints with compensating apologies avoid global outage locks. <strong>Architect's Takeaway:</strong> Match constraint strictness to real apology costs."
+  },
+  {
+    "id": "ddia_c13_h10",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Hard",
+    "question": "Why does Certificate Transparency use append-only logs and Merkle trees instead of a full Byzantine consensus blockchain?",
+    "options": [
+      "TLS certificates cannot be hashed with SHA-256 functions",
+      "Merkle trees allow cheap cryptographic inclusion proofs",
+      "BFT blockchains forbid reading historical log entries",
+      "Append-only logs eliminate every single server hardware fault"
+    ],
+    "answerIndex": 1,
+    "explanation": "Certificate Transparency uses a single leader per log plus Merkle hash trees to prove records weren't tampered with, gaining auditable integrity without heavy BFT consensus overhead. <strong>Architect's Takeaway:</strong> Borrow cryptographic auditing without paying full blockchain tax."
   }
 ];

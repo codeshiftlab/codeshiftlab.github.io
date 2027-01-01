@@ -378,7 +378,7 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 490 practice questions
+      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 530 practice questions
         written as a companion while reading the book. Feel free to use it alongside your own copy.
       </p>
     </div>
@@ -388,7 +388,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>12 of 14 chapters live &middot; 490 quiz questions</span>
+    <span>13 of 14 chapters live &middot; 530 quiz questions</span>
     <span
       style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial
       personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a
@@ -543,16 +543,20 @@
       },
       {
         num: "13",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "A Philosophy of Streaming Systems",
-        desc: "Change data capture (CDC), unbundling databases, and end-to-end idempotency.",
-        pills: ["CDC", "Unbundling", "Idempotency"]
+        desc: "Derived data vs. XA/2PC, limits of total order & causality, Kappa reprocessing & dual-view migrations, unbundling vs. federation, write-path/read-path shifts, end-to-end request IDs, multishard event transfers, timeliness vs. integrity, compensating apologies, and continuous auditing.",
+        pills: ["Unbundling", "Kappa Replay", "Request IDs", "Integrity & Audit"],
+        labPill: "Ledger & Audit SQL",
+        href: "ch13-a-philosophy-of-streaming-systems.html",
+        quizHref: "ch13-a-philosophy-of-streaming-systems.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "14",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Doing the Right Thing",
         desc: "Patient privacy, audit logs, alert fatigue, bias, and governance in healthcare systems.",
         pills: ["Privacy", "Audit Logs", "Alert Fatigue", "Governance"]

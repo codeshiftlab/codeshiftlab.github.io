@@ -1715,5 +1715,145 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "Consuming simply moves a consumer's offset pointer forward; the retained log stays readable for other consumers or replays. <strong>Architect's Takeaway:</strong> Brings batch-style repeatability to real-time streams."
+  },
+  {
+    "id": "ddia_c13_e1",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "What is the core architectural advantage of funneling all writes through one system of record and updating derived stores from its log?",
+    "options": [
+      "Derived stores apply writes in one shared order",
+      "Derived stores never lag behind the primary database",
+      "Applications stop needing any full-text search indexes",
+      "Read replicas can accept conflicting offline mutations"
+    ],
+    "answerIndex": 0,
+    "explanation": "A single system of record decides one authoritative order for all writes, so search indexes, caches, and warehouses processing that log stay consistent with each other. <strong>Architect's Takeaway:</strong> One referee for write order eliminates silent cross-store divergence."
+  },
+  {
+    "id": "ddia_c13_e2",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "In a dataflow architecture, what does the 'write path' represent?",
+    "options": [
+      "Lazy query execution run only when a user requests data",
+      "Eager precomputation done as new events arrive",
+      "Network encryption between a browser and an API gateway",
+      "Manual schema migrations run during maintenance windows"
+    ],
+    "answerIndex": 1,
+    "explanation": "The write path eagerly transforms incoming events into derived views (indexes, caches, aggregates) before any reader asks, lowering later read-path work. <strong>Architect's Takeaway:</strong> Write path = eager; read path = lazy."
+  },
+  {
+    "id": "ddia_c13_e3",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "Which dataflow concept describes keeping old and new derived schemas side by side while gradually shifting reader traffic?",
+    "options": [
+      "Two-phase locking",
+      "Byzantine agreement",
+      "Dual-view reprocessing",
+      "Synchronous quorum reads"
+    ],
+    "answerIndex": 2,
+    "explanation": "By replaying the same source log into both v1 and v2 views independently, teams test v2 gradually and roll back instantly if problems appear. <strong>Architect's Takeaway:</strong> Parallel derived views turn risky migrations into reversible ramps."
+  },
+  {
+    "id": "ddia_c13_e4",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "Which approach specifically unifies read-only queries across heterogeneous databases rather than synchronizing writes?",
+    "options": [
+      "Change Data Capture (CDC)",
+      "Transactional outbox tables",
+      "Append-only event sourcing",
+      "Federated DB / polystore"
+    ],
+    "answerIndex": 3,
+    "explanation": "Federated query engines (such as Trino or Postgres foreign data wrappers) unify read-only SQL across separate storage engines, whereas CDC and logs synchronize writes. <strong>Architect's Takeaway:</strong> Federation unifies reads; unbundling unifies writes."
+  },
+  {
+    "id": "ddia_c13_e5",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "Why does unifying batch and stream processing (Kappa architecture) require event-time windowing?",
+    "options": [
+      "Processing time breaks when replaying old history",
+      "Wall-clock NTP drift disappears during fast batch jobs",
+      "Object storage buckets reject processing-time timestamps",
+      "Kafka deletes message offsets after every hourly window"
+    ],
+    "answerIndex": 0,
+    "explanation": "Replaying a month of archived events in minutes collapses processing time into one tiny bucket; event time preserves when each fact actually happened. <strong>Architect's Takeaway:</strong> Historical replay only makes sense on event time."
+  },
+  {
+    "id": "ddia_c13_e6",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "Which classic database operation closely mirrors bootstrapping a brand-new CDC consumer?",
+    "options": [
+      "DROP TABLE CASCADE on old data",
+      "CREATE INDEX on a live table",
+      "VACUUM FREEZE on cold storage",
+      "BEGIN READ ONLY transaction"
+    ],
+    "answerIndex": 1,
+    "explanation": "CREATE INDEX scans a consistent snapshot, catches up writes made during the scan, and then applies every future mutation continuously, just like CDC bootstrapping. <strong>Architect's Takeaway:</strong> Unbundled pipelines mirror internal DB subsystems."
+  },
+  {
+    "id": "ddia_c13_e7",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "Which guarantee ensures a user sees no permanent data corruption, missing records, or mismatched balances?",
+    "options": [
+      "Timeliness",
+      "Linearizability",
+      "Integrity",
+      "Read-path caching"
+    ],
+    "answerIndex": 2,
+    "explanation": "Integrity means absence of corruption or loss; violating it creates permanent inconsistency requiring explicit repair, unlike temporary timeliness lag. <strong>Architect's Takeaway:</strong> Lag heals by waiting; integrity failure requires repair."
+  },
+  {
+    "id": "ddia_c13_e8",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "What makes a follow-up refund or overbooking voucher a 'compensating transaction'?",
+    "options": [
+      "It locks all shards synchronously before accepting orders",
+      "It prevents network timeouts inside a TCP socket",
+      "It replaces unique indexes with full table scans",
+      "It corrects a rare constraint breach after the write ran"
+    ],
+    "answerIndex": 3,
+    "explanation": "When a loose business constraint is temporarily breached (e.g., selling one extra seat), a compensating transaction reconciles the error after the fact. <strong>Architect's Takeaway:</strong> Cheap apologies let you skip costly global locks."
+  },
+  {
+    "id": "ddia_c13_e9",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "Which web protocol lets a server actively push state-change deltas to a browser over a persistent connection?",
+    "options": [
+      "SSE or WebSocket delta streams",
+      "Static HTML polling via FTP",
+      "One-shot SMTP relay messages",
+      "UDP broadcast discovery packets"
+    ],
+    "answerIndex": 0,
+    "explanation": "SSE (EventSource) and WebSockets keep a persistent channel open so the server extends the write path straight to client UIs with low delay. <strong>Architect's Takeaway:</strong> Pushing deltas replaces wasteful polling."
+  },
+  {
+    "id": "ddia_c13_e10",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Easy",
+    "question": "Why should an organization run periodic 'restore from backup' drills instead of trusting backup status green lights?",
+    "options": [
+      "Restoring shrinks primary database index fragmentation",
+      "Backup files can be silently corrupt or incomplete",
+      "Cloud providers delete untouched snapshots every week",
+      "SQL queries run faster right after a full restore test"
+    ],
+    "answerIndex": 1,
+    "explanation": "In the 'trust, but verify' mindset, you only know a backup works by reading and restoring it before an actual outage forces you to rely on it. <strong>Architect's Takeaway:</strong> Untested backups are just hope, not recovery."
   }
 ];

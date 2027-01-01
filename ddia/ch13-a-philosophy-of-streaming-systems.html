@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 13: A Philosophy of Streaming Systems &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 13</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=13">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 13;
+    window.CHAPTER_META = {
+      titleHtml: 'A Philosophy of <span class="accent">Streaming Systems</span>',
+      intro: "Derived data vs. XA/2PC distributed transactions, limits of total order and causal dependencies, Kappa reprocessing and dual-view schema evolution, unbundling databases vs. federated reads, shifting the write-path/read-path boundary to offline-capable clients, the end-to-end argument with request IDs, multishard event-driven transfers without 2PC, timeliness vs. integrity, loose constraints with compensating apologies, and continuous end-to-end auditing.",
+      prevHref: "ch12-stream-processing.html",
+      prevLabel: "Chapter 12: Stream Processing",
+      appendixTitle: "Chapter 13 Quick Reference: Correctness, Unbundling &amp; Auditing",
+      appendixLead: "Match each cross-system requirement to the right coordination level, boundary shift, and integrity check.",
+      appendixHtml: `
+        <h4>1. Coordination &amp; Correctness Decision Table</h4>
+        <table class="guide-table">
+          <tr><th>Requirement</th><th>Over-engineered Default</th><th>Dataflow Alternative</th></tr>
+          <tr><td><strong>Sync search/cache</strong></td><td>Dual writes or XA/2PC</td><td>Single system of record + ordered CDC log</td></tr>
+          <tr><td><strong>Cross-service order</strong></td><td>Global single-leader Raft log</td><td>Logical clocks + explicit causal event IDs</td></tr>
+          <tr><td><strong>Prevent POST retries</strong></td><td>Rely on TCP / DB isolation alone</td><td>Client request_id + DB UNIQUE ledger</td></tr>
+          <tr><td><strong>Multishard transfer</strong></td><td>Cross-shard 2PC locks</td><td>Atomic trigger log + deterministic replay + dedup</td></tr>
+          <tr><td><strong>Rare policy breach</strong></td><td>Multi-region synchronous lock</td><td>Loose constraint + compensating apology</td></tr>
+        </table>
+
+        <h4>2. Quick Idempotency &amp; Audit SQL Pattern</h4>
+        <pre><code>-- End-to-end idempotent ledger (safe even under weak isolation):
+CREATE TABLE request_ledger (
+  request_id UUID PRIMARY KEY,
+  payload_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Periodic reconciliation check (compare derived view vs. event log sum):
+SELECT account_id,
+       view_balance,
+       log_balance
+FROM account_balances
+JOIN (SELECT account_id, SUM(delta) AS log_balance FROM ledger_events GROUP BY account_id) s
+  USING (account_id)
+WHERE view_balance &lt;&gt; log_balance;</code></pre>
+
+        <div class="guide-tip"><strong>Practical Default:</strong> Stick with one well-tuned database until workloads demand composition. When you do split tools, keep one authoritative write log, carry client request IDs end to end, separate timeliness lag from integrity corruption, and continuously verify derived views against immutable history.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=25"></script>
+  <script src="data/stage1.js?v=18"></script>
+  <script src="data/stage2.js?v=18"></script>
+  <script src="data/stage3.js?v=18"></script>
+  <script src="data/stage4.js?v=18"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

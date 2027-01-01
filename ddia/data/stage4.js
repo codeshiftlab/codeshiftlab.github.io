@@ -1712,5 +1712,145 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "Actor frameworks manage concurrency with often ephemeral, cyclic 1-to-1 messages and may drop messages on crash without extra persistence/retry layers. <strong>Architect's Takeaway:</strong> Actors excel at concurrent compute; logs excel at durable dataflow."
+  },
+  {
+    "id": "ddia_c13_v1",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "You design a global multi-region app needing sub-100ms local writes and zero lost money, while accepting occasional overdraft fees. Which architecture hits that sweet spot?",
+    "options": [
+      "Single-leader synchronous 2PC across all three continents",
+      "Federated SQL queries joining live OLTP tables on demand",
+      "Fire-and-forget UDP events with no deduplication keys",
+      "Regional logs + strict idempotent integrity checks"
+    ],
+    "answerIndex": 3,
+    "explanation": "Because overdraft fees act as compensating transactions for a loose balance constraint, async regional event logs with idempotent dedup preserve integrity without cross-ocean locks. <strong>Architect's Takeaway:</strong> Reserve global coordination strictly for irreversible invariants."
+  },
+  {
+    "id": "ddia_c13_v2",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "An architect claims: 'We switched to serializable transactions on Postgres, so duplicate charges and data corruption are now impossible.' What is the flaw?",
+    "options": [
+      "End-to-end bugs, retries, and app errors sit outside ACID",
+      "PostgreSQL serializable isolation disables UNIQUE indexes",
+      "Serializable mode only protects read-only analytical views",
+      "Write-ahead logs cannot replay transactions across restarts"
+    ],
+    "answerIndex": 0,
+    "explanation": "By the end-to-end argument, ACID cannot stop a client from retrying a timed-out POST as a new transaction, nor stop buggy app logic from writing wrong values or corrupting state. <strong>Architect's Takeaway:</strong> Database guarantees never excuse skipping end-to-end safeguards."
+  },
+  {
+    "id": "ddia_c13_v3",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "In a stream-based payment architecture, how is synchronous user confirmation decoupled from internal payment correctness?",
+    "options": [
+      "Skip balance checks and debit accounts purely asynchronously",
+      "Reserve atomically on payer shard; client watches outcome",
+      "Run a second parallel DB solely for synchronous balance reads",
+      "Hold a distributed XA lock until the browser finishes rendering"
+    ],
+    "answerIndex": 1,
+    "explanation": "Integrity is decided inside the payer shard's sequential log processing; waiting for the Approved/Declined output event only informs the user without holding cross-shard locks. <strong>Architect's Takeaway:</strong> Decouple waiting for an answer from guaranteeing correctness."
+  },
+  {
+    "id": "ddia_c13_v4",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "A startup with 12k active users runs 1 Postgres instance comfortably at p99 8ms, yet proposes Kafka + Debezium + Flink + Elasticsearch + Trino now for 'future scale.' What is the strongest engineering critique?",
+    "options": [
+      "Kafka cannot integrate with PostgreSQL logical replication",
+      "Trino only queries flat CSV files stored on local laptops",
+      "Unbundling adds ops overhead without a proven workload gap",
+      "Postgres lacks B-tree indexes for primary key lookups"
+    ],
+    "answerIndex": 2,
+    "explanation": "Unbundling is justified only when no single tool meets your workload. Deploying five distributed systems prematurely creates steep ops cost and failure surface for zero current gain. <strong>Architect's Takeaway:</strong> Earn complexity; premature unbundling is premature optimization."
+  },
+  {
+    "id": "ddia_c13_v5",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "When reprocessing historical purchase events joined against an exchange-rate stream, which subtle bug silently corrupts past revenue totals?",
+    "options": [
+      "Replaying events in strict partition offset order",
+      "Using immutable append-only output files in S3",
+      "Deduplicating repeated purchase IDs inside the sink",
+      "Joining old events with today's rate table"
+    ],
+    "answerIndex": 3,
+    "explanation": "Stream-table joins are time-dependent: joining a 2024 purchase against today's mutable rate table yields wrong numbers unless you join against the historical rate valid at purchase time. <strong>Architect's Takeaway:</strong> Time-dependent joins require versioned history to replay accurately."
+  },
+  {
+    "id": "ddia_c13_v6",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "A multishard fraud detector must combine reputation scores from sharded IP, email, billing, and shipping datasets for every order. How does stream processing execute this without a monolithic DB?",
+    "options": [
+      "Route the query event through sequential copartitioned joins",
+      "Copy every reputation table into each browser's local RAM",
+      "Scan all four sharded tables completely on every checkout",
+      "Lock all four clusters under one cross-vendor XA transaction"
+    ],
+    "answerIndex": 0,
+    "explanation": "Treating the query as an event lets stream operators repartition and join it across differently sharded reputation tables using existing routing infrastructure (a multishard dataflow join). <strong>Architect's Takeaway:</strong> Treating queries as events generalizes distributed RPC joins."
+  },
+  {
+    "id": "ddia_c13_v7",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "Your team says 'We use end-to-end TLS and S3 server-side checksums, so our derived ledger cannot silently corrupt.' What risk remains unaddressed?",
+    "options": [
+      "Network routers still reorder TLS packets mid-connection",
+      "App bugs or DB defects writing valid-checksum bad values",
+      "Merkle trees automatically revoke valid TLS certificates",
+      "S3 objects lose durability whenever read twice per day"
+    ],
+    "answerIndex": 1,
+    "explanation": "Transport and storage checksums faithfully preserve whatever bytes your software wrote, including bad values caused by logic bugs or rare database engine defects. <strong>Architect's Takeaway:</strong> Only continuous end-to-end semantic auditing catches logic-level corruption."
+  },
+  {
+    "id": "ddia_c13_v8",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "Why does an organization running continuous end-to-end integrity audits actually ship features faster over time?",
+    "options": [
+      "Fast corruption detection cuts fear of safe migrations",
+      "Audits replace the need for all automated unit tests",
+      "Integrity checks remove database replication lag fully",
+      "Auditing lets teams drop primary key UNIQUE constraints"
+    ],
+    "answerIndex": 0,
+    "explanation": "Just like strong automated tests, continuous end-to-end integrity checks catch silent bugs quickly before wide damage spreads, giving engineers confidence to evolve schemas and tools safely. <strong>Architect's Takeaway:</strong> Confidence through verification accelerates safe change."
+  },
+  {
+    "id": "ddia_c13_v9",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "An engineering lead proposes: 'Every single table mutation in our app must pass through one global Raft log to guarantee total order across 40 microservices.' What practical wall hits first?",
+    "options": [
+      "Raft cannot elect a new leader after a single crash",
+      "Global consensus caps scale and adds WAN delay",
+      "Microservices cannot read JSON messages over HTTP/2",
+      "Append-only logs forbid storing immutable audit records"
+    ],
+    "answerIndex": 1,
+    "explanation": "Total order broadcast is equivalent to consensus: forcing unrelated events through one global leader creates a throughput ceiling and cross-datacenter latency bottleneck. <strong>Architect's Takeaway:</strong> Only order events that genuinely share a causal dependency or conflict."
+  },
+  {
+    "id": "ddia_c13_v10",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Very Hard",
+    "question": "In the 'apology trade-off' framing, why is reducing inconsistency apologies all the way to zero usually the wrong goal?",
+    "options": [
+      "Eventual consistency permanently deletes audit log rows",
+      "Users always prefer duplicate charges over slow pages",
+      "Rigid locks cut uptime and spike outage apologies",
+      "Synchronous coordination lowers cross-region bandwidth"
+    ],
+    "answerIndex": 2,
+    "explanation": "Strict global coordination cuts inconsistency apologies but reduces performance and availability during partitions, increasing outage apologies. The goal is balancing both to the best business sweet spot. <strong>Architect's Takeaway:</strong> Total apologies never hit zero; optimize the combined cost."
   }
 ];

@@ -1729,5 +1729,147 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 1,
     "explanation": "Destroying the encryption key renders immutable backed-up records unreadable for GDPR-style deletion requests. <strong>Architect's Takeaway:</strong> Key granularity decides what you can selectively shred."
+  },
+  {
+    "id": "ddia_c13_m1",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "Examine the diagram below. What root cause explains why the database and search index diverged permanently with zero crashes?",
+    "svg": "<svg viewBox=\"0 0 600 130\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Concurrent writes arriving in opposite orders at database and search index\">\n  <rect x=\"4\" y=\"4\" width=\"592\" height=\"122\" rx=\"8\" fill=\"#f9f7f2\" stroke=\"#d9d2c4\"/>\n  <text x=\"18\" y=\"24\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Two Clients Writing Directly Without a Shared Log</text>\n  <rect x=\"18\" y=\"38\" width=\"142\" height=\"32\" rx=\"5\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"89\" y=\"58\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#003366\">DB sees: W1 &#8594; W2</text>\n  <rect x=\"18\" y=\"80\" width=\"142\" height=\"32\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"89\" y=\"100\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#8f5600\">Search: W2 &#8594; W1</text>\n  <rect x=\"200\" y=\"52\" width=\"180\" height=\"44\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"290\" y=\"71\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#7f1d1d\">Final DB = W2, Search = W1</text>\n  <text x=\"290\" y=\"86\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#991b1b\">No crash occurred!</text>\n  <rect x=\"412\" y=\"52\" width=\"170\" height=\"44\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"497\" y=\"71\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" font-weight=\"700\" fill=\"#1c5b2a\">Fix: Single Order Log</text>\n  <text x=\"497\" y=\"86\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#14532d\">CDC / Event Sourcing</text>\n  <line x1=\"160\" y1=\"54\" x2=\"200\" y2=\"68\" stroke=\"#a61b1b\" stroke-width=\"1.5\"/>\n  <line x1=\"160\" y1=\"96\" x2=\"200\" y2=\"82\" stroke=\"#a61b1b\" stroke-width=\"1.5\"/>\n  <line x1=\"380\" y1=\"74\" x2=\"412\" y2=\"74\" stroke=\"#1c5b2a\" stroke-width=\"1.5\"/>\n</svg>",
+    "options": [
+      "The search index lacked TLS encryption on client links",
+      "Neither store decided one shared write order for both",
+      "Two-phase commit aborted one shard after network jitter",
+      "Full-text tokenization stripped numeric field keys"
+    ],
+    "answerIndex": 1,
+    "explanation": "With direct dual writes, neither store is in charge of ordering concurrent updates, so opposite arrival orders cause permanent divergence without any crash. <strong>Architect's Takeaway:</strong> Route all writes through one ordered source log."
+  },
+  {
+    "id": "ddia_c13_m2",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "How does asynchronous log-based integration compare with XA/2PC distributed transactions during a downstream outage?",
+    "options": [
+      "XA/2PC buffers updates until the failed store recovers",
+      "Log-based producers abort writes until every sink commits",
+      "Log consumers stall locally; producers keep running",
+      "XA/2PC upgrades weak isolation to serializable globally"
+    ],
+    "answerIndex": 2,
+    "explanation": "An ordered log absorbs traffic while a single consumer is down, containing the fault locally; synchronous 2PC aborts and spreads the failure upstream. <strong>Architect's Takeaway:</strong> Asynchrony contains faults instead of amplifying them."
+  },
+  {
+    "id": "ddia_c13_m3",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "Why does unbundling databases emphasize 'breadth, not depth'?",
+    "options": [
+      "Unbundled stacks beat specialized DBs on every micro-benchmark",
+      "Every team should deploy five tools even for simple CRUD apps",
+      "Sharded logs eliminate the need for local consumer databases",
+      "Composing tools handles diverse workloads one DB cannot fit"
+    ],
+    "answerIndex": 3,
+    "explanation": "An integrated database often wins on its single native workload; unbundling shines when you must combine OLTP, search, analytics, and ML together reliably. <strong>Architect's Takeaway:</strong> Use one DB until workloads force you to compose."
+  },
+  {
+    "id": "ddia_c13_m4",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "A checkout service calls an exchange-rate REST API on every order. How does a dataflow design improve both speed and availability?",
+    "options": [
+      "Subscribe to rate updates; read a local replica",
+      "Batch checkouts into a nightly MapReduce job once per day",
+      "Wrap both services in a synchronous XA transaction commit",
+      "Store historical exchange rates inside browser cookies"
+    ],
+    "answerIndex": 0,
+    "explanation": "Subscribing to rate changes ahead of time turns a fragile cross-service RPC hop into a fast local read that keeps working even if the rate service goes down. <strong>Architect's Takeaway:</strong> The most reliable network call is no network call."
+  },
+  {
+    "id": "ddia_c13_m5",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "Look at the write-path vs. read-path diagram below. Which architectural role does Plan X perform?",
+    "svg": "<svg viewBox=\"0 0 600 120\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Comparing write-path versus read-path work across three query designs\">\n  <rect x=\"4\" y=\"4\" width=\"592\" height=\"112\" rx=\"8\" fill=\"#f9f7f2\" stroke=\"#d9d2c4\"/>\n  <text x=\"18\" y=\"24\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Query Design Trade-Off: Write Path (W) vs. Read Path (R)</text>\n  <text x=\"18\" y=\"50\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#5d584f\">Plan X</text>\n  <rect x=\"82\" y=\"36\" width=\"380\" height=\"20\" rx=\"4\" fill=\"#fef3c7\" stroke=\"#b45309\"/>\n  <text x=\"272\" y=\"50\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" font-weight=\"700\" fill=\"#8f5600\">W: precompute top 500 views on ingest</text>\n  <rect x=\"466\" y=\"36\" width=\"116\" height=\"20\" rx=\"4\" fill=\"#dbeafe\" stroke=\"#003366\"/>\n  <text x=\"524\" y=\"50\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" font-weight=\"700\" fill=\"#003366\">R: O(1) lookup</text>\n  <text x=\"18\" y=\"84\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#5d584f\">Plan Y</text>\n  <rect x=\"82\" y=\"70\" width=\"90\" height=\"20\" rx=\"4\" fill=\"#fef3c7\" stroke=\"#b45309\"/>\n  <text x=\"127\" y=\"84\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" font-weight=\"700\" fill=\"#8f5600\">W: append</text>\n  <rect x=\"176\" y=\"70\" width=\"406\" height=\"20\" rx=\"4\" fill=\"#dbeafe\" stroke=\"#003366\"/>\n  <text x=\"379\" y=\"84\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" font-weight=\"700\" fill=\"#003366\">R: scan all documents on every query</text>\n  <text x=\"300\" y=\"106\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Which architectural role does Plan X perform?</text>\n</svg>",
+    "options": [
+      "Disabling indexes to minimize ingest latency",
+      "Precomputing a materialized view for top queries",
+      "Replacing durable storage with ephemeral UDP packets",
+      "Enforcing strict serializability across remote regions"
+    ],
+    "answerIndex": 1,
+    "explanation": "Plan X pushes heavy computation onto the write path eagerly so common reads become fast O(1) lookups, acting as a cache or materialized view. <strong>Architect's Takeaway:</strong> Materialized views shift work from read time to write time."
+  },
+  {
+    "id": "ddia_c13_m6",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "Why does TCP sequence-number deduplication fail to prevent a user from accidentally charging their card twice on flaky cellular data?",
+    "options": [
+      "TCP drops sequence headers on HTTPS TLS connections",
+      "Relational databases ignore TCP checksum verification",
+      "User retry opens a brand-new TCP connection",
+      "Mobile carriers rewrite primary key UUIDs in transit"
+    ],
+    "answerIndex": 2,
+    "explanation": "TCP deduplicates packets only within a single open connection. A timed-out POST retried by the user arrives as a new connection and new database transaction. <strong>Architect's Takeaway:</strong> Deduplication must span end to end via client request IDs."
+  },
+  {
+    "id": "ddia_c13_m7",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "How do you safely enforce a strict unique username constraint using a sharded log and stream processors?",
+    "options": [
+      "Broadcast every signup asynchronously to every shard",
+      "Let each regional leader accept claims and merge later",
+      "Process signups in parallel threads sharing a global map",
+      "Hash the username so conflicting claims hit one shard"
+    ],
+    "answerIndex": 3,
+    "explanation": "Routing all claims for the same username to one shard lets a single-threaded consumer decide sequentially and deterministically which request wins. <strong>Architect's Takeaway:</strong> Co-locate conflicting decisions on the same ordered partition."
+  },
+  {
+    "id": "ddia_c13_m8",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "Why is an application-level SELECT-then-INSERT check unsafe for request_id deduplication under weak isolation levels?",
+    "options": [
+      "Concurrent retries can both miss (write skew)",
+      "SELECT statements cannot read indexed UUID string columns",
+      "INSERT automatically bypasses database transaction logs",
+      "Weak isolation disables primary key hash partitioning"
+    ],
+    "answerIndex": 0,
+    "explanation": "Without a database UNIQUE constraint, concurrent transactions under nonserializable isolation can both observe no existing row and commit duplicate effects. <strong>Architect's Takeaway:</strong> Let the DB's UNIQUE constraint be the atomic gatekeeper."
+  },
+  {
+    "id": "ddia_c13_m9",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "Why does 'trust, but verify' apply even when your stack uses enterprise RAID disks, ECC RAM, and TCP checksums?",
+    "options": [
+      "Checksum algorithms expire after ninety days of uptime",
+      "App bugs and silent disk errors slip through",
+      "TLS encryption disables all lower-layer packet checks",
+      "ECC memory only protects read-only analytical queries"
+    ],
+    "answerIndex": 1,
+    "explanation": "Lower-layer hardware checks miss application bugs, rare database engine bugs, and certain silent corruptions; end-to-end auditing catches what slips past. <strong>Architect's Takeaway:</strong> Hardware checks lower fault odds, never to zero."
+  },
+  {
+    "id": "ddia_c13_m10",
+    "topic": "Ch. 13: Philosophy of Streaming Systems",
+    "grade": "Medium",
+    "question": "In the event-sourcing model for auditability, what makes reproducing a past bug much easier than inspecting mutable SQL tables?",
+    "options": [
+      "Deterministic handlers replay immutable input events",
+      "Mutable tables never record timestamps on row updates",
+      "Event logs automatically encrypt sensitive user fields",
+      "Stream processors drop malformed events before storage"
+    ],
+    "answerIndex": 0,
+    "explanation": "Because every state change derives deterministically from an immutable input event log, you can replay exact history to inspect how an unexpected state occurred. <strong>Architect's Takeaway:</strong> Immutable input logs enable time-travel debugging."
   }
 ];
