@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 8.1: Mutation Testing (cargo-mutants) &middot; Module 08</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 08</a>
+        <span>&middot;</span>
+        <span>Topic 8.1</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 08 &middot; Topic 8.1 of 8.4 &middot; Java Pitest Equivalent</div>
+      <h1>Mutation Testing with <span class="accent">cargo-mutants</span></h1>
+      <p class="hero-intro">Line coverage only proves a line <em>executed</em>; mutation testing proves your assertions actually <em>fail</em> when behavior changes. Compare JVM Pitest with Rust's AST-based <code>cargo-mutants</code>, inspect Caught vs. Missed vs. Equivalent mutants on our real <code>day4_luhn_algorithm</code> validator, and learn verified CI flags (<code>--in-diff</code>, <code>--file</code>, <code>--test-tool=nextest</code>, <code>--baseline=skip</code>).</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 8.1</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Pitest (JVM) vs. cargo-mutants (Rust)</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Mutant Types &amp; Outcomes</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Live Lab: day4_luhn_algorithm Mutants</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Verified CLI Flags &amp; CI Workflow</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Pitest (JVM) vs. <code>cargo-mutants</code> (Rust)</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Mutation testing "tests your tests." The tool injects tiny deliberate bugs (mutants) into your code one at a time and re-runs your test suite. If a test fails, the mutant is <strong>Caught</strong> (good). If every test still passes, the mutant <strong>Survived / Missed</strong> (either a weak assertion or an equivalent mutant).</div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Dimension</th><th>PIT / Pitest (Java / JVM)</th><th><code>cargo-mutants</code> (Rust)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Mutation target</strong></td><td>Compiled JVM bytecode (<code>.class</code>)</td><td>Rust source AST (rebuilds temp copy)</td></tr>
+            <tr><td><strong>Typical mutants</strong></td><td>Negate conditionals, math ops, return values</td><td>Replace fn bodies (<code>0</code>, <code>false</code>, <code>Default</code>), <code>&lt;</code> &#8594; <code>&lt;=</code>, <code>==</code> &#8594; <code>!=</code></td></tr>
+            <tr><td><strong>PR diff scoping</strong></td><td>Git/SCM plugins (with history/report)</td><td>Built-in <code>--in-diff pr.diff</code></td></tr>
+            <tr><td><strong>Fast runner integration</strong></td><td>JUnit 5 / TestNG engine</td><td><code>--test-tool=nextest</code></td></tr>
+            <tr><td><strong>Skip equivalent code</strong></td><td>Config filters / exclusions</td><td><code>#[cfg_attr(test, mutants::skip)]</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Mutant Types &amp; Interpreting Outcomes</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-mutants">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: How cargo-mutants Evaluates</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Common Mutants</button>
+          <button type="button" class="stepper-btn" role="tab">2. 4 Outcomes</button>
+          <button type="button" class="stepper-btn" role="tab">3. Equivalent Trap</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="cargo-mutants swaps operators like &lt; to &lt;= and replaces function bodies with default values">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">COMMON RUST AST MUTATIONS</text>
+              <rect x="24" y="60" width="372" height="66" rx="7" fill="#232938"/>
+              <text x="36" y="80" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">len &lt;= 1  &#8594;  len &lt; 1  (boundary)</text>
+              <text x="36" y="98" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">fn valid() -&gt; bool  &#8594;  false / true</text>
+              <text x="36" y="116" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">fn log()  &#8594;  ()  (empty body)</text>
+              <text x="210" y="150" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">One mutation applied per test run</text>
+            </svg>
+            <div class="stepper-caption"><strong>Targeted edits:</strong> <code>cargo-mutants</code> focuses on high-signal semantic swaps that should break real assertions.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Four possible outcomes: Caught, Missed, Timeout, and Unviable">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#85450b">THE 4 MUTANT OUTCOMES</text>
+              <rect x="24" y="58" width="176" height="38" rx="6" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="112" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">Caught (test failed)</text>
+              <rect x="220" y="58" width="176" height="38" rx="6" fill="#fdf2f2" stroke="#b43a32"/>
+              <text x="308" y="81" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#8b251e">Missed (gap / equiv)</text>
+              <rect x="24" y="106" width="176" height="38" rx="6" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="112" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#85450b">Timeout (inf loop)</text>
+              <rect x="220" y="106" width="176" height="38" rx="6" fill="#eef2fb" stroke="#b9c6df"/>
+              <text x="308" y="129" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#5d584f">Unviable (no build)</text>
+              <text x="210" y="160" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.7" fill="#5d584f">Inspect every Missed mutant first</text>
+            </svg>
+            <div class="stepper-caption"><strong>Goal:</strong> Drive real <strong>Missed</strong> mutants to zero; <strong>Unviable</strong> mutants simply failed to compile and are skipped automatically.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="In Luhn, doubled = digit * 2 is always even, so doubled > 9 and doubled >= 9 behave identically">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#2c4980">EQUIVALENT MUTANT (NOT A BUG)</text>
+              <rect x="24" y="60" width="372" height="64" rx="7" fill="#232938"/>
+              <text x="36" y="82" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">let doubled = digit * 2; // always even</text>
+              <text x="36" y="102" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">doubled &gt; 9  ===  doubled &gt;= 9  (never 9)</text>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Use #[cfg_attr(test, mutants::skip)] if needed</text>
+            </svg>
+            <div class="stepper-caption"><strong>Don't chase ghosts:</strong> Some surviving mutants are mathematically identical to the original code for every possible input.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Mutate &#8594; Run &#8594; Triage</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Live Lab: Mutants Inside <code>day4_luhn_algorithm</code></h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Real Luhn mutant outcomes verified on rustc 1.100.0 --edition 2024</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn luhn_with(code: &amp;str, mode: &amp;str) -&gt; bool {
+    let sanitized: Vec&lt;u32&gt; = match code
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .map(|c| c.to_digit(10).ok_or(()))
+        .collect::&lt;Result&lt;Vec&lt;u32&gt;, ()&gt;&gt;()
+    {
+        Ok(digits) =&gt; digits,
+        Err(_) =&gt; return false,
+    };
+
+    let too_short = if mode == "len_lt" {
+        sanitized.len() &lt; 1 // MUTANT 1: &lt;= 1 -&gt; &lt; 1
+    } else {
+        sanitized.len() &lt;= 1
+    };
+    if too_short { return false; }
+
+    let mut sum = 0;
+    for (i, &amp;digit) in sanitized.iter().rev().enumerate() {
+        if i % 2 == 1 {
+            let doubled = digit * 2;
+            sum += match mode {
+                "equiv_ge" =&gt; if doubled &gt;= 9 { doubled - 9 } else { doubled }, // MUTANT 2
+                "skip_sub9" =&gt; doubled,                                          // MUTANT 3
+                _ =&gt; if doubled &gt; 9 { doubled - 9 } else { doubled },
+            };
+        } else {
+            sum += digit;
+        }
+    }
+    sum % 10 == 0
+}
+
+fn passes_suite(mode: &amp;str) -&gt; bool {
+    luhn_with("046 454 286", mode)
+        &amp;&amp; !luhn_with("49927398717", mode)
+        &amp;&amp; !luhn_with("0", mode)
+        &amp;&amp; !luhn_with("055-444-285", mode)
+}
+
+fn main() {
+    for mode in ["orig", "len_lt", "skip_sub9", "equiv_ge"] {
+        let status = if passes_suite(mode) { "SURVIVED (missed/equiv)" } else { "CAUGHT" };
+        println!("{mode:10} -&gt; {status}");
+    }
+}</code></pre>
+        <div class="code-output">orig       -&gt; SURVIVED (missed/equiv)
+len_lt     -&gt; CAUGHT
+skip_sub9  -&gt; CAUGHT
+equiv_ge   -&gt; SURVIVED (missed/equiv)</div>
+      </div>
+
+      <p>Notice how informative that single run is: <code>assert!(!luhn_validate("0"))</code> kills <code>len_lt</code>, <code>assert!(luhn_validate("046 454 286"))</code> kills <code>skip_sub9</code>, and <code>equiv_ge</code> survives solely because <code>digit * 2</code> is always even (never <code>9</code>).</p>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Verified <code>cargo-mutants</code> CLI &amp; CI Workflow</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-ci">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Fast PR Mutation Runs</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Install</button>
+          <button type="button" class="stepper-btn" role="tab">2. Scope to PR</button>
+          <button type="button" class="stepper-btn" role="tab">3. Skip Equiv</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Install cargo-mutants with cargo install --locked cargo-mutants and optionally pair with nextest">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">STEP 1: INSTALL &amp; RUNNER</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">cargo install --locked cargo-mutants</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">cargo mutants --test-tool=nextest</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Or set test_tool = "nextest" in mutants.toml</text>
+            </svg>
+            <div class="stepper-caption"><strong>Speed tip:</strong> Pairing with <code>cargo-nextest</code> isolates every test process and speeds up mutant evaluation.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Scope CI runs to changed files with --file, --in-diff, and --baseline=skip">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#185227">STEP 2: INCREMENTAL PR CI</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="82" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#a8e6b8">git diff origin/main &gt; pr.diff</text>
+              <text x="36" y="102" font-family="JetBrains Mono, monospace" font-size="7.6" fill="#d9e0ec">cargo mutants --in-diff pr.diff --baseline=skip</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Only skip baseline if CI just passed tests!</text>
+            </svg>
+            <div class="stepper-caption"><strong>Fast CI feedback:</strong> Use <code>--file GLOB</code> and <code>--in-diff</code> so pull requests test only modified lines.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Use #[cfg_attr(test, mutants::skip)] from the mutants crate to exclude equivalent or untestable functions">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">STEP 3: SKIP EQUIVALENT CODE</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">#[cfg_attr(test, mutants::skip)]</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">fn debug_banner() { /* untestable */ }</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Requires the mutants crate dependency</text>
+            </svg>
+            <div class="stepper-caption"><strong>Stay honest:</strong> Reserve <code>mutants::skip</code> for genuinely equivalent or logging-only code, never to hide weak tests.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Install &#8594; Diff CI &#8594; Skip</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified cargo-mutants commands (per mutants.rs)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="bash"># Install
+cargo install --locked cargo-mutants
+
+# Target one file
+cargo mutants --file src/parser.rs
+
+# PR diff run using nextest (skip baseline only when CI just ran passing tests)
+git diff origin/main &gt; pr.diff
+cargo mutants --in-diff pr.diff --test-tool=nextest --baseline=skip</code></pre>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What gap does mutation testing reveal that 100% line coverage misses?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Line coverage proves a line executed; mutation testing proves your assertions fail if that line's behavior changes.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> What is an <strong>Unviable</strong> mutant in <code>cargo-mutants</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">A mutation that failed to compile under Rust's type checker; it is skipped and does not count as a test gap.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What warning applies when passing <code>--baseline=skip</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Only use it when you know the unmutated test suite already passes; otherwise mutation results are meaningless.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Where can you persist <code>test_tool = "nextest"</code> so you don't repeat the flag?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Inside <code>.cargo/mutants.toml</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Why Mutate</div>
+        <div class="ex-q">What core question does mutation testing answer beyond line coverage?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Are tests fast enough?</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Do builds run clean?</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Do tests catch bugs?</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Is RAM usage bounded?</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Mutation testing injects deliberate bugs to verify your assertions actually fail when behavior changes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Rust vs. JVM</div>
+        <div class="ex-q">At what level does <code>cargo-mutants</code> mutate compared to Java Pitest?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Rust AST vs. bytecode.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>LLVM IR vs. Java AST.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Raw ASM vs. JAR ZIPs.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Macros vs. JVM heap.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Pitest mutates compiled JVM bytecode (<code>.class</code>), whereas <code>cargo-mutants</code> mutates Rust source ASTs.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Missed Mutant</div>
+        <div class="ex-q">What does a <strong>Missed</strong> (surviving) mutant usually indicate?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Compiler bug found.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Out-of-memory crash.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Syntax error in lib.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Weak test assertion.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>A surviving mutant means every test passed despite altered behavior (either a weak assertion or an equivalent mutant).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Equivalent Mutant</div>
+        <div class="ex-q">Why did mutating <code>doubled &gt; 9</code> to <code>doubled &gt;= 9</code> survive in <code>luhn_validate</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Test skipped line.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>digit*2 never 9.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Modulo hid delta.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Rust folded loop.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Because <code>doubled</code> is always even, it can never equal <code>9</code>, making <code>&gt; 9</code> and <code>&gt;= 9</code> mathematically equivalent.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; PR Diff Scoping</div>
+        <div class="ex-q">Which <code>cargo-mutants</code> flag limits testing to lines changed in a pull request?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>--in-diff pr.diff</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>--git-head pr.diff</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>--changed pr.diff</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>--patch pr.diff</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>--in-diff</code> parses a unified diff (e.g., <code>git diff origin/main &gt; pr.diff</code>) and runs only overlapping mutants.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Nextest Integration</div>
+        <div class="ex-q">Which CLI flag tells <code>cargo-mutants</code> to execute tests via <code>cargo-nextest</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>--runner=nextest</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>--cargo=nextest</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>--exec=nextest</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>--test-tool=nextest</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Pass <code>--test-tool=nextest</code> on the command line or configure <code>test_tool = "nextest"</code> in <code>.cargo/mutants.toml</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Baseline Flag</div>
+        <div class="ex-q">When is <code>--baseline=skip</code> safe to pass in a CI pipeline?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>On nightly builds.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Suite just passed.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>When tests fail.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>With zero tests.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Skipping the baseline check saves a redundant full test run only when CI already confirmed the unmutated suite passes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Skip Attribute</div>
+        <div class="ex-q">Which attribute excludes an equivalent or untestable helper from <code>cargo-mutants</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>#[allow(mutants)]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>#[ignore_mutant]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>#[mutants::skip]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>#[no_mutate]</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Usually gated as <code>#[cfg_attr(test, mutants::skip)]</code> via the <code>mutants</code> crate dependency.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="../day07/05-ffi-and-language-interop.html">&larr; Topic 7.5: FFI &amp; Interop</a>
+      <a href="index.html">Module 08 Hub (1/4 Live)</a>
+      <a href="index.html">Next: Topic 8.2 (proptest &amp; cargo-fuzz) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers adopt mutation testing in Rust to turn line coverage into real assertion strength.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

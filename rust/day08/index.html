@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Module 08: High-Assurance Testing &amp; Verification &middot; CodeShift Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+  <style>
+    .topic-list { display: flex; flex-direction: column; gap: 15px; }
+    .topic-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 20px 24px;
+      box-shadow: 0 2px 10px rgba(39, 37, 34, 0.032);
+    }
+    .topic-card.planned { opacity: 0.78; }
+    .topic-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .topic-num { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue); }
+    .status { font-family: var(--mono); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; }
+    .status.live { background: var(--green-soft); color: var(--green); border-color: rgba(31, 107, 51, 0.28); }
+    .status.next { background: var(--amber-soft); color: var(--amber); border-color: rgba(154, 85, 20, 0.28); }
+    .status.planned { background: var(--bg); color: var(--muted); border-color: var(--border); }
+    .topic-card h2 { margin: 0 0 6px; font-size: 1.32rem; font-weight: 600; color: var(--ink-strong); }
+    .topic-card h2 a { color: inherit; text-decoration: none; }
+    .topic-card h2 a:hover { color: var(--blue); }
+    .topic-card p { margin: 0 0 12px; font-size: 0.96rem; color: var(--muted); }
+    .topic-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .open-btn { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; text-decoration: none; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--blue); background: var(--blue-soft); }
+    .open-btn:hover { border-color: var(--blue); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Module 08 &middot; 4 Topics</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="../day07/index.html">&larr; Module 07 (5/5)</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 08 &middot; High-Assurance Testing &amp; Verification &middot; 4 Capstone Topics</div>
+      <h1>Beyond Unit Tests: <span class="accent">Mutation, Fuzz &amp; Formal</span></h1>
+      <p class="hero-intro">Moving from example-based tests to mutation testing (<code>cargo-mutants</code>, the Rust equivalent of Java Pitest), property-based testing &amp; fuzzing (<code>proptest</code>, <code>cargo-fuzz</code>), process-isolated test execution &amp; UB detection (<code>cargo-nextest</code>, <code>Miri</code>), and formal verification (<code>Kani</code> and <strong>Lean 4</strong> via Aeneas/Charon &amp; Hax).</p>
+      <div class="meta-pills">
+        <span class="meta-pill">4 Capstone Topics</span>
+        <span class="meta-pill">1 of 4 Live</span>
+        <span class="meta-pill accent">Thin I/O Shell + Pure Core</span>
+      </div>
+    </div>
+
+    <div class="plain-anchor" style="margin-bottom:24px;"><strong>Quick framing note:</strong> <strong>Lean 4</strong> is <em>not</em> lightweight unit testing: it is an interactive <strong>theorem prover</strong> that proves invariants mathematically for all inputs. In real systems, you verify a small pure core (parsers, math, state machines) and test the thin HTTP/DB I/O shell with standard integration tests.</div>
+
+    <div class="topic-list">
+      <article class="topic-card">
+        <div class="topic-top">
+          <span class="topic-num">Topic 8.1</span>
+          <span class="status live">Live &middot; 8 Qs</span>
+        </div>
+        <h2><a href="01-mutation-testing-cargo-mutants.html">Mutation Testing (<code>cargo-mutants</code> &middot; Pitest Equivalent)</a></h2>
+        <p>PIT (JVM bytecode) vs. cargo-mutants (Rust AST), Caught vs. Missed vs. Equivalent mutants, live Luhn lab (day4_luhn_algorithm), verified CLI flags (--test-tool, --file, --in-diff, --baseline=skip), and #[mutants::skip].</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill">4 Self-Checks</span>
+          </div>
+          <a class="open-btn" href="01-mutation-testing-cargo-mutants.html">Read Topic 8.1 &rarr;</a>
+        </div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 8.2</span>
+          <span class="status next">Next Up</span>
+        </div>
+        <h2>Property-Based Testing &amp; Fuzzing (<code>proptest</code> + <code>cargo-fuzz</code>)</h2>
+        <p>Java jqwik to proptest shrinking, round-trip/idempotence invariants, and libFuzzer parser hardening.</p>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 8.3</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Faster Runners &amp; Dynamic UB Detection (<code>cargo-nextest</code> + <code>Miri</code>)</h2>
+        <p>Process-per-test isolation, flaky retries, and nightly Miri checks for aliasing, uninit, and leaks.</p>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 8.4</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Formal Verification (<code>Kani</code> &amp; Lean 4 via Aeneas/Hax)</h2>
+        <p>The 6-tier Rust Assurance Pyramid, bounded model checking, Lean 4 theorem proving, and Thin I/O Shell architecture.</p>
+      </article>
+    </div>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
