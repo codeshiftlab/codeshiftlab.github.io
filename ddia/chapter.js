@@ -205,28 +205,56 @@
   window.addEventListener("scroll", updateProg, { passive: true });
   updateProg();
 
-  // Click-to-expand image lightbox (Escape / backdrop / X to close)
+  // Click-to-expand image & inline SVG lightbox (Escape / backdrop / X to close)
   const lb = document.createElement("div");
   lb.className = "img-lightbox";
   lb.setAttribute("role", "dialog");
   lb.setAttribute("aria-modal", "true");
-  lb.innerHTML = `<button type="button" class="img-lightbox-close" aria-label="Close image">&times;</button><img alt="" /><div class="img-lightbox-cap"></div>`;
+  lb.innerHTML = `<button type="button" class="img-lightbox-close" aria-label="Close image">&times;</button><img alt="" /><div class="img-lightbox-stage"></div><div class="img-lightbox-cap"></div>`;
   document.body.appendChild(lb);
 
   const lbImg = lb.querySelector("img");
+  const lbStage = lb.querySelector(".img-lightbox-stage");
   const lbCap = lb.querySelector(".img-lightbox-cap");
   const closeLb = () => {
     lb.classList.remove("open");
+    lbImg.style.display = "none";
     lbImg.removeAttribute("src");
+    lbStage.classList.remove("open");
+    lbStage.innerHTML = "";
     document.body.style.overflow = "";
   };
 
   document.addEventListener("click", (e) => {
     const target = e.target;
-    if (target.tagName === "IMG" && target.closest(".section-card, .svg-wrap") && !target.closest(".img-lightbox")) {
+    if (target.closest && target.closest(".img-lightbox")) return;
+
+    if (target.tagName === "IMG" && target.closest(".section-card, .svg-wrap")) {
+      lbStage.classList.remove("open");
+      lbStage.innerHTML = "";
+      lbImg.style.display = "block";
       lbImg.src = target.currentSrc || target.src;
       lbImg.alt = target.alt || "";
       lbCap.textContent = target.alt ? `${target.alt} (Press Esc or click outside to close)` : "Press Esc or click outside to close";
+      lb.classList.add("open");
+      document.body.style.overflow = "hidden";
+      return;
+    }
+
+    const svg = target.closest && target.closest(".svg-wrap svg");
+    if (svg) {
+      lbImg.style.display = "none";
+      lbImg.removeAttribute("src");
+      lbStage.innerHTML = "";
+      const clone = svg.cloneNode(true);
+      const vb = (clone.getAttribute("viewBox") || "").split(/\s+/).map(Number);
+      const ratio = vb.length === 4 && vb[3] > 0 ? vb[2] / vb[3] : 1.6;
+      clone.style.width = ratio < 1.25 ? "min(560px, 90vw)" : "min(1020px, 92vw)";
+      clone.style.height = "auto";
+      lbStage.appendChild(clone);
+      lbStage.classList.add("open");
+      const label = svg.getAttribute("aria-label") || "";
+      lbCap.textContent = label ? `${label} (Pinch/scroll to zoom · Press Esc or click outside to close)` : "Pinch/scroll to zoom · Press Esc or click outside to close";
       lb.classList.add("open");
       document.body.style.overflow = "hidden";
     }

@@ -713,15 +713,17 @@ body.dark .term-chip strong {
   color: var(--red);
 }
 
-/* Click-to-expand image lightbox */
+/* Click-to-expand image & SVG lightbox */
 .section-card img,
-.svg-wrap img {
+.svg-wrap img,
+.svg-wrap svg {
   cursor: zoom-in;
   transition: box-shadow 0.14s ease, transform 0.14s ease;
 }
 
 .section-card img:hover,
-.svg-wrap img:hover {
+.svg-wrap img:hover,
+.svg-wrap svg:hover {
   box-shadow: 0 0 0 2px var(--blue);
 }
 
@@ -752,6 +754,29 @@ body.dark .term-chip strong {
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  cursor: default;
+}
+
+.img-lightbox-stage {
+  display: none;
+  max-width: 96vw;
+  max-height: 86vh;
+  overflow: auto;
+  padding: 16px;
+  border-radius: 10px;
+  background: #faf8f4;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  cursor: default;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.img-lightbox-stage.open {
+  display: block;
+}
+
+.img-lightbox-stage svg {
+  display: block;
+  height: auto;
   cursor: default;
 }
 
