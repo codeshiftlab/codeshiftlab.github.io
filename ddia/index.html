@@ -378,7 +378,7 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 410 practice questions
+      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 450 practice questions
         written as a companion while reading the book. Feel free to use it alongside your own copy.
       </p>
     </div>
@@ -388,7 +388,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>10 of 14 chapters live &middot; 410 quiz questions</span>
+    <span>11 of 14 chapters live &middot; 450 quiz questions</span>
     <span
       style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial
       personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a
@@ -519,16 +519,20 @@
       },
       {
         num: "11",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "Batch Processing",
-        desc: "Daily and hourly clinical alert rollups without hurting live OLTP feed reads.",
-        pills: ["Batch Jobs", "Rollups", "OLTP Protection"]
+        desc: "Unix pipelines, external sort, HDFS vs. S3 object stores, Kubernetes/YARN orchestration & Airflow DAGs, MapReduce vs. Spark/Flink dataflow engines, shuffles & sort-merge joins, SQL/DataFrames, lakehouse/ML/LLM batch, and safe output serving.",
+        pills: ["HDFS vs S3", "Spark & Flink", "Sort-Merge Join", "Lakehouse / Ray"],
+        labPill: "Unix & S3 Checks",
+        href: "ch11-batch-processing.html",
+        quizHref: "ch11-batch-processing.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "12",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "Stream Processing",
         desc: "Move clinician_feed fan-out off the synchronous HTTP request path with the outbox pattern or a log-based broker.",
         pills: ["Outbox Pattern", "Kafka / Logs", "Async Fan-Out"]

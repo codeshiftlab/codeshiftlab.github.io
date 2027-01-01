@@ -1446,5 +1446,146 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 1,
     "explanation": "Allocating and replicating ID batches lets the TSO serve thousands of linearizable IDs per second from RAM; skipping unused IDs on crash is harmless. <strong>Architect's Takeaway:</strong> Gaps are fine; duplicates or inversions are not."
+  },
+  {
+    "id": "ddia_c11_m1",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "When analyzing a 50 GB access log with more distinct URLs than RAM, why does GNU sort beat a Python defaultdict?",
+    "options": [
+      "GNU sort spills segments to disk and merges them",
+      "Python cannot read files larger than two gigabytes",
+      "GNU sort skips reading lines containing query strings",
+      "defaultdict fails whenever URLs contain slash chars"
+    ],
+    "answerIndex": 0,
+    "explanation": "External mergesort uses sequential disk I/O and bounded memory, while an oversized hash table runs out of RAM. <strong>Architect's Takeaway:</strong> Know your working-set size before choosing in-memory maps."
+  },
+  {
+    "id": "ddia_c11_m2",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "What is the key architectural difference between HDFS and cloud object storage (S3) regarding compute placement?",
+    "options": [
+      "S3 always runs tasks inside the storage hard drive",
+      "HDFS colocates tasks with blocks; S3 decouples them",
+      "HDFS forbids replicating blocks across multiple racks",
+      "S3 requires custom Fibre Channel switches for reads"
+    ],
+    "answerIndex": 1,
+    "explanation": "HDFS saves bandwidth by scheduling compute near data; S3 separates compute and storage for independent scaling over fast networks. <strong>Architect's Takeaway:</strong> Decoupling simplifies elastic cloud fleets."
+  },
+  {
+    "id": "ddia_c11_m3",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "How do Kubernetes and YARN prevent a runaway batch task from starving neighboring tasks on the same machine?",
+    "options": [
+      "They run only one single-threaded task per cluster",
+      "They disable TCP flow control on the host loopback",
+      "They isolate CPU and RAM with Linux cgroups",
+      "They move every task into an external SQL database"
+    ],
+    "answerIndex": 2,
+    "explanation": "Executor daemons (kubelet, NodeManager) pair with OS cgroups for resource and security isolation across co-located tasks. <strong>Architect's Takeaway:</strong> Task isolation protects multi-tenant batch throughput."
+  },
+  {
+    "id": "ddia_c11_m4",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "What risk arises when a scheduler uses strict gang scheduling for jobs requesting 100 cores each on a 160-core cluster?",
+    "options": [
+      "Jobs finish twice as fast using hyperthreaded cores",
+      "HDFS blocks silently shrink from 128 MB to 4 KB",
+      "Task executors lose their connection to etcd forever",
+      "Cores sit idle, risking starvation or deadlock"
+    ],
+    "answerIndex": 3,
+    "explanation": "Holding reservations until all 100 cores free up wastes capacity and can deadlock or starve large jobs behind smaller ones. <strong>Architect's Takeaway:</strong> Practical schedulers rely on heuristics like DRF and quotas."
+  },
+  {
+    "id": "ddia_c11_m5",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "How does Spark differ from Hadoop MapReduce when passing intermediate data between processing stages?",
+    "options": [
+      "Spark uses RAM and DAG lineage on failure",
+      "Spark writes every stage to replicated HDFS blocks",
+      "Spark starts a brand-new JVM for every single task",
+      "Spark forces sorting between every map and filter"
+    ],
+    "answerIndex": 0,
+    "explanation": "Keeping intermediate state in memory (spilling to local disk if needed) and recomputing lost partitions via lineage cuts DFS I/O massively. <strong>Architect's Takeaway:</strong> Dataflow engines remove MapReduce's DFS barrier tax."
+  },
+  {
+    "id": "ddia_c11_m6",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "Look at the secondary sort stream. Why does it keep reducer memory tiny during a huge user-to-activity join?",
+    "options": [
+      "It caches the entire users table in every mapper's RAM",
+      "Profile arrives first, so 1 var enriches all views",
+      "It deletes duplicate page views before sorting begins",
+      "It sends an RPC lookup to Postgres for each page view"
+    ],
+    "answerIndex": 1,
+    "svg": "<svg viewBox=\"0 0 600 110\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Secondary sort placing user profile before timestamped activity events\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"110\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <text x=\"300\" y=\"24\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"10\" font-weight=\"700\" fill=\"#151412\">Stream Entering Reducer r2 for user_id = 42</text>\n  <rect x=\"30\" y=\"42\" width=\"160\" height=\"44\" rx=\"5\" fill=\"#eef3f8\" stroke=\"#003366\" stroke-width=\"1.5\"/>\n  <text x=\"110\" y=\"61\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#003366\">1st: User (dob=1992)</text>\n  <text x=\"110\" y=\"76\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"8\" fill=\"#5d584f\">saved in 1 local var</text>\n  <rect x=\"210\" y=\"42\" width=\"175\" height=\"44\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"297\" y=\"61\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">2nd: View /home (t1)</text>\n  <text x=\"297\" y=\"76\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"8\" fill=\"#5d584f\">emit (/home, 1992)</text>\n  <rect x=\"405\" y=\"42\" width=\"165\" height=\"44\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"487\" y=\"61\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">3rd: View /faq (t2)</text>\n  <text x=\"487\" y=\"76\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"8\" fill=\"#5d584f\">emit (/faq, 1992)</text>\n</svg>",
+    "explanation": "Secondary sort guarantees the dimension record (dob) comes ahead of all activity events for that user ID. <strong>Architect's Takeaway:</strong> Streaming sort-merge joins need O(1) memory per key."
+  },
+  {
+    "id": "ddia_c11_m7",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "What happens when engineers port a Pandas DataFrame pipeline directly to Spark DataFrames without refactoring?",
+    "options": [
+      "Spark executes every line eagerly on the driver node",
+      "Spark automatically converts all Python dicts to Arrow",
+      "Row-order and index assumptions can silently break",
+      "Spark refuses to read columnar Parquet input files"
+    ],
+    "answerIndex": 2,
+    "explanation": "Pandas is eager and ordered/indexed; Spark is lazy (optimized query plan) and generally unordered across partitions. <strong>Architect's Takeaway:</strong> Sort explicitly when output order matters in distributed DataFrames."
+  },
+  {
+    "id": "ddia_c11_m8",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "Why did cloud data warehouses and batch engines converge over the past decade?",
+    "options": [
+      "SQL was replaced completely by handwritten MapReduce",
+      "Warehouses dropped shuffles in favor of single disks",
+      "Parquet files were deprecated in favor of raw CSV",
+      "Batch added SQL/Parquet; warehouses added DFs"
+    ],
+    "answerIndex": 3,
+    "explanation": "Spark/Flink added SQL + CBO over Parquet, while BigQuery/Snowflake added DataFrames (Snowpark) and distributed shuffles. <strong>Architect's Takeaway:</strong> Pick between them on cost, convenience, and workload shape."
+  },
+  {
+    "id": "ddia_c11_m9",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "What is 'operator fusion' in a dataflow engine like Spark or Flink?",
+    "options": [
+      "Merging adjacent non-shuffling steps into one task",
+      "Combining two separate HDFS clusters into one bucket",
+      "Joining fact and dimension tables without any sort",
+      "Running Python UDFs inside the Linux kernel space"
+    ],
+    "answerIndex": 0,
+    "explanation": "Chaining consecutive map/filter operators that preserve sharding avoids redundant serialization and network copies. <strong>Architect's Takeaway:</strong> Fewer stage boundaries mean dramatically faster jobs."
+  },
+  {
+    "id": "ddia_c11_m10",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Medium",
+    "question": "How does Flink recover intermediate state on task failure compared to Spark?",
+    "options": [
+      "It restarts the entire workflow from raw input files",
+      "It restores from periodic task state checkpoints",
+      "It relies on synchronous HDFS writes per record",
+      "It drops failed partitions silently and continues"
+    ],
+    "answerIndex": 1,
+    "explanation": "Spark replays DAG lineage for lost partitions; Flink periodically snapshots operator state into durable checkpoints. <strong>Architect's Takeaway:</strong> Both avoid MapReduce's heavy per-stage DFS write cost."
   }
 ];

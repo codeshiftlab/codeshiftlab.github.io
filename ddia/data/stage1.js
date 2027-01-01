@@ -1433,5 +1433,146 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "PACELC says: during Partition (P), choose A or C; Else (E, normal operation), choose Latency (L) vs. Consistency (C). <strong>Architect's Takeaway:</strong> Most systems weaken consistency for everyday speed, not just partitions."
+  },
+  {
+    "id": "ddia_c11_e1",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "What is the primary performance metric of a batch processing system?",
+    "options": [
+      "Throughput (total data processed per unit of time)",
+      "Tail response time measured at the 99.9th percentile",
+      "Number of concurrent TLS sockets held open per host",
+      "Sub-millisecond lock wait time on single-row updates"
+    ],
+    "answerIndex": 0,
+    "explanation": "Online systems chase response latency; batch (offline) systems optimize total throughput over large bounded datasets. <strong>Architect's Takeaway:</strong> Pick tools based on latency vs. throughput goals."
+  },
+  {
+    "id": "ddia_c11_e2",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "What does 'human fault tolerance' mean for batch jobs?",
+    "options": [
+      "Blocking developers from running queries in production",
+      "Recovering from buggy code by rolling back and rerunning",
+      "Replicating disks across three zones with erasure coding",
+      "Adding automatic rate limiters to user-facing web APIs"
+    ],
+    "answerIndex": 1,
+    "explanation": "Because batch inputs are immutable and outputs are derived from scratch, bad code produces reversible output. <strong>Architect's Takeaway:</strong> Minimizing irreversibility lets teams ship faster."
+  },
+  {
+    "id": "ddia_c11_e3",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "In the Unix pipeline awk '{print $7}' | sort | uniq -c, why is sort placed right before uniq -c?",
+    "options": [
+      "uniq -c requires numeric counts sorted descending first",
+      "awk outputs binary records that sort converts to UTF-8",
+      "uniq -c only collapses adjacent matching input lines",
+      "sort removes all CSS and image URLs automatically"
+    ],
+    "answerIndex": 2,
+    "explanation": "uniq compares each line only against the line right next to it, so sorting brings identical URLs together. <strong>Architect's Takeaway:</strong> This sort-then-group pattern is the core of MapReduce."
+  },
+  {
+    "id": "ddia_c11_e4",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "What is HDFS's default block size compared to local ext4?",
+    "options": [
+      "4 KB, matching standard Linux ext4 disk pages",
+      "64 KB, matching standard TCP packet payloads",
+      "1 MB, matching standard LSM-tree SSTable footers",
+      "128 MB, far larger than ext4's 4 KB blocks"
+    ],
+    "answerIndex": 3,
+    "explanation": "Big blocks (128 MB in HDFS, 4 MB in JuiceFS/object stores) shrink metadata overhead and favor sequential scans. <strong>Architect's Takeaway:</strong> Batch filesystems optimize for huge sequential reads, not tiny random writes."
+  },
+  {
+    "id": "ddia_c11_e5",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "How does Amazon S3 handle 'directories' inside a bucket?",
+    "options": [
+      "Slashes are key-prefix conventions, not real folders",
+      "Each folder has a POSIX inode storing empty subdirs",
+      "Directories support atomic POSIX renames in one call",
+      "Folders lock automatically while jobs write inside them"
+    ],
+    "answerIndex": 0,
+    "explanation": "Object stores have no true directory concept or empty folders; prefix listing behaves like recursive ls -R. <strong>Architect's Takeaway:</strong> Never assume POSIX folder semantics on S3."
+  },
+  {
+    "id": "ddia_c11_e6",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "Which tool is a DAG workflow orchestrator designed to schedule 50-100 interdependent batch jobs?",
+    "options": [
+      "Kubernetes kubelet running on each worker node",
+      "Apache Airflow, Dagster, or Prefect scheduler",
+      "ZooKeeper ephemeral node heartbeat monitor",
+      "GNU uniq filtering repeated adjacent lines"
+    ],
+    "answerIndex": 1,
+    "explanation": "Per-job orchestrators run tasks inside one job; Airflow, Dagster, and Prefect orchestrate multi-job DAGs across systems. <strong>Architect's Takeaway:</strong> Decouple jobs through durable files managed by a workflow scheduler."
+  },
+  {
+    "id": "ddia_c11_e7",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "In the MapReduce diagram, what ensures every occurrence of key 'a' arrives at the same reducer?",
+    "options": [
+      "Each reducer randomly pulls half of all mapper files",
+      "The NameNode broadcasts every row to every reducer",
+      "Mappers partition keys using hash(key) % R and sort",
+      "Clients sort the raw log file locally before upload"
+    ],
+    "answerIndex": 2,
+    "svg": "<svg viewBox=\"0 0 600 120\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"MapReduce hash partitioning and sorting from mappers to reducers\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"120\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"20\" y=\"20\" width=\"120\" height=\"34\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"80\" y=\"41\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#003366\">m1: k=a, k=b</text>\n  <rect x=\"20\" y=\"66\" width=\"120\" height=\"34\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"80\" y=\"87\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#003366\">m2: k=b, k=a</text>\n  <rect x=\"225\" y=\"34\" width=\"150\" height=\"52\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"300\" y=\"56\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#b45309\">hash(key) % R + Sort</text>\n  <text x=\"300\" y=\"73\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">same key &#8594; same r</text>\n  <line x1=\"140\" y1=\"37\" x2=\"223\" y2=\"55\" stroke=\"#003366\" stroke-width=\"1.5\"/>\n  <line x1=\"140\" y1=\"83\" x2=\"223\" y2=\"66\" stroke=\"#003366\" stroke-width=\"1.5\"/>\n  <rect x=\"440\" y=\"20\" width=\"140\" height=\"34\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"510\" y=\"41\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">r1: all k=a sorted</text>\n  <rect x=\"440\" y=\"66\" width=\"140\" height=\"34\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"510\" y=\"87\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">r2: all k=b sorted</text>\n  <line x1=\"375\" y1=\"55\" x2=\"438\" y2=\"37\" stroke=\"#1c5b2a\" stroke-width=\"1.5\"/>\n  <line x1=\"375\" y1=\"66\" x2=\"438\" y2=\"83\" stroke=\"#1c5b2a\" stroke-width=\"1.5\"/>\n</svg>",
+    "explanation": "Hashing the key routes all records for a given key to the same reducer ID, where files are merged in sorted order. <strong>Architect's Takeaway:</strong> Deterministic shuffling eliminates random lookups."
+  },
+  {
+    "id": "ddia_c11_e8",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "What does a 'data lakehouse' combine?",
+    "options": [
+      "In-memory Redis shards with raw CSV cron scripts",
+      "Single-node SQLite files with manual FTP backups",
+      "Tape archives with legacy COBOL batch mainframes",
+      "Object storage, table format (Iceberg), and SQL engine"
+    ],
+    "answerIndex": 3,
+    "explanation": "Lakehouses pair cheap object storage (Parquet) with metadata catalogs/table formats like Iceberg and Unity Catalog. <strong>Architect's Takeaway:</strong> You get warehouse-style SQL over open storage files."
+  },
+  {
+    "id": "ddia_c11_e9",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "Why are cloud spot / preemptible VMs well suited for batch jobs?",
+    "options": [
+      "Batch tolerates delays and retries failed tasks cheaply",
+      "Spot VMs guarantee zero network jitter and no crashes",
+      "Spot VMs disable garbage collection pauses on the JVM",
+      "Preemptible instances double HDFS block replication"
+    ],
+    "answerIndex": 0,
+    "explanation": "Since batch jobs are not time-critical and retry individual failed tasks, cheap interruptible capacity cuts cloud bills dramatically. <strong>Architect's Takeaway:</strong> Never run unrecoverable single-attempt work on spot nodes."
+  },
+  {
+    "id": "ddia_c11_e10",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Easy",
+    "question": "Which statement best defines a 'shuffle' in distributed batch processing?",
+    "options": [
+      "Randomizing rows to balance CPU load across nodes",
+      "Sorting and routing sharded data deterministically by key",
+      "Encrypting Parquet files before writing to object storage",
+      "Splitting a single SQL query into two REST API calls"
+    ],
+    "answerIndex": 1,
+    "explanation": "Unlike card shuffling, a batch shuffle produces a deterministic sorted order across shards for joins and grouping. <strong>Architect's Takeaway:</strong> Shuffle cost dominates many big-data job runtimes."
   }
 ];

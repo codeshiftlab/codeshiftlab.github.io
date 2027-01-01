@@ -1432,5 +1432,145 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "Per-shard consensus logs scale independently for single-shard operations, while cross-shard snapshots/serializable txns require extra coordination (e.g., 2PC/TrueTime). <strong>Architect's Takeaway:</strong> Keep hot transactions single-shard whenever possible."
+  },
+  {
+    "id": "ddia_c11_v1",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "An e-commerce batch job fails 95% through a 3-hour run because one reducer task hit a preempted spot VM. What happens in Spark vs. naive custom scripts?",
+    "options": [
+      "Spark reruns lost partitions; script restarts",
+      "Spark wipes all HDFS input shards and aborts cleanly",
+      "Spark promotes an S3 observer to replace the reducer",
+      "Naive script automatically saves lineage checkpoints"
+    ],
+    "answerIndex": 0,
+    "explanation": "Spark tracks DAG lineage to recompute only the affected partition/task, avoiding wasting 3 hours of completed parallel work. <strong>Architect's Takeaway:</strong> Fine-grained retry is what makes spot instances viable."
+  },
+  {
+    "id": "ddia_c11_v2",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "In a petabyte sort-merge join keyed by user_id, 99 reducers finish in 2 minutes while 1 reducer runs for 2 hours. What is the likeliest cause?",
+    "options": [
+      "NameNode ran out of 4 KB ext4 inodes on the worker",
+      "Key skew routed huge traffic (e.g., null) to 1 task",
+      "Secondary sort reversed the user profile record order",
+      "MapReduce skipped the implicit sort stage on that key"
+    ],
+    "answerIndex": 1,
+    "explanation": "Hash partitioning sends every record with the same key (like null or a viral celebrity) to one reducer, creating severe stragglers. <strong>Architect's Takeaway:</strong> Fix skew via salting, broadcast joins, or splitting hot keys."
+  },
+  {
+    "id": "ddia_c11_v3",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "Why does calling an internal search/recommendation store via a 'hybrid' model (like LinkedIn Venice) beat pure bulk-swap alone?",
+    "options": [
+      "It eliminates the need for any Kafka or batch storage",
+      "It disables all-or-nothing atomicity for faster loads",
+      "It blends atomic batch swaps with incremental updates",
+      "It runs PageRank inside the browser using WebAssembly"
+    ],
+    "answerIndex": 2,
+    "explanation": "Pure bulk-swap refreshes datasets atomically but lags between runs; hybrid stores accept both full batch bootstraps and streaming updates. <strong>Architect's Takeaway:</strong> Use hybrid ingestion when you need both rebuilds and freshness."
+  },
+  {
+    "id": "ddia_c11_v4",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "Your team writes 100 MB of batch output to S3 and calls list on s3://bucket/out/2025/04/01 after deleting all child objects. What happens?",
+    "options": [
+      "S3 returns an empty directory inode with 0 bytes",
+      "S3 throws a POSIX ENOTEMPTY filesystem exception",
+      "S3 automatically recreates a backup snapshot folder",
+      "Prefix vanishes without a zero-byte marker"
+    ],
+    "answerIndex": 3,
+    "explanation": "Object stores have no empty directories; deleting all keys under a prefix removes it from listings unless a placeholder object exists. <strong>Architect's Takeaway:</strong> Never depend on empty folder existence in S3-based DAG triggers."
+  },
+  {
+    "id": "ddia_c11_v5",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "How does a framework like Daft accelerate mixed laptop-to-cluster DataFrame workflows without heavy serialization copies?",
+    "options": [
+      "Shares Apache Arrow across client and server",
+      "Serializes every DataFrame row to JSON over HTTP/1.1",
+      "Runs a local HDFS NameNode inside every Jupyter cell",
+      "Forces all computation onto a single Pandas thread"
+    ],
+    "answerIndex": 0,
+    "explanation": "Apache Arrow gives a unified columnar memory layout shared seamlessly between local and distributed execution. <strong>Architect's Takeaway:</strong> Zero-copy columnar standards shrink the dev-to-cluster gap."
+  },
+  {
+    "id": "ddia_c11_v6",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "Why is optimal cluster scheduling for hundreds of multi-resource batch jobs solved with heuristics (FIFO/DRF/bin-packing) instead of exact optimization?",
+    "options": [
+      "Schedulers lack access to etcd cluster CPU metadata",
+      "Exact optimal allocation is NP-hard and too slow",
+      "Kubernetes forbids running more than one scheduler",
+      "Linux cgroups cannot limit both memory and CPU"
+    ],
+    "answerIndex": 1,
+    "explanation": "Multi-dimensional resource packing across arriving jobs is NP-hard, so schedulers use fast heuristics balancing fairness and utilization. <strong>Architect's Takeaway:</strong> Good-enough fast scheduling beats theoretically optimal delays."
+  },
+  {
+    "id": "ddia_c11_v7",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "Which data governance shift lets product teams own their own batch ETL pipelines safely rather than bottlenecking one central data team?",
+    "options": [
+      "Allowing direct ad hoc writes to production OLTP DBs",
+      "Disabling schema checks inside Parquet lakehouse files",
+      "Data mesh and data contracts with shared SQL engines",
+      "Replacing Airflow DAGs with manual SSH cron scripts"
+    ],
+    "answerIndex": 2,
+    "explanation": "Data mesh, data contracts, and unified SQL engines (SparkSQL, Trino, DuckDB) standardize safe publishing across teams. <strong>Architect's Takeaway:</strong> Clear contracts scale organizational data pipelines safely."
+  },
+  {
+    "id": "ddia_c11_v8",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "Why does a 1-byte correction in an input file often hurt efficiency in pure batch pipelines?",
+    "options": [
+      "Object stores refuse to overwrite files under 1 KB",
+      "Sorting algorithms fail on single-byte differences",
+      "MapReduce corrupts Parquet dictionary headers",
+      "Jobs typically reprocess the entire bounded input"
+    ],
+    "answerIndex": 3,
+    "explanation": "Classic batch treats the whole dataset as one immutable input and recomputes from scratch; stream processing (Ch. 12) handles incremental deltas. <strong>Architect's Takeaway:</strong> Partition by date or move to streaming when delta cost dominates."
+  },
+  {
+    "id": "ddia_c11_v9",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "In a large batch pipeline, how does the 'BSP / Pregel' model execute iterative graph algorithms like PageRank?",
+    "options": [
+      "Rounds propagate state along edges until convergence",
+      "Loads the whole graph into one single-threaded dict",
+      "Converts edges into REST calls inside an Airflow DAG",
+      "Deletes visited vertices from HDFS after every hop"
+    ],
+    "answerIndex": 0,
+    "explanation": "Bulk synchronous parallel (BSP / Pregel) iteratively passes messages between adjacent vertices in supersteps (Giraph, GraphX, Gelly). <strong>Architect's Takeaway:</strong> Use graph-native batch models instead of deeply nested SQL self-joins."
+  },
+  {
+    "id": "ddia_c11_v10",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Very Hard",
+    "question": "Why do specialized AI batch frameworks like Ray, Flyte, and Kubeflow complement traditional SQL/Spark engines for LLM training?",
+    "options": [
+      "SQL engines cannot read Parquet files stored on S3",
+      "They handle GPUs, multimodal prep, and PyTorch flows",
+      "They eliminate the need for object storage durability",
+      "They replace Ethernet with ISDN circuit switching"
+    ],
+    "answerIndex": 1,
+    "explanation": "LLM prep/training mixes HTML cleaning, dedup, tokenization, embeddings, GPU scheduling, and PyTorch/XGBoost integrations. <strong>Architect's Takeaway:</strong> Match your orchestrator to compute shape (SQL vs. GPU/AI)."
   }
 ];

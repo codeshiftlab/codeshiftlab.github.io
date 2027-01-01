@@ -1451,5 +1451,146 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 1,
     "explanation": "Standard consensus may decide any proposed value; atomic commit must abort if even one participant voted to abort (and adds nontriviality). <strong>Architect's Takeaway:</strong> Despite that twist, both problems are equivalent."
+  },
+  {
+    "id": "ddia_c11_h1",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "Why is writing directly from 1,000 parallel batch tasks into a live production database via its client SDK a bad pattern?",
+    "options": [
+      "Overloads live DB and breaks all-or-nothing atomicity",
+      "Batch engines cannot open outbound TCP connections",
+      "Client SDKs refuse to serialize JSON strings over TLS",
+      "Live databases reject writes from Parquet input jobs"
+    ],
+    "answerIndex": 0,
+    "explanation": "Per-record RPCs are slow, high parallelism spikes live latency, and external side effects leak partial/duplicate data on task retry. <strong>Architect's Takeaway:</strong> Use a streaming buffer or bulk SST import instead."
+  },
+  {
+    "id": "ddia_c11_h2",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "Look at the Kafka serving diagram. What problem does Kafka NOT solve by itself without a completion marker?",
+    "options": [
+      "Buffering bursty batch write throughput safely",
+      "Preventing partial job outputs from being visible",
+      "Fanning one batch dataset to multiple consumers",
+      "Providing a DMZ security boundary before prod DBs"
+    ],
+    "answerIndex": 1,
+    "svg": "<svg viewBox=\"0 0 600 115\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Batch output flowing through Kafka buffer with job-done marker into live store\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"115\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"18\" y=\"34\" width=\"120\" height=\"46\" rx=\"5\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"78\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#003366\">Batch Job</text>\n  <text x=\"78\" y=\"69\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"8\" fill=\"#5d584f\">1,000 workers</text>\n  <line x1=\"138\" y1=\"57\" x2=\"188\" y2=\"57\" stroke=\"#003366\" stroke-width=\"1.8\"/>\n  <rect x=\"190\" y=\"34\" width=\"160\" height=\"46\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"270\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#b45309\">Kafka Topic (DMZ)</text>\n  <text x=\"270\" y=\"69\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"8\" fill=\"#5d584f\">sequential buffer + DONE</text>\n  <line x1=\"350\" y1=\"57\" x2=\"400\" y2=\"57\" stroke=\"#1c5b2a\" stroke-width=\"1.8\"/>\n  <rect x=\"402\" y=\"34\" width=\"180\" height=\"46\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"492\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#1c5b2a\">Search / OLAP Store</text>\n  <text x=\"492\" y=\"69\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"8\" fill=\"#5d584f\">hidden until DONE arrives</text>\n</svg>",
+    "explanation": "Kafka buffers writes, fans out, and isolates networks, but consumers must still hide incoming rows until a DONE notification arrives. <strong>Architect's Takeaway:</strong> Treat batch-to-stream loads like uncommitted transactions until commit."
+  },
+  {
+    "id": "ddia_c11_h3",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "Why is renaming a 'directory' of 50,000 Parquet files inside S3 via a FUSE mount dangerous for batch pipelines?",
+    "options": [
+      "FUSE compresses every Parquet file down to raw CSV",
+      "S3 only allows one rename operation per AWS account",
+      "Copy+delete rename is non-atomic and tears views",
+      "FUSE automatically moves data into glacier cold tier"
+    ],
+    "answerIndex": 2,
+    "explanation": "Object stores lack atomic folder renames; failing mid-rename leaves readers seeing a torn mix of old and new files. <strong>Architect's Takeaway:</strong> Commit new batch versions via atomic manifest/catalog swaps (Iceberg)."
+  },
+  {
+    "id": "ddia_c11_h4",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "In a sort-merge join, why must mapper and reducer functions be free of hidden external mutable state?",
+    "options": [
+      "Stateful callbacks break Parquet dictionary encoding",
+      "JVM garbage collectors crash on mutable hash maps",
+      "S3 forbids running stateful code on spot instances",
+      "Task retries must yield the exact same output"
+    ],
+    "answerIndex": 3,
+    "explanation": "Pure functions depend solely on explicit inputs, allowing safe parallel execution and idempotent task retries on preemption. <strong>Architect's Takeaway:</strong> Functional purity underpins distributed fault tolerance."
+  },
+  {
+    "id": "ddia_c11_h5",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "What trade-off comes with building an entire RocksDB SST dataset offline inside a batch job and bulk-importing it?",
+    "options": [
+      "Fast atomic swap, but incremental updates are harder",
+      "Tiny memory use, but live reads stall for hours",
+      "Zero storage cost, but data loses durability on boot",
+      "Easy row updates, but breaks all-or-nothing swaps"
+    ],
+    "answerIndex": 0,
+    "explanation": "Bulk-loading prebuilt SST files avoids live write spikes and swaps atomically, though ongoing mutations need a hybrid store (like Venice). <strong>Architect's Takeaway:</strong> Combine bulk bootstrap with stream updates when freshness matters."
+  },
+  {
+    "id": "ddia_c11_h6",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "Why does a MapReduce job need two chained jobs to first count URL hits and then rank the top URLs by hit count?",
+    "options": [
+      "Reducers cannot output integer counters directly",
+      "Each job sorts once; ranking needs a new key",
+      "Mappers are limited to emitting one record per file",
+      "HDFS blocks expire after one single shuffle pass"
+    ],
+    "answerIndex": 1,
+    "explanation": "Job 1 sorts by URL to count occurrences; Job 2 sorts by count (descending) to rank them, mirroring the two Unix sort commands. <strong>Architect's Takeaway:</strong> Dataflow engines remove multi-job HDFS barriers between stages."
+  },
+  {
+    "id": "ddia_c11_h7",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "When is choosing a cloud data warehouse over Spark/Flink usually a worse fit?",
+    "options": [
+      "Running interactive SQL rollups over Parquet tables",
+      "Joining two star-schema tables with cost optimization",
+      "Heavy row-by-row logic or multimodal AI/graph jobs",
+      "Exporting pre-aggregated cubes to Looker or Tableau"
+    ],
+    "answerIndex": 2,
+    "explanation": "Columnar cloud warehouses struggle with row-by-row UDFs, iterative graphs, and multimodal AI data, and cost more on huge batch runs. <strong>Architect's Takeaway:</strong> Use Spark/Flink/Ray when SQL or columnar layout fights the problem."
+  },
+  {
+    "id": "ddia_c11_h8",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "How does a dataflow scheduler optimize producer-consumer tasks connected by an explicit DAG?",
+    "options": [
+      "It disables backpressure so producers never slow down",
+      "It writes every intermediate row to ZooKeeper RAM",
+      "It forces every task onto a distinct availability zone",
+      "It co-locates them to exchange data via shared memory"
+    ],
+    "answerIndex": 3,
+    "explanation": "Knowing the full DAG lets the scheduler place consumers next to producers and pipeline output as soon as chunks are ready. <strong>Architect's Takeaway:</strong> Explicit dataflow graphs unlock locality and pipelining."
+  },
+  {
+    "id": "ddia_c11_h9",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "How does erasure coding (e.g., Reed-Solomon) differ from 3x replication in a distributed filesystem?",
+    "options": [
+      "Recovers faults via parity with less storage overhead",
+      "Uses zero CPU when reconstructing a failed disk block",
+      "Requires specialized Fibre Channel NAS appliances",
+      "Prevents network partitions inside datacenter racks"
+    ],
+    "answerIndex": 0,
+    "explanation": "Erasure coding stores parity chunks across nodes so lost data can be rebuilt at lower raw disk cost than keeping 3 full replicas. <strong>Architect's Takeaway:</strong> Trade modest CPU/network rebuild cost for large storage savings."
+  },
+  {
+    "id": "ddia_c11_h10",
+    "topic": "Ch. 11: Batch Processing",
+    "grade": "Hard",
+    "question": "Why are 'batch workflows' (Airflow) fundamentally different from 'durable execution workflows' (Temporal)?",
+    "options": [
+      "Airflow runs only single-node shell scripts locally",
+      "Airflow moves files; Temporal chains RPC steps",
+      "Temporal replaces HDFS with S3 prefix listings",
+      "Airflow prohibits retrying any failed pipeline task"
+    ],
+    "answerIndex": 1,
+    "explanation": "Batch DAGs move bulk datasets between jobs without external RPC side effects; durable execution orchestrates stateful RPC sequences. <strong>Architect's Takeaway:</strong> Pick Airflow/Dagster for data pipelines and Temporal for service sagas."
   }
 ];

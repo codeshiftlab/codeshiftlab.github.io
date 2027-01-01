@@ -10,10 +10,10 @@ window.QUIZ_CONFIG = {
   guideTab: {
     desktopLabel: "Study Guide",
     mobileLabel: "Guide",
-    subLabel: "Ch. 1–10 of 14 · Live",
+    subLabel: "Ch. 1–11 of 14 · Live",
     heading: "DDIA 2nd Edition Study Guide",
-    intro: "Chapters 1–10 live. Notes, trade-off tables, visual diagrams, and self-checks.",
-    searchPlaceholder: "Search OLTP, LSM, replication, sharding, ACID, MVCC, NTP, fencing, linearizability, CAP, HLC, Raft, Paxos, etcd..."
+    intro: "Chapters 1–11 live. Notes, trade-off tables, visual diagrams, and self-checks.",
+    searchPlaceholder: "Search OLTP, LSM, replication, ACID, fencing, Raft, HDFS, S3, Spark, Flink, shuffle, Iceberg, Ray..."
   },
 
   stages: [
@@ -33,7 +33,8 @@ window.QUIZ_CONFIG = {
     "Ch. 7: Sharding",
     "Ch. 8: Transactions",
     "Ch. 9: Trouble with Distributed Systems",
-    "Ch. 10: Consistency & Consensus"
+    "Ch. 10: Consistency & Consensus",
+    "Ch. 11: Batch Processing"
   ],
 
   chapterNames: {
@@ -46,7 +47,8 @@ window.QUIZ_CONFIG = {
     7: "Sharding",
     8: "Transactions",
     9: "The Trouble with Distributed Systems",
-    10: "Consistency and Consensus"
+    10: "Consistency and Consensus",
+    11: "Batch Processing"
   },
 
   mockExam: {
@@ -55,14 +57,14 @@ window.QUIZ_CONFIG = {
     mobileBtnLabel: "Mock 40Q",
     badge: "ARCHITECTURE REVIEW",
     title: "DDIA 2nd Ed Timed Review",
-    description: "Mixed timed review drawn across all published chapters (Ch. 1–10) and difficulty stages.",
+    description: "Mixed timed review drawn across all published chapters (Ch. 1–11) and difficulty stages.",
     totalQuestions: 40,
     durationMinutes: 45,
     passingPercent: 80,
     topicQuotas: {}
   },
 
-  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–10",
+  footerText: "CodeShift Lab · DDIA 2nd Edition · Ch. 1–11",
   tipLabel: "Architect's Takeaway",
   explanationTitle: "Deep Reasoning & Trade-Off Analysis",
   defaultStage: 1

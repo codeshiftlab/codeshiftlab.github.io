@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 11: Batch Processing &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 11</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=11">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 11;
+    window.CHAPTER_META = {
+      titleHtml: 'Batch <span class="accent">Processing</span>',
+      intro: "Online vs. offline throughput systems, human fault tolerance, classic Unix pipelines vs. external sorting, distributed filesystems (HDFS) vs. cloud object stores (S3), Kubernetes/YARN orchestration and DAG schedulers (Airflow, Dagster, Prefect), MapReduce vs. modern dataflow engines (Spark, Flink), shuffling and sort-merge joins with secondary sort, SQL/DataFrame convergence, ETL/lakehouse/ML/LLM use cases, and safely serving derived outputs.",
+      prevHref: "ch10-consistency-and-consensus.html",
+      prevLabel: "Chapter 10: Consistency & Consensus",
+      appendixTitle: "Chapter 11 Quick Reference: Batch Pipeline &amp; Storage Matrix",
+      appendixLead: "Choose the right storage layer, execution engine, and serving pattern for bounded bulk workloads.",
+      appendixHtml: `
+        <h4>1. Execution &amp; Storage Quick Matrix</h4>
+        <table class="guide-table">
+          <tr><th>Layer</th><th>Classic Option</th><th>Modern Default</th><th>Key Win</th></tr>
+          <tr><td><strong>Storage</strong></td><td>HDFS (128 MB blocks)</td><td>S3 + Iceberg / Parquet</td><td>Independent compute/storage scaling</td></tr>
+          <tr><td><strong>Engine</strong></td><td>Hadoop MapReduce</td><td>Spark / Flink / Trino / Daft</td><td>In-memory DAG, fused ops, no DFS barrier</td></tr>
+          <tr><td><strong>Workflow DAG</strong></td><td>Oozie / Azkaban</td><td>Airflow / Dagster / Prefect</td><td>Cross-tool dependency scheduling</td></tr>
+          <tr><td><strong>LLM / AI Batch</strong></td><td>Custom scripts</td><td>Ray / Flyte / Kubeflow</td><td>GPU scheduling &amp; multimodal prep</td></tr>
+          <tr><td><strong>Serving Output</strong></td><td>Direct DB RPCs (unsafe)</td><td>Kafka buffer or SST bulk swap</td><td>Protects live OLTP + atomic publish</td></tr>
+        </table>
+
+        <h4>2. Classic Unix Batch One-Liner</h4>
+        <pre><code># Top 5 requested URLs (bounded RAM via external mergesort):
+awk '{print $7}' /var/log/nginx/access.log | sort | uniq -c | sort -rn | head -n 5
+
+# Inspect S3 prefix listing behavior vs. recursive:
+aws s3 ls s3://my-bucket/2025/04/
+aws s3 ls s3://my-bucket/2025/04/ --recursive</code></pre>
+
+        <div class="guide-tip"><strong>Practical Default:</strong> Keep batch inputs immutable, write derived outputs to a fresh path/snapshot, and never push directly record-by-record into a live OLTP database. Use a throttled streaming buffer with a completion marker or an atomic bulk file swap.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=23"></script>
+  <script src="data/stage1.js?v=16"></script>
+  <script src="data/stage2.js?v=16"></script>
+  <script src="data/stage3.js?v=16"></script>
+  <script src="data/stage4.js?v=16"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>
