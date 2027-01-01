@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 7.2: Safety Preconditions, Soundness &amp; UB &middot; Module 07</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 07</a>
+        <span>&middot;</span>
+        <span>Topic 7.2</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 07 &middot; Topic 7.2 of 7.5 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Safety Preconditions, Soundness &amp; <span class="accent">UB</span></h1>
+      <p class="hero-intro">Undefined Behavior is not a predictable crash: it lets LLVM delete earlier safety checks and miscompile reachable paths. Here we cover the Golden Rule of Rust soundness, the three shapes of sound APIs, universal pointer preconditions (alignment on x86_64, provenance, <code>isize::MAX</code>, aliasing, overlap), and a complete <code>MySlice&lt;'a, T&gt;</code> proof.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 7.2</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>UB &amp; Time-Traveling Optimizations</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>3 Shapes of Sound Rust</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Universal Pointer Preconditions</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Full Proof: MySlice&lt;'a, T&gt;</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Undefined Behavior &amp; Time-Traveling Optimizations</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>Golden Rule of Rust:</strong> Safe code must <strong>never</strong> be able to cause Undefined Behavior. If any safe API can trigger UB under any combination of inputs or thread interleavings, that API is <strong>unsound</strong>.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> DO NOT RUN: How LLVM deletes a late null check</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">unsafe fn read_with_late_check(ptr: *const i32) -&gt; Option&lt;i32&gt; {
+    // 1. Dereferencing `ptr` tells LLVM: "`ptr` MUST be non-null and valid!"
+    let val = *ptr;
+
+    // 2. Because `*ptr` already happened, LLVM proves `ptr.is_null()` is ALWAYS
+    //    false and DELETES this branch completely in release builds!
+    if ptr.is_null() {
+        return None;
+    }
+    Some(val)
+}</code></pre>
+      </div>
+
+      <p>Because LLVM assumes UB never happens on any reachable path, an unconditional dereference lets optimizations appear to <strong>travel backward in time</strong> and erase safety checks that depend on the same pointer.</p>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. The 3 Shapes of Sound Rust</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-shapes">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: 3 Shapes of Sound APIs</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Purely Safe</button>
+          <button type="button" class="stepper-btn" role="tab">2. Purely Unsafe</button>
+          <button type="button" class="stepper-btn" role="tab">3. Safe Wrapper</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Shape 1 is purely safe: safe signature and safe implementation guaranteed sound">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#185227">SHAPE 1: PURELY SAFE</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="36" y="85" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">pub fn add(a: i32, b: i32) -&gt; i32</text>
+              <text x="36" y="105" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">Safe signature + safe body</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">Compiler proves soundness automatically</text>
+            </svg>
+            <div class="stepper-caption"><strong>Default choice:</strong> Stay here whenever safe Rust expresses your algorithm cleanly.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Shape 2 is purely unsafe: caller must satisfy documented # Safety preconditions">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#85450b">SHAPE 2: PURELY UNSAFE</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="36" y="85" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#ffe1a8">pub unsafe fn get_unchecked(&amp;self, i)</text>
+              <text x="36" y="105" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">Requires explicit # Safety doc section</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#85450b">Caller proves preconditions at call site</text>
+            </svg>
+            <div class="stepper-caption"><strong>Escape hatch:</strong> Expose <code>unsafe fn</code> only when preconditions genuinely cannot be checked or enforced internally.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Shape 3 is safe abstraction over unsafe: safe public API enforces all internal preconditions">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="700" fill="#2c4980">SHAPE 3: SAFE OVER UNSAFE</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="36" y="85" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#a8e6b8">pub fn split_at_mut(&amp;mut self, mid)</text>
+              <text x="36" y="105" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#d9e0ec">assert!(mid &lt;= len); // internal unsafe</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Sound for every possible safe caller</text>
+            </svg>
+            <div class="stepper-caption"><strong>Rust's superpower:</strong> Isolate minimal <code>unsafe</code> inside a tiny module boundary and prove every invariant once.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Safe &#8594; Unsafe &#8594; Safe Wrapper</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Universal Pointer Preconditions</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-preconds">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: 5 Preconditions Checklist</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Alignment</button>
+          <button type="button" class="stepper-btn" role="tab">2. Provenance</button>
+          <button type="button" class="stepper-btn" role="tab">3. Aliasing &amp; Copy</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Alignment is strictly required on all architectures including x86_64; use read_unaligned when unaligned">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#85450b">1. STRICT ALIGNMENT (EVEN ON x86_64)</text>
+              <rect x="24" y="60" width="372" height="64" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="36" y="82" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#7c5222">&amp;T, &amp;mut T, ptr::read need align_of::&lt;T&gt;()</text>
+              <text x="36" y="101" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#5d584f">LLVM can emit aligned SIMD (movaps) fault</text>
+              <text x="36" y="117" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Fix: ptr::read_unaligned / write_unaligned</text>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Hardware tolerance != Rust soundness</text>
+            </svg>
+            <div class="stepper-caption"><strong>Strict everywhere:</strong> Unaligned references or <code>ptr::read</code> are immediate UB on every architecture, including x86/x86_64.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Pointer must stay within one contiguous allocated object, hold provenance, and be at most isize::MAX bytes">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">2. PROVENANCE &amp; isize::MAX</text>
+              <rect x="24" y="60" width="174" height="62" rx="7" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="111" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">Alloc Object A</text>
+              <text x="111" y="102" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#2c6b3f">ptr + offset &lt;= end</text>
+              <rect x="222" y="60" width="174" height="62" rx="7" fill="#fdf2f2" stroke="#b43a32"/>
+              <text x="309" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#8b251e">Alloc Object B</text>
+              <text x="309" y="102" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#8b251e">Stepping here is UB!</text>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Total bytes &lt;= isize::MAX</text>
+            </svg>
+            <div class="stepper-caption"><strong>Single allocation rule:</strong> Same OS memory page is not enough; provenance forbids stepping from one object into a neighbor.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Initialization, aliasing exclusivity, and copy vs copy_nonoverlapping rules">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#185227">3. INIT, ALIASING &amp; OVERLAP</text>
+              <rect x="24" y="56" width="372" height="78" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="36" y="75" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">Init: valid bit pattern (else MaybeUninit)</text>
+              <text x="36" y="94" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">Alias: &amp;mut exclusive; &amp; immutable</text>
+              <text x="36" y="113" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c4980">copy_nonoverlapping = memcpy (no overlap)</text>
+              <text x="36" y="128" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c4980">ptr::copy = memmove (overlap allowed)</text>
+              <text x="210" y="153" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#5d584f">Verify all 5 before writing unsafe {}</text>
+            </svg>
+            <div class="stepper-caption"><strong>Copy safety:</strong> Use <code>ptr::copy_nonoverlapping</code> only when ranges are strictly disjoint; otherwise use <code>ptr::copy</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Align &#183; Provenance &#183; Overlap</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Safe unaligned read from guaranteed unaligned pointer (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">#[repr(align(4))]
+struct AlignedBuf([u8; 5]);
+
+fn main() {
+    let raw = AlignedBuf([0xFF, 0x04, 0x03, 0x02, 0x01]);
+    let p = raw.0[1..].as_ptr() as *const u32;
+    // SAFETY: `raw.0[1..]` holds 4 initialized bytes in one stack object;
+    // `read_unaligned` does not require `align_of::<u32>()` alignment.
+    let val = unsafe { std::ptr::read_unaligned(p) };
+    println!("val=0x{val:08x}, is_aligned={}", p.is_aligned());
+}</code></pre>
+        <div class="code-output">val=0x01020304, is_aligned=false</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Complete Soundness Proof: <code>MySlice&lt;'a, T&gt;</code></h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="plain-anchor"><strong>Why every piece matters:</strong> <code>PhantomData&lt;&amp;'a T&gt;</code> ties the slice's lifetime to its backing buffer (and inherits variance + <code>Send</code>/<code>Sync</code> semantics); <code>from_raw_parts</code> lists every <code># Safety</code> precondition (including <code>len == 0</code> alignment and <code>isize::MAX</code>); and <code>get</code> justifies each invariant inside its <code>// SAFETY:</code> comment.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Complete runnable MySlice&lt;'a, T&gt; (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomData;
+use std::mem;
+
+pub struct MySlice&lt;'a, T&gt; {
+    ptr: *const T,
+    len: usize,
+    _marker: PhantomData&lt;&amp;'a T&gt;,
+}
+
+impl&lt;'a, T&gt; MySlice&lt;'a, T&gt; {
+    /// # Safety
+    /// - `ptr` is non-null and aligned to `align_of::<T>()` (even when `len == 0`).
+    /// - `ptr` is valid for reads of `len * size_of::<T>()` bytes within a single
+    ///   contiguous allocated object for the entire lifetime `'a`.
+    /// - All `len` elements are initialized values of type `T`.
+    /// - `len * size_of::<T>() <= isize::MAX as usize`.
+    /// - The memory is not mutated for the duration of `'a` (unless inside `UnsafeCell`).
+    pub unsafe fn from_raw_parts(ptr: *const T, len: usize) -&gt; Self {
+        debug_assert!(!ptr.is_null());
+        debug_assert!(len.saturating_mul(mem::size_of::&lt;T&gt;()) &lt;= isize::MAX as usize);
+        Self { ptr, len, _marker: PhantomData }
+    }
+
+    pub fn len(&amp;self) -&gt; usize { self.len }
+    pub fn is_empty(&amp;self) -&gt; bool { self.len == 0 }
+
+    pub fn get(&amp;self, index: usize) -&gt; Option&lt;&amp;'a T&gt; {
+        if index &lt; self.len {
+            // SAFETY:
+            // 1. `index < self.len` keeps the offset inside the single allocated object
+            //    with `index * size_of::<T>() <= isize::MAX`.
+            // 2. By invariant, `self.ptr.add(index)` is non-null, aligned, and initialized for `'a`.
+            // 3. Only shared `&'a T` references are created, preserving aliasing rules.
+            unsafe { Some(&amp;*self.ptr.add(index)) }
+        } else {
+            None
+        }
+    }
+}
+
+fn main() {
+    let data = [10, 20, 30];
+    // SAFETY: `data` has 3 initialized `i32`s in one stack object for `slice`'s lifetime.
+    let slice = unsafe { MySlice::from_raw_parts(data.as_ptr(), data.len()) };
+    println!("len={}, get(1)={:?}, get(5)={:?}",
+        slice.len(), slice.get(1), slice.get(5));
+}</code></pre>
+        <div class="code-output">len=3, get(1)=Some(20), get(5)=None</div>
+      </div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What is the Golden Rule of Rust soundness?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Safe code must <strong>never</strong> be able to cause Undefined Behavior under any combination of inputs or thread interleavings.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why isn't x86_64 hardware tolerance enough to create an unaligned <code>&amp;u32</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">LLVM assumes Rust references and <code>ptr::read</code> are strictly aligned and may emit aligned SIMD instructions (like <code>movaps</code>) or misoptimize tags.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What is the difference between <code>ptr::copy_nonoverlapping</code> and <code>ptr::copy</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>copy_nonoverlapping</code> matches C's <code>memcpy</code> (disjoint ranges only); <code>ptr::copy</code> matches <code>memmove</code> (overlapping ranges allowed).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Must <code>ptr</code> in <code>MySlice::from_raw_parts</code> still be non-null and aligned when <code>len == 0</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Yes. Rust's reference and slice invariants require non-null, aligned pointers even for zero-length slices (use <code>NonNull::dangling()</code> if needed).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; LLVM &amp; UB</div>
+        <div class="ex-q">Why can LLVM delete <code>if ptr.is_null()</code> when it appears <em>after</em> <code>*ptr</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Null checks are slow.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Release disables if.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>UB is assumed absent.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Pointers never null.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Dereferencing <code>*ptr</code> tells LLVM that <code>ptr</code> cannot be null on any valid execution path, so the later branch becomes dead code.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Unsoundness</div>
+        <div class="ex-q">What makes a public safe Rust API <strong>unsound</strong>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Safe callers hit UB.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>It uses unsafe code.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>It can return None.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>It panics on OOM.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Using <code>unsafe</code> internally is fine when preconditions are strictly enforced; an API is unsound only if safe code can trigger UB.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Sound Shapes</div>
+        <div class="ex-q">Which architectural shape describes <code>slice::split_at_mut</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Purely unsafe fn.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Purely safe code.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Extern C wrapper.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Safe over unsafe.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>split_at_mut</code> exposes a safe signature while checking <code>mid &lt;= len</code> before constructing two disjoint mutable slices internally.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Alignment</div>
+        <div class="ex-q">Why is creating <code>&amp;u32</code> at an unaligned address UB even on x86_64?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>x86 lacks u32 ops.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>LLVM assumes aligned.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Rust panics on read.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Clippy forbids refs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Rust references carry strict alignment invariants; LLVM may emit aligned SIMD loads (<code>movaps</code>) that fault or misoptimize.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Unaligned Load</div>
+        <div class="ex-q">Which function safely reads a <code>u32</code> from a guaranteed unaligned byte pointer?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>ptr::read_unaligned</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>ptr::read_volatile</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>mem::transmute_copy</code></span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>ptr::from_exposed</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>std::ptr::read_unaligned</code> (and <code>write_unaligned</code>) removes the <code>align_of::&lt;T&gt;()</code> requirement while still needing initialized, valid bytes.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Offset Limit</div>
+        <div class="ex-q">What is the maximum byte size of a single allocation or <code>ptr::add</code> offset?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>u32::MAX</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>usize::MAX</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>i32::MAX</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>isize::MAX</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Allocations and pointer arithmetic offsets in Rust cannot exceed <code>isize::MAX</code> bytes (matching LLVM's signed offset model).</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Overlapping Copy</div>
+        <div class="ex-q">Which function is sound when source and destination byte ranges may overlap?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>ptr::copy_nonoverlapping</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>ptr::copy</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>ptr::read</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>ptr::swap</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>ptr::copy</code> has C <code>memmove</code> semantics and handles overlapping buffers safely.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Slice Lifetime Marker</div>
+        <div class="ex-q">In <code>MySlice&lt;'a, T&gt;</code>, what role does <code>PhantomData&lt;&amp;'a T&gt;</code> play?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Allocates heap space.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Checks null at run.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Ties ptr to 'a life.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Adds Send + Sync.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>PhantomData&lt;&amp;'a T&gt;</code> is zero-sized and tells the borrow checker to tie <code>MySlice</code> to the backing allocation's lifetime <code>'a</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-understanding-unsafe.html">&larr; Topic 7.1: Understanding Unsafe</a>
+      <a href="index.html">Module 07 Hub (2/5 Live)</a>
+      <a href="index.html">Next: Topic 7.3 (MaybeUninit) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help systems, Java, and C++ engineers write explicit # Safety contracts, eliminate UB assumptions, and wrap raw pointers in sound APIs.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

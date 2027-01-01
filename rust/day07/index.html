@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Module 07: Unsafe Deep Dive, MaybeUninit, Pin &amp; FFI &middot; CodeShift Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+  <style>
+    .topic-list { display: flex; flex-direction: column; gap: 15px; }
+    .topic-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 20px 24px;
+      box-shadow: 0 2px 10px rgba(39, 37, 34, 0.032);
+    }
+    .topic-card.planned { opacity: 0.78; }
+    .topic-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .topic-num { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue); }
+    .status { font-family: var(--mono); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; }
+    .status.live { background: var(--green-soft); color: var(--green); border-color: rgba(31, 107, 51, 0.28); }
+    .status.next { background: var(--amber-soft); color: var(--amber); border-color: rgba(154, 85, 20, 0.28); }
+    .status.planned { background: var(--bg); color: var(--muted); border-color: var(--border); }
+    .topic-card h2 { margin: 0 0 6px; font-size: 1.32rem; font-weight: 600; color: var(--ink-strong); }
+    .topic-card h2 a { color: inherit; text-decoration: none; }
+    .topic-card h2 a:hover { color: var(--blue); }
+    .topic-card p { margin: 0 0 12px; font-size: 0.96rem; color: var(--muted); }
+    .topic-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .open-btn { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; text-decoration: none; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--blue); background: var(--blue-soft); }
+    .open-btn:hover { border-color: var(--blue); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">&larr; All Modules</a>
+        <span>&middot;</span>
+        <span>Module 07 &middot; 5 Topics</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="../day06/index.html">&larr; Module 06 (7/7)</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 07 &middot; Unsafe Deep Dive &middot; 5 Self-Contained Topics</div>
+      <h1>Unsafe Deep Dive: Contracts, <span class="accent">Pin &amp; FFI</span></h1>
+      <p class="hero-intro">Reasoning formally about soundness when you step outside safe Rust: the 5 <code>unsafe</code> superpowers, safety vs. validity invariants, aliasing and <code>MaybeUninit&lt;T&gt;</code>, <code>UnsafeCell</code> and <code>NonNull</code>, Miri verification, pinning semantics (<code>Pin</code>), and sound C/Python FFI wrappers.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">5 Deep Topics</span>
+        <span class="meta-pill">2 of 5 Live</span>
+        <span class="meta-pill accent">1 Companion Crate</span>
+      </div>
+    </div>
+
+    <div class="topic-list">
+      <article class="topic-card">
+        <div class="topic-top">
+          <span class="topic-num">Topic 7.1</span>
+          <span class="status live">Live &middot; 8 Qs</span>
+        </div>
+        <h2><a href="01-understanding-unsafe.html">Understanding Unsafe: Contracts, Roles &amp; Invariants</a></h2>
+        <p>The 5 superpowers (plus Edition 2024 guardrails), Rice's Theorem &amp; conservative checking, dual roles of unsafe, Validity vs. Safety invariants, aliasing &amp; MaybeUninit&lt;u8&gt;, UnsafeCell&lt;T&gt;, NonNull&lt;T&gt; niche layout, and Miri.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill">4 Self-Checks</span>
+          </div>
+          <a class="open-btn" href="01-understanding-unsafe.html">Read Topic 7.1 &rarr;</a>
+        </div>
+      </article>
+
+      <article class="topic-card">
+        <div class="topic-top">
+          <span class="topic-num">Topic 7.2</span>
+          <span class="status live">Live &middot; 8 Qs</span>
+        </div>
+        <h2><a href="02-safety-preconditions.html">Safety Preconditions, Soundness &amp; Undefined Behavior</a></h2>
+        <p>Time-traveling LLVM UB optimizations, the Golden Rule of soundness, 3 shapes of sound Rust, strict alignment (x86_64 + read_unaligned), provenance &amp; isize::MAX, overlap rules, and MySlice&lt;'a, T&gt; proof.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill">4 Self-Checks</span>
+          </div>
+          <a class="open-btn" href="02-safety-preconditions.html">Read Topic 7.2 &rarr;</a>
+        </div>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 7.3</span>
+          <span class="status next">Next Up</span>
+        </div>
+        <h2>Memory Lifecycle &amp; <code>MaybeUninit&lt;T&gt;</code></h2>
+        <p>Partial initialization, <code>ManuallyDrop</code>, panic-safe drop guards, and sound buffer construction.</p>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 7.4</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>Pinning in Depth (<code>Pin</code> &amp; <code>Unpin</code>)</h2>
+        <p>Self-referential structs, structural pinning vs. non-structural fields, <code>pin!</code>, and async state machines.</p>
+      </article>
+
+      <article class="topic-card planned">
+        <div class="topic-top">
+          <span class="topic-num">Topic 7.5</span>
+          <span class="status planned">Planned</span>
+        </div>
+        <h2>FFI &amp; Language Interop</h2>
+        <p><code>#[repr(C)]</code> layouts, <code>unsafe extern "C"</code>, unwinding boundaries, opaque handles, and safe Rust wrappers.</p>
+      </article>
+    </div>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
