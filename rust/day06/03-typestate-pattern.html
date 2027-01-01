@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 6.3: The Typestate Pattern &middot; Module 06</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 06</a>
+        <span>&middot;</span>
+        <span>Topic 6.3</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 06 &middot; Topic 6.3 of 6.7 &middot; Full Self-Contained Walkthrough</div>
+      <h1>The <span class="accent">Typestate</span> Pattern</h1>
+      <p class="hero-intro">Compile-time state machines with zero runtime checks: sealing state marker traits with private <code>mod sealed { pub trait Sealed {} }</code> to block <code>Post&lt;String&gt;</code>, zero-sized marker types with <code>PhantomData&lt;S&gt;</code>, sharing cross-state methods in one <code>impl&lt;S: PostState&gt; Post&lt;S&gt;</code> block, recovering ownership on fallible transitions via <code>Result&lt;Next, (Self, Err)&gt;</code>, and eliminating stale-state bugs through consuming <code>self</code> moves.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 6.3</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Visualizing Post&lt;S&gt; Transitions</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Sealing States &amp; Fallible Recovery</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Shared vs. State-Specific Methods</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Compile-Time Stale-State Prevention</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Encoding States Directly Into Types</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Instead of checking <code>if self.state != State::Published { return Err(...); }</code> at runtime, typestate encodes the current state as a generic type parameter <strong><code>Post&lt;S&gt;</code></strong> so invalid calls literally fail to compile.</div>
+
+      <div class="svg-stepper" id="stepper-typestate-fsm">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Post&lt;S&gt; State Machine</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Draft</button>
+          <button type="button" class="stepper-btn" role="tab">2. UnderReview</button>
+          <button type="button" class="stepper-btn" role="tab">3. Published</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Post&lt;Draft&gt; allows add_text and request_review while rejecting content() at compile time">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">STATE 1: Post&lt;Draft&gt;</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">OK:  new(), add_text(), request_review()</text>
+              <text x="38" y="105" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">ERR: content() does not exist on Draft!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">Shared: id() &amp; word_count() work in ALL states</text>
+            </svg>
+            <div class="stepper-caption"><strong>Draft state:</strong> Mutable editing is allowed; calling <code>content()</code> is rejected by the compiler before the program runs.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Post&lt;UnderReview&gt; allows approve() or reject() while rejecting add_text() at compile time">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">STATE 2: Post&lt;UnderReview&gt;</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">OK:  approve() &#8594; Published &#183; reject() &#8594; Draft</text>
+              <text x="38" y="105" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">ERR: add_text() locked during review!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Consuming self moves out of UnderReview</text>
+            </svg>
+            <div class="stepper-caption"><strong>UnderReview state:</strong> Content is frozen during review; only <code>approve(self)</code> or <code>reject(self)</code> can advance or return it.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Post&lt;Published&gt; exposes content() and the prior review binding is moved and invalidated">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">STATE 3: Post&lt;Published&gt;</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">let published = review.approve();</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ff9e9e">// review.reject(); // use of moved value!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">content(&amp;self) unlocked &#183; zero stale bindings</text>
+            </svg>
+            <div class="stepper-caption"><strong>Published state:</strong> Because <code>approve(self)</code> consumed <code>review</code>, calling <code>review.reject()</code> afterward is a compile-time move error.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Draft &#8594; UnderReview &#8594; Published</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Sealing the State Trait &amp; Fallible Transitions</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>An unconstrained <code>struct Post&lt;S&gt;</code> lets callers build nonsense types like <code>Post&lt;String&gt;</code>, and an unsealed public trait lets external crates invent rogue states. Adding a private <strong><code>sealed::Sealed</code></strong> supertrait locks the valid state set strictly inside your module.</p>
+
+      <div class="svg-stepper" id="stepper-sealed-fallible">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Sealing, ZSTs &amp; Ownership Recovery</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. sealed::Sealed</button>
+          <button type="button" class="stepper-btn" role="tab">2. 0-Byte ZST</button>
+          <button type="button" class="stepper-btn" role="tab">3. Err((self, e))</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Private mod sealed prevents external crates from implementing PostState or constructing Post&lt;String&gt;">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">PRIVATE SUPER-TRAIT: sealed::Sealed</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#232938"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ffe1a8">mod sealed { pub trait Sealed {} }</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">pub trait PostState: sealed::Sealed {}</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Blocks Post&lt;String&gt; &amp; external rogue impls</text>
+            </svg>
+            <div class="stepper-caption"><strong>Closed state set:</strong> Only types inside this module can name <code>sealed::Sealed</code>, so external crates can never add custom <code>PostState</code> types.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Unit marker structs and PhantomData occupy zero bytes at runtime">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">ZERO-SIZED MARKERS (0 BYTES)</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">Draft / UnderReview / Published = 0 bytes</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c6b3f">_state: PhantomData&lt;S&gt; = 0 bytes</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">Same memory size as { id: u64, content: String }</text>
+            </svg>
+            <div class="stepper-caption"><strong>Zero runtime cost:</strong> Both the unit marker structs (ZSTs) and <code>PhantomData&lt;S&gt;</code> compile away completely.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Fallible request_review returns Err((self, reason)) so callers keep ownership of Post&lt;Draft&gt;">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">FALLIBLE TRANSITION: Err((self, err))</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#85450b">Result&lt;Post&lt;UnderReview&gt;, (Self, &amp;'static str)&gt;</text>
+              <text x="38" y="105" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#185227">Empty draft &#8594; returns draft back to caller!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">Caller can fix text and retry without cloning</text>
+            </svg>
+            <div class="stepper-caption"><strong>Ownership recovery:</strong> Returning <code>(Self, err)</code> on failure hands the original <code>Post&lt;Draft&gt;</code> right back instead of destroying it.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Sealing, ZSTs &amp; Fallible Moves</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Sealed trait + Post&lt;S: PostState&gt; definition</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">mod sealed { pub trait Sealed {} }
+pub trait PostState: sealed::Sealed {}
+
+#[derive(Debug)] pub struct Draft;
+#[derive(Debug)] pub struct UnderReview;
+#[derive(Debug)] pub struct Published;
+
+impl sealed::Sealed for Draft {}
+impl sealed::Sealed for UnderReview {}
+impl sealed::Sealed for Published {}
+impl PostState for Draft {}
+impl PostState for UnderReview {}
+impl PostState for Published {}
+
+#[derive(Debug)]
+pub struct Post&lt;S: PostState&gt; {
+    id: u64,
+    content: String,
+    _state: std::marker::PhantomData&lt;S&gt;,
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Shared Generic Methods &amp; State-Specific Transitions</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Shared across ALL states</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">impl&lt;S: PostState&gt; Post&lt;S&gt; {
+    pub fn id(&amp;self) -&gt; u64 { self.id }
+    pub fn word_count(&amp;self) -&gt; usize {
+        self.content.split_whitespace().count()
+    }
+}</code></pre>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Fallible Draft &#8594; UnderReview</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">impl Post&lt;Draft&gt; {
+    pub fn new(id: u64) -&gt; Self {
+        Self { id, content: String::new(), _state: PhantomData }
+    }
+    pub fn add_text(&amp;mut self, text: &amp;str) { self.content.push_str(text); }
+    pub fn request_review(self)
+        -&gt; Result&lt;Post&lt;UnderReview&gt;, (Self, &amp;'static str)&gt; {
+        if self.content.trim().is_empty() {
+            Err((self, "cannot submit an empty draft for review"))
+        } else {
+            Ok(Post { id: self.id, content: self.content, _state: PhantomData })
+        }
+    }
+}</code></pre>
+        </div>
+      </div>
+
+      <div class="code-block" style="margin-top:16px;">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> UnderReview &amp; Published impl blocks</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">impl Post&lt;UnderReview&gt; {
+    pub fn reject(self) -&gt; Post&lt;Draft&gt; {
+        Post { id: self.id, content: self.content, _state: PhantomData }
+    }
+    pub fn approve(self) -&gt; Post&lt;Published&gt; {
+        Post { id: self.id, content: self.content, _state: PhantomData }
+    }
+}
+
+impl Post&lt;Published&gt; {
+    pub fn content(&amp;self) -&gt; &amp;str { &amp;self.content }
+}</code></pre>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Compile-Time Enforcement in Action</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Full lifecycle (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">fn main() {
+    let draft = Post::new(101);
+    let (mut draft, err) = draft.request_review().unwrap_err();
+    println!("Rejected transition: {err}");
+
+    draft.add_text("Mastering Comprehensive Rust");
+    println!("Words while Draft: {}", draft.word_count());
+    // draft.content(); // COMPILE ERROR: no method `content` on Post&lt;Draft&gt;!
+
+    let review = draft.request_review().expect("non-empty draft");
+    // review.add_text("Sneaky edit"); // COMPILE ERROR on Post&lt;UnderReview&gt;!
+
+    let published = review.approve();
+    // review.reject(); // COMPILE ERROR: use of moved value `review`!
+    println!("Published #{}: {}", published.id(), published.content());
+}</code></pre>
+        <div class="code-output">Rejected transition: cannot submit an empty draft for review
+Words while Draft: 3
+Published #101: Mastering Comprehensive Rust</div>
+      </div>
+
+      <p>For a complete multi-state e-commerce lifecycle (<code>Draft</code> &#8594; <code>Placed</code> &#8594; <code>Paid</code> &#8594; <code>Shipped</code> &#8594; <code>Delivered</code> with cancellation and ownership recovery), revisit <code>day2_typestate_order</code> in <a href="../day02/08-exercise-enhancements.html">Day 02 Topic 2.8</a>.</p>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What two bugs does the private <code>mod sealed { pub trait Sealed {} }</code> supertrait prevent?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">It blocks nonsense generic parameters like <code>Post&lt;String&gt;</code> and stops external crates from implementing <code>PostState</code> for their own types.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> How much runtime memory do <code>Draft</code> and <code>PhantomData&lt;S&gt;</code> add to <code>Post&lt;S&gt;</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><strong>Zero bytes.</strong> Both unit marker structs and <code>PhantomData&lt;S&gt;</code> are Zero-Sized Types (ZSTs) erased at compile time.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why return <code>Err((self, reason))</code> on a fallible transition consuming <code>self</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">Because <code>self</code> was moved into the method; returning it inside <code>Err</code> lets the caller recover and retry without cloning or losing the draft.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Why can't you call <code>review.reject()</code> after <code>let published = review.approve();</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>approve(self)</code> consumes <code>review</code> by value, so the borrow checker rejects any subsequent use of <code>review</code> as use-after-move.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Sealing States</div>
+        <div class="ex-q">Why constrain <code>pub struct Post&lt;S: PostState&gt;</code> with a sealed <code>PostState: sealed::Sealed</code> trait?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Speeds up heap malloc.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Makes <code>Post</code> <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Locks valid state set.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Enables runtime casts.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Sealing prevents both nonsense types (<code>Post&lt;String&gt;</code>) and external crates implementing <code>PostState</code> outside your module.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Zero-Sized Types</div>
+        <div class="ex-q">How much memory does <code>_state: PhantomData&lt;Draft&gt;</code> add to each <code>Post&lt;Draft&gt;</code> at runtime?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>0 bytes (ZST).</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>1 byte enum tag.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>8 bytes pointer.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>24 bytes header.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Unit structs and <code>PhantomData&lt;S&gt;</code> are Zero-Sized Types that exist solely for compile-time checking.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Shared Methods</div>
+        <div class="ex-q">Where should you put <code>id(&amp;self)</code> and <code>word_count(&amp;self)</code> so they work in every <code>Post</code> state?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Copy into all 3 impls.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Only on <code>Post&lt;Draft&gt;</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Inside <code>mod sealed</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>impl&lt;S: PostState&gt;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>A single generic <code>impl&lt;S: PostState&gt; Post&lt;S&gt;</code> block shares common methods across every valid state with zero duplication.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Fallible Transitions</div>
+        <div class="ex-q">Why does <code>request_review(self)</code> return <code>Result&lt;Post&lt;UnderReview&gt;, (Self, &amp;'static str)&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Clones the draft text.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Returns draft on err.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Panics on empty body.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Skips move semantics.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>Returning <code>(self, reason)</code> hands ownership back so callers can add text and retry instead of losing the draft.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Invalid State Call</div>
+        <div class="ex-q">What happens when code attempts to call <code>draft.content()</code> on a <code>Post&lt;Draft&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Compile-time error.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Returns empty <code>""</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Returns <code>Option::None</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Panics at runtime.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>content()</code> only exists inside <code>impl Post&lt;Published&gt;</code>, so calling it on <code>Post&lt;Draft&gt;</code> fails to compile.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Stale State Bug</div>
+        <div class="ex-q">After <code>let published = review.approve();</code>, why does calling <code>review.reject()</code> fail?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>reject</code> is private.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Mutex lock poisoned.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Runtime assertion hit.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>review</code> was moved.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Consuming <code>self</code> moves and invalidates the old state handle, eliminating stale-state bugs at compile time.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Sealed Module Scope</div>
+        <div class="ex-q">In the sealed trait pattern, what visibility should <code>mod sealed</code> have?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>pub mod sealed</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Private <code>mod sealed</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>pub(crate)</code> export</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>extern "C"</code> block</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Keeping <code>mod sealed</code> private while making <code>pub trait Sealed</code> public inside it lets <code>PostState</code> use it as a supertrait without external crates implementing it.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Core Payoff</div>
+        <div class="ex-q">How does typestate improve upon storing a runtime <code>state: StateEnum</code> field?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Auto-saves to disk.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Adds dynamic dispatch.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Rejects bad calls early.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Removes all structs.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>Invalid transitions and wrong-state calls become compile-time errors instead of forgotten runtime checks.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="02-leveraging-the-type-system.html">&larr; Topic 6.2: Type System</a>
+      <a href="index.html">Module 06 Hub (3/7 Live)</a>
+      <a href="index.html">Next: Topic 6.4 (Borrow Invariants) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers replace runtime state-enum assertions with zero-cost sealed typestate machines and ownership-preserving fallible transitions.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
