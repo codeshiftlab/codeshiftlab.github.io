@@ -378,7 +378,7 @@
     <div class="hero">
       <div class="hero-eyebrow">Designing Data-Intensive Applications &middot; 2nd Edition</div>
       <h1>Study Chapters &amp; Hands-On Labs</h1>
-      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 450 practice questions
+      <p>Personal study notes, diagrams, local Postgres + Java 21 + k6 lab experiments, and 490 practice questions
         written as a companion while reading the book. Feel free to use it alongside your own copy.
       </p>
     </div>
@@ -388,7 +388,7 @@
 
   <footer>
     <span>CodeShift Lab &middot; DDIA 2E Companion</span>
-    <span>11 of 14 chapters live &middot; 450 quiz questions</span>
+    <span>12 of 14 chapters live &middot; 490 quiz questions</span>
     <span
       style="flex-basis:100%;margin-top:6px;font-family:var(--serif);font-style:italic;font-size:0.82rem;line-height:1.45;opacity:0.85;">Unofficial
       personal study companion. All notes, diagrams, and benchmark experiments are original (measured locally on a
@@ -531,16 +531,20 @@
       },
       {
         num: "12",
-        status: "next",
-        statusLabel: "Next Up",
+        status: "live",
+        statusLabel: "Live · 40 Qs",
         title: "Stream Processing",
-        desc: "Move clinician_feed fan-out off the synchronous HTTP request path with the outbox pattern or a log-based broker.",
-        pills: ["Outbox Pattern", "Kafka / Logs", "Async Fan-Out"]
+        desc: "AMQP/JMS vs. log-based brokers (Kafka), consumer offsets & replay, dual writes vs. CDC (Debezium, log compaction), outbox pattern, crypto-shredding, CEP & IVM (Materialize, RisingWave), event time & windows, stream joins, and effectively-once fault tolerance.",
+        pills: ["Kafka & Logs", "CDC & Outbox", "Windows & Joins", "Effectively-Once"],
+        labPill: "Kafka & PG Checks",
+        href: "ch12-stream-processing.html",
+        quizHref: "ch12-stream-processing.html#exercises",
+        quizLabel: "Exercises (40) →"
       },
       {
         num: "13",
-        status: "planned",
-        statusLabel: "Planned",
+        status: "next",
+        statusLabel: "Next Up",
         title: "A Philosophy of Streaming Systems",
         desc: "Change data capture (CDC), unbundling databases, and end-to-end idempotency.",
         pills: ["CDC", "Unbundling", "Idempotency"]

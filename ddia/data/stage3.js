@@ -1592,5 +1592,145 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 1,
     "explanation": "Batch DAGs move bulk datasets between jobs without external RPC side effects; durable execution orchestrates stateful RPC sequences. <strong>Architect's Takeaway:</strong> Pick Airflow/Dagster for data pipelines and Temporal for service sagas."
+  },
+  {
+    "id": "ddia_c12_h1",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "How does CDC differ from Event Sourcing regarding log compaction?",
+    "options": [
+      "CDC stores full row state so compaction works safely",
+      "Event sourcing always compacts away older user events",
+      "Neither CDC nor event sourcing can retain deletions",
+      "CDC deletes logs instantly once ACK'd by one reader"
+    ],
+    "answerIndex": 0,
+    "explanation": "CDC updates carry the latest full record per PK (older versions can be compacted away); event-sourced intent events need full history. <strong>Architect's Takeaway:</strong> Snapshots speed up event sourcing without replacing raw logs."
+  },
+  {
+    "id": "ddia_c12_h2",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "Why is joining historical sales to a tax-rate CDC stream nondeterministic unless you version tax rates (SCD)?",
+    "options": [
+      "Kafka compresses floating-point tax percentages",
+      "Replay order shifts which tax rate joins",
+      "Flink discards CDC updates older than one hour",
+      "Stream-table joins cannot read compacted topics"
+    ],
+    "answerIndex": 1,
+    "explanation": "Without an immutable version ID linking each sale to the tax rate active at sale time, replaying later may join the newest rate instead. <strong>Architect's Takeaway:</strong> Versioned reference keys guarantee deterministic replays."
+  },
+  {
+    "id": "ddia_c12_h3",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "Why do Spark microbatching and Flink checkpointing NOT prevent duplicate emails when a worker crashes right after sending?",
+    "options": [
+      "Microbatches disable TCP retries on SMTP sockets",
+      "Flink barriers cannot pause in-memory hash tables",
+      "External side effects can't roll back on retry",
+      "Spark forgets the consumer offset after one second"
+    ],
+    "answerIndex": 2,
+    "explanation": "Internal state rolls back cleanly to the checkpoint, but an already-sent email or webhook leaves the framework permanently. <strong>Architect's Takeaway:</strong> Guard external sinks with idempotency keys or dedup tables."
+  },
+  {
+    "id": "ddia_c12_h4",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "How does a mobile analytics SDK fix untrusted client clocks when events sit offline for hours before upload?",
+    "options": [
+      "Rejects any event older than five minutes at ingest",
+      "Replaces every timestamp with server receipt time",
+      "Requires GPS atomic clocks inside every smartphone",
+      "Logs send & recv times to compute clock offset"
+    ],
+    "answerIndex": 3,
+    "explanation": "Comparing device-sent (t2) vs. server-received (t3) estimates the clock offset, which is applied to event-occurred (t1). <strong>Architect's Takeaway:</strong> Three timestamps recover realistic offline event times."
+  },
+  {
+    "id": "ddia_c12_h5",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "How does Kafka's internal transactional commit avoid the severe pain of classic heterogeneous XA 2PC?",
+    "options": [
+      "Keeps state, output, and offset inside one ecosystem",
+      "Drops durability and stores offsets only in RAM",
+      "Replaces consensus quorums with a single dict node",
+      "Forces all consumers to run synchronously in 1 thread"
+    ],
+    "answerIndex": 0,
+    "explanation": "Amortizing transactions across batches inside Kafka/Dataflow/VoltDB avoids coordinating arbitrary third-party DBs and brokers. <strong>Architect's Takeaway:</strong> Homogeneous transactions scale far better than XA."
+  },
+  {
+    "id": "ddia_c12_h6",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "Why is exposing CDC in a leaderless quorum DB like Cassandra harder than in PostgreSQL or MySQL?",
+    "options": [
+      "Cassandra stores values only in volatile memory",
+      "No single leader log exists; nodes emit raw segments",
+      "Cassandra prohibits deleting rows with tombstones",
+      "PostgreSQL replication logs never include PK columns"
+    ],
+    "answerIndex": 1,
+    "explanation": "Without a single leader determining total order, consumers must read per-node CDC segments and reconcile them like quorum reads. <strong>Architect's Takeaway:</strong> Single-leader logs make CDC order trivial."
+  },
+  {
+    "id": "ddia_c12_h7",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "Why does an event-sourced shard eliminate much of the need for multi-object ACID write locks?",
+    "options": [
+      "Event logs disable durability for faster appends",
+      "Every event updates all shards using 2PC broadcast",
+      "1 action = 1 atomic append read serially",
+      "CQRS views forbid returning errors to HTTP clients"
+    ],
+    "answerIndex": 2,
+    "explanation": "Self-contained events appended serially to a sharded log let a single-threaded shard consumer update state deterministically without locks. <strong>Architect's Takeaway:</strong> Atomic log append replaces tangled multi-row locks."
+  },
+  {
+    "id": "ddia_c12_h8",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "How does Elasticsearch's 'percolator' invert normal full-text search for streaming news alerts?",
+    "options": [
+      "It skips indexing documents longer than 4 KB text",
+      "It batches news articles once per day for bulk load",
+      "It hashes headlines into a HyperLogLog cardinality",
+      "It indexes saved queries and checks each new doc"
+    ],
+    "answerIndex": 3,
+    "explanation": "Instead of indexing documents and running transient queries, stream search stores/indexes standing queries and tests each arriving event. <strong>Architect's Takeaway:</strong> Same inverted pattern powers CEP engines."
+  },
+  {
+    "id": "ddia_c12_h9",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "What happens in Kafka if you embed a slow external API call inside a single-partition consumer thread?",
+    "options": [
+      "Head-of-line blocking stalls later msgs",
+      "Kafka automatically splits the partition into ten",
+      "Other consumers jump ahead and skip the slow offset",
+      "Brokers switch the consumer to AMQP load balancing"
+    ],
+    "answerIndex": 0,
+    "explanation": "Because one thread processes a partition sequentially to preserve order and offset tracking, one slow record delays every subsequent record. <strong>Architect's Takeaway:</strong> Keep log consumers fast or add partitions / share groups."
+  },
+  {
+    "id": "ddia_c12_h10",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Hard",
+    "question": "Why are modern log brokers (Kafka, Redpanda, WarpStream) adopting tiered object storage (S3 / Iceberg)?",
+    "options": [
+      "S3 offers lower single-message latency than RAM",
+      "Cheap long retention plus direct batch/SQL querying",
+      "Object stores enforce atomic POSIX folder renames",
+      "Tiered storage removes the need for consumer offsets"
+    ],
+    "answerIndex": 1,
+    "explanation": "Offloading older log segments to S3 as Iceberg tables slashes disk cost and eliminates copying streams into a separate lakehouse. <strong>Architect's Takeaway:</strong> Blurs the boundary between streaming and batch storage."
   }
 ];

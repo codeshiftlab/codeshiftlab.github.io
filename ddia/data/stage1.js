@@ -1574,5 +1574,146 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "Unlike card shuffling, a batch shuffle produces a deterministic sorted order across shards for joins and grouping. <strong>Architect's Takeaway:</strong> Shuffle cost dominates many big-data job runtimes."
+  },
+  {
+    "id": "ddia_c12_e1",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "How does stream processing differ fundamentally from batch processing?",
+    "options": [
+      "Processes unbounded events incrementally as they arrive",
+      "Always runs once per night using Hadoop MapReduce jobs",
+      "Requires storing every event inside a single SQL table",
+      "Sorts the entire dataset before producing its first row"
+    ],
+    "answerIndex": 0,
+    "explanation": "Batch jobs process finite bounded files; stream processors run continuously over unbounded, never-ending event streams. <strong>Architect's Takeaway:</strong> Sorting the full input is impossible when the stream never ends."
+  },
+  {
+    "id": "ddia_c12_e2",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "In messaging systems, what is 'fan-out' delivery?",
+    "options": [
+      "Sending each message to only one worker in a pool",
+      "Sending each message to every subscribed consumer",
+      "Dropping slow consumers when queues exceed 1 GB RAM",
+      "Sharding a single log file across ten broker disks"
+    ],
+    "answerIndex": 1,
+    "explanation": "Fan-out broadcasts every event to all independent consumers; load balancing splits work so one consumer gets each message. <strong>Architect's Takeaway:</strong> Kafka consumer groups combine both patterns."
+  },
+  {
+    "id": "ddia_c12_e3",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "What is the purpose of a Dead Letter Queue (DLQ)?",
+    "options": [
+      "Compacting duplicate primary keys in a Kafka log",
+      "Encrypting sensitive user payloads before TLS transit",
+      "Isolating poison-pill messages that crash consumers",
+      "Storing cold Parquet archives inside Amazon S3"
+    ],
+    "answerIndex": 2,
+    "explanation": "DLQs move repeatedly failing messages out of the main queue so healthy consumers do not stall in an infinite retry loop. <strong>Architect's Takeaway:</strong> Alert whenever DLQ message count goes above zero."
+  },
+  {
+    "id": "ddia_c12_e4",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "In Apache Kafka, within what scope is strict message ordering guaranteed?",
+    "options": [
+      "Globally across every topic in the entire cluster",
+      "Across all partitions sharing the same retention age",
+      "Across two separate Kafka clusters in one region",
+      "Within a single topic partition (shard) only"
+    ],
+    "answerIndex": 3,
+    "explanation": "Each partition is an independent append-only log with monotonic offsets; no ordering is guaranteed across partitions. <strong>Architect's Takeaway:</strong> Route related events to one partition using a partition key."
+  },
+  {
+    "id": "ddia_c12_e5",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "What does Change Data Capture (CDC) do?",
+    "options": [
+      "Streams DB commit changes to other systems",
+      "Replaces SQL indexes with in-memory Python dicts",
+      "Runs nightly full-table pg_dump backups to S3",
+      "Converts AMQP brokers into synchronous REST APIs"
+    ],
+    "answerIndex": 0,
+    "explanation": "CDC extracts writes from a database's commit/replication log as a stream so derived stores stay in sync in exact write order. <strong>Architect's Takeaway:</strong> Makes one DB the leader and downstream stores its followers."
+  },
+  {
+    "id": "ddia_c12_e6",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "Look at the log compaction diagram. What happens to key k2 after compaction?",
+    "options": [
+      "k2 reverts to its earliest recorded value 'B'",
+      "k2 is deleted by its null tombstone record",
+      "k2 is copied into a Dead Letter Queue forever",
+      "k2 triggers a full database snapshot rebuild"
+    ],
+    "answerIndex": 1,
+    "svg": "<svg viewBox=\"0 0 600 110\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Log compaction retaining only the latest value for each key\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"110\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <text x=\"150\" y=\"24\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#5d584f\">Before Compaction</text>\n  <rect x=\"20\" y=\"36\" width=\"260\" height=\"52\" rx=\"4\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"150\" y=\"57\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#151412\">0:k1=A &#183; 1:k2=B &#183; 2:k1=C</text>\n  <text x=\"150\" y=\"76\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#151412\">3:k2=null &#183; 4:k1=D</text>\n  <text x=\"300\" y=\"66\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"14\" font-weight=\"700\" fill=\"#1c5b2a\">&#8594;</text>\n  <text x=\"450\" y=\"24\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#1c5b2a\">After Compaction</text>\n  <rect x=\"320\" y=\"36\" width=\"260\" height=\"52\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"450\" y=\"57\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#1c5b2a\">4:k1=D</text>\n  <text x=\"450\" y=\"76\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"8.5\" fill=\"#5d584f\">(k2 deleted via tombstone)</text>\n</svg>",
+    "explanation": "A null value (tombstone) signals deletion, letting log compaction drop k2 while keeping the latest value (D) for k1. <strong>Architect's Takeaway:</strong> Compacted logs hold only the latest state per key."
+  },
+  {
+    "id": "ddia_c12_e7",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "What distinguishes a 'tumbling' window from a 'hopping' window?",
+    "options": [
+      "Tumbling windows vary in length by user inactivity",
+      "Hopping windows cannot aggregate counts or averages",
+      "Tumbling windows do not overlap; hopping ones do",
+      "Hopping windows use random timestamps for grouping"
+    ],
+    "answerIndex": 2,
+    "explanation": "Tumbling windows partition time into disjoint fixed buckets; hopping windows slide a fixed window by a smaller hop so consecutive buckets overlap. <strong>Architect's Takeaway:</strong> Hopping windows smooth noisy metrics."
+  },
+  {
+    "id": "ddia_c12_e8",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "Which term describes a stream window that groups one user's activity until a 30-minute idle gap?",
+    "options": [
+      "Tumbling window with fixed one-minute alignment",
+      "Hopping window with five-minute smoothing width",
+      "Sliding window bounded by wall-clock midnight",
+      "Session window driven by user inactivity gap"
+    ],
+    "answerIndex": 3,
+    "explanation": "Session windows have variable duration, closing only after no events arrive for the configured inactivity timeout. <strong>Architect's Takeaway:</strong> Standard building block for web/app session analytics."
+  },
+  {
+    "id": "ddia_c12_e9",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "What does 'effectively-once' semantics mean in stream processing?",
+    "options": [
+      "Retries happen, yet output matches single execution",
+      "Packets never drop or duplicate on the network wire",
+      "Consumers never crash or restart during deployments",
+      "Every event uses two-phase commit across all vendors"
+    ],
+    "answerIndex": 0,
+    "explanation": "Failure recovery replays events, so processing happens at least once; deduplication/idempotence makes visible output match running once. <strong>Architect's Takeaway:</strong> More honest phrasing than 'exactly-once'."
+  },
+  {
+    "id": "ddia_c12_e10",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Easy",
+    "question": "Why are reads in a log-based broker like Kafka non-destructive?",
+    "options": [
+      "Brokers encrypt messages so consumers cannot delete them",
+      "Advancing a consumer offset leaves the log intact",
+      "Kafka only stores metadata, never event payloads",
+      "AMQP acknowledgments run inside a separate cluster"
+    ],
+    "answerIndex": 1,
+    "explanation": "Consuming simply moves a consumer's offset pointer forward; the retained log stays readable for other consumers or replays. <strong>Architect's Takeaway:</strong> Brings batch-style repeatability to real-time streams."
   }
 ];

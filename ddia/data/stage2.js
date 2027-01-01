@@ -1587,5 +1587,147 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 1,
     "explanation": "Spark replays DAG lineage for lost partitions; Flink periodically snapshots operator state into durable checkpoints. <strong>Architect's Takeaway:</strong> Both avoid MapReduce's heavy per-stage DFS write cost."
+  },
+  {
+    "id": "ddia_c12_m1",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "Look at the RabbitMQ redelivery diagram. Why did Consumer 1 process m4 before m3?",
+    "options": [
+      "C2 crashed holding m3, so m3 redelivered after m4",
+      "Producer sent m4 before m3 over UDP multicast",
+      "RabbitMQ always sorts messages alphabetically first",
+      "Load balancing disables acknowledgments by default"
+    ],
+    "answerIndex": 0,
+    "svg": "<svg viewBox=\"0 0 600 110\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Redelivery reordering m4 before m3 after consumer 2 crashes\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"110\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <rect x=\"20\" y=\"32\" width=\"120\" height=\"44\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"80\" y=\"51\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" fill=\"#003366\">Broker Queue</text>\n  <text x=\"80\" y=\"66\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">m3, m4, m5</text>\n  <rect x=\"195\" y=\"16\" width=\"180\" height=\"34\" rx=\"4\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"285\" y=\"37\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#a61b1b\">C2 gets m3 &#8594; CRASH!</text>\n  <rect x=\"195\" y=\"60\" width=\"180\" height=\"34\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"285\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#1c5b2a\">C1 gets m4, then m3, m5</text>\n  <rect x=\"420\" y=\"32\" width=\"160\" height=\"44\" rx=\"4\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"500\" y=\"51\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#b45309\">Observed Order</text>\n  <text x=\"500\" y=\"67\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"#a61b1b\">m4, m3, m5</text>\n</svg>",
+    "explanation": "Unacknowledged messages from crashed consumers get redelivered later, inevitably reordering messages under load balancing. <strong>Architect's Takeaway:</strong> Use per-partition ordering if causal order matters."
+  },
+  {
+    "id": "ddia_c12_m2",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "Why is choosing 'backpressure' different from buffering or dropping when producers outpace consumers?",
+    "options": [
+      "Backpressure deletes the oldest segments on disk",
+      "Backpressure slows or blocks fast producers",
+      "Backpressure splits one topic into multiple shards",
+      "Backpressure disables consumer offset checkpoints"
+    ],
+    "answerIndex": 1,
+    "explanation": "Unix pipes and TCP apply flow control/backpressure once small fixed buffers fill, preventing unbounded memory growth. <strong>Architect's Takeaway:</strong> Check how every broker behaves under a slow consumer."
+  },
+  {
+    "id": "ddia_c12_m3",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "How do concurrent app dual writes corrupt consistency between a DB and a search index without throwing errors?",
+    "options": [
+      "Search indexes drop UTF-8 keys during compaction",
+      "TCP retransmissions convert updates into deletes",
+      "Writes interleave oppositely on each store",
+      "Search indexes ignore HTTP PUT status codes"
+    ],
+    "answerIndex": 2,
+    "explanation": "DB applies A then B (keeps B) while search index applies B then A (keeps A), diverging permanently with no error. <strong>Architect's Takeaway:</strong> Derive the search index from the DB's CDC log."
+  },
+  {
+    "id": "ddia_c12_m4",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "How does the transactional outbox pattern solve the CDC schema-encapsulation problem?",
+    "options": [
+      "By running 2PC XA transactions across DB and Kafka",
+      "By disabling foreign keys on all internal tables",
+      "By sending webhooks directly from SQL triggers",
+      "By writing internal + outbox tables in 1 DB txn"
+    ],
+    "answerIndex": 3,
+    "explanation": "Updating private domain tables and a versioned outbox table inside one ACID transaction keeps schemas decoupled and atomic. <strong>Architect's Takeaway:</strong> Debezium tails only the public outbox contract."
+  },
+  {
+    "id": "ddia_c12_m5",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "Look at the window diagram. Why do events at 10:03:39 and 10:08:12 share a 5-minute sliding window but NOT a tumbling window?",
+    "options": [
+      "Sliding groups by inter-event gap, not fixed grid",
+      "Tumbling drops any event arriving after 10:05:00",
+      "Sliding ignores timestamps and uses arrival order",
+      "Tumbling uses 10-second buckets on leap seconds"
+    ],
+    "answerIndex": 0,
+    "svg": "<svg viewBox=\"0 0 600 108\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Tumbling vs sliding window containing events 10:03:39 and 10:08:12\">\n  <rect x=\"0\" y=\"0\" width=\"600\" height=\"108\" rx=\"6\" fill=\"#faf8f4\" stroke=\"#e2ddd2\"/>\n  <text x=\"300\" y=\"22\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#151412\">Events at 10:03:39 and 10:08:12 (4m 33s apart)</text>\n  <rect x=\"20\" y=\"36\" width=\"260\" height=\"24\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/>\n  <text x=\"150\" y=\"52\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#003366\">Tumbling: [10:00–10:05] &#183; [10:05–10:10]</text>\n  <rect x=\"320\" y=\"36\" width=\"260\" height=\"24\" rx=\"4\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"450\" y=\"52\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#b45309\">Sliding 5m: gap = 4m 33s &lt; 5m</text>\n  <text x=\"150\" y=\"84\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9\" fill=\"#a61b1b\">Different windows</text>\n  <text x=\"450\" y=\"84\" text-anchor=\"middle\" font-family=\"Noto Sans, sans-serif\" font-size=\"9\" fill=\"#1c5b2a\">SAME sliding window!</text>\n</svg>",
+    "explanation": "Fixed 5-minute grid boundaries (10:05:00) split the two events, while a sliding window checks if they are within 5 minutes of each other. <strong>Architect's Takeaway:</strong> Sliding windows cost more state because they buffer raw events."
+  },
+  {
+    "id": "ddia_c12_m6",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "What is the main advantage of Incremental View Maintenance (IVM) engines like Materialize/RisingWave over Postgres REFRESH MATERIALIZED VIEW?",
+    "options": [
+      "IVM stores views in raw CSV files without indexes",
+      "IVM updates only changed rows in real time",
+      "IVM forbids SQL joins across more than two tables",
+      "IVM eliminates the need for durable source logs"
+    ],
+    "answerIndex": 1,
+    "explanation": "REFRESH recomputes the entire dataset periodically; IVM incrementally propagates only changed rows in near real time. <strong>Architect's Takeaway:</strong> IVM delivers fresh OLAP views without full rebuilds."
+  },
+  {
+    "id": "ddia_c12_m7",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "When is a traditional AMQP/JMS broker (like RabbitMQ) still preferable to Kafka?",
+    "options": [
+      "When you need to replay a week of logs for analytics",
+      "When strict ordering across millions of events rules",
+      "Slow per-msg work needing message-level load balance",
+      "When building an event-sourced ledger kept forever"
+    ],
+    "answerIndex": 2,
+    "explanation": "Log brokers limit parallelism per partition and suffer head-of-line blocking on slow messages; queues dispatch individual messages freely. <strong>Architect's Takeaway:</strong> Match broker style to task-queue vs. event-log needs."
+  },
+  {
+    "id": "ddia_c12_m8",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "What makes a 'table–table join' in a stream processor work like a materialized SQL join view?",
+    "options": [
+      "Both inputs are UDP metrics dropped after one second",
+      "It queries a remote Postgres database on every event",
+      "It drops all previous rows whenever a new row arrives",
+      "Both inputs are CDC logs joined incrementally"
+    ],
+    "answerIndex": 3,
+    "explanation": "Every change in posts joins with current followers, and every change in follows joins with current posts to keep timelines fresh. <strong>Architect's Takeaway:</strong> Both sides need local indexed state."
+  },
+  {
+    "id": "ddia_c12_m9",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "Why does windowing by 'processing time' produce a misleading graph spike after a stream consumer restarts?",
+    "options": [
+      "Draining the backlog lumps old events into one bucket",
+      "Restarting resets the host's monotonic clock to zero",
+      "Kafka rewrites event timestamps during consumer restart",
+      "TCP doubles packet sizes while reconnecting to brokers"
+    ],
+    "answerIndex": 0,
+    "explanation": "Processing time reflects when the consumer ran, not when the user acted, inflating rates while catching up. <strong>Architect's Takeaway:</strong> Always prefer event-time windowing for accurate analytics."
+  },
+  {
+    "id": "ddia_c12_m10",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Medium",
+    "question": "What is 'crypto-shredding' used for in immutable event logs?",
+    "options": [
+      "Sharding Kafka topics across encrypted S3 buckets",
+      "Deleting data by discarding its cipher key",
+      "Compacting duplicate CDC keys with SHA-256 hashes",
+      "Signing webhook payloads to block spoofing attacks"
+    ],
+    "answerIndex": 1,
+    "explanation": "Destroying the encryption key renders immutable backed-up records unreadable for GDPR-style deletion requests. <strong>Architect's Takeaway:</strong> Key granularity decides what you can selectively shred."
   }
 ];

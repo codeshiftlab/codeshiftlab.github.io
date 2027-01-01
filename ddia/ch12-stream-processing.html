@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 12: Stream Processing &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 12</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=12">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 12;
+    window.CHAPTER_META = {
+      titleHtml: 'Stream <span class="accent">Processing</span>',
+      intro: "Unbounded event streams, traditional AMQP/JMS message brokers vs. log-based brokers (Kafka, Kinesis, tiered S3/Iceberg storage), consumer offsets and replay, dual writes vs. Change Data Capture (CDC, Debezium, log compaction), the transactional outbox pattern, event sourcing and crypto-shredding, CEP, Incremental View Maintenance (Materialize, RisingWave, Feldera), event time vs. processing time, stragglers and window types, stream-stream / stream-table / table-table joins, and effectively-once fault tolerance.",
+      prevHref: "ch11-batch-processing.html",
+      prevLabel: "Chapter 11: Batch Processing",
+      appendixTitle: "Chapter 12 Quick Reference: Brokers, Windows &amp; Join Patterns",
+      appendixLead: "Match each streaming workload to the right broker style, window shape, join type, and delivery guarantee.",
+      appendixHtml: `
+        <h4>1. Broker &amp; Join Pattern Summary</h4>
+        <table class="guide-table">
+          <tr><th>Decision</th><th>Option A</th><th>Option B</th></tr>
+          <tr><td><strong>Broker style</strong></td><td>AMQP/JMS (RabbitMQ): unordered task queue, ACK deletes</td><td>Log-based (Kafka): ordered shards, offsets, replay</td></tr>
+          <tr><td><strong>Sync derived DB</strong></td><td>Dual writes (unsafe races/partial fails)</td><td>CDC (Debezium) or transactional outbox table</td></tr>
+          <tr><td><strong>Time axis</strong></td><td>Processing time (backlog spike bug)</td><td>Event time + straggler policy / 3-timestamp fix</td></tr>
+          <tr><td><strong>External sink</strong></td><td>Internal checkpointing (duplicates emails)</td><td>Idempotent Kafka offset + fencing token</td></tr>
+        </table>
+
+        <h4>2. Quick Kafka &amp; Postgres CDC Checks</h4>
+        <pre><code># Check Kafka consumer group lag per partition:
+kafka-consumer-groups.sh --describe --group my-group --bootstrap-server localhost:9092
+
+# Check Postgres logical replication slot lag (Debezium / CDC):
+SELECT slot_name, active,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS wal_lag
+FROM pg_replication_slots;</code></pre>
+
+        <div class="guide-tip"><strong>Practical Default:</strong> Eliminate app-level dual writes with a transactional outbox or CDC stream. Window analytics by event time, monitor DLQs and consumer lag, and pair at-least-once delivery with idempotent offset checks for external sinks.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=24"></script>
+  <script src="data/stage1.js?v=17"></script>
+  <script src="data/stage2.js?v=17"></script>
+  <script src="data/stage3.js?v=17"></script>
+  <script src="data/stage4.js?v=17"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>

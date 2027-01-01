@@ -1572,5 +1572,145 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 1,
     "explanation": "LLM prep/training mixes HTML cleaning, dedup, tokenization, embeddings, GPU scheduling, and PyTorch/XGBoost integrations. <strong>Architect's Takeaway:</strong> Match your orchestrator to compute shape (SQL vs. GPU/AI)."
+  },
+  {
+    "id": "ddia_c12_v1",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "Your stream consumer writes to Postgres idempotently by storing the Kafka offset alongside each row. What extra safeguard do you need on failover?",
+    "options": [
+      "Fencing token blocking paused old consumers",
+      "Disabling PostgreSQL WAL fsync during consumer lag",
+      "Switching Kafka partitions from append-only to UDP",
+      "Dropping consumer group offsets every five minutes"
+    ],
+    "answerIndex": 0,
+    "explanation": "A zombie consumer waking from GC could overwrite newer offset state unless fenced out on failover. <strong>Architect's Takeaway:</strong> Idempotent offset checks still require deterministic order and fencing."
+  },
+  {
+    "id": "ddia_c12_v2",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "A high-churn table receives 1M updates/day on 10,000 rows and is regulated by GDPR right-to-erasure. What makes naive forever-immutable logs painful?",
+    "options": [
+      "Immutable logs prevent adding secondary SQL indexes",
+      "Logs bloat; erasure needs excision or keys",
+      "Kafka cannot store rows smaller than 1 MB payloads",
+      "Compaction disables consumer offset tracking forever"
+    ],
+    "answerIndex": 1,
+    "explanation": "High update churn inflates storage/GC overhead, and legal erasure requires rewriting history (excision) or crypto-shredding keys. <strong>Architect's Takeaway:</strong> Audit retention & deletion requirements before committing to forever logs."
+  },
+  {
+    "id": "ddia_c12_v3",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "In a stream–stream join tracking search-to-click CTR, a click arrives 20 seconds BEFORE its search event due to network jitter. What must the join operator do?",
+    "options": [
+      "Drop the click because searches always arrive first",
+      "Force a synchronous sort-merge across the whole log",
+      "Buffer both streams and query the other index",
+      "Embed the search result inside the browser cookie"
+    ],
+    "answerIndex": 2,
+    "explanation": "Indexing both event streams by session_id within the join window handles out-of-order arrivals and still emits unclicked searches on expiry. <strong>Architect's Takeaway:</strong> Symmetric stateful buffering absorbs stream jitter."
+  },
+  {
+    "id": "ddia_c12_v4",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "You want to rebuild a brand-new Elasticsearch index while live traffic runs, without adding load to Postgres or risking downtime. Which architecture fits best?",
+    "options": [
+      "Dual-write directly to both old and new indexes",
+      "Run pg_dump nightly and lock writes during import",
+      "Poll Postgres every 10 ms from 50 worker threads",
+      "Replay a log-compacted CDC topic from offset 0"
+    ],
+    "answerIndex": 3,
+    "explanation": "A compacted CDC topic lets a new consumer build the new view side-by-side at its own pace without touching Postgres or disrupting readers. <strong>Architect's Takeaway:</strong> Side-by-side derivation beats risky in-place migrations."
+  },
+  {
+    "id": "ddia_c12_v5",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "A 20 TB hard drive sustains 250 MB/s sequential writes in a Kafka broker. Roughly how long can it buffer messages at full write saturation before evicting old segments?",
+    "options": [
+      "About 22 hours at full write saturation",
+      "About 22 minutes before disk space runs out",
+      "About 6 months regardless of write throughput",
+      "About 90 seconds unless tiered storage is off"
+    ],
+    "answerIndex": 0,
+    "explanation": "20 TB / 250 MB/s ≈ 80,000 seconds ≈ 22 hours at max speed; real-world write rates give days or weeks of recovery runway. <strong>Architect's Takeaway:</strong> Disk-backed ring buffers buy huge operational breathing room."
+  },
+  {
+    "id": "ddia_c12_v6",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "Why does an engineer say 'using HyperLogLog in Flink proves stream processing is approximate'? What is wrong with that claim?",
+    "options": [
+      "HyperLogLog only works in batch MapReduce jobs",
+      "Approximation is optional; exact streams work fine",
+      "Flink forbids exact counting inside tumbling windows",
+      "Stream brokers drop 1% of packets by design always"
+    ],
+    "answerIndex": 1,
+    "explanation": "Probabilistic algorithms (HyperLogLog, Bloom filters) are just memory-saving optimizations; stream engines compute exact results whenever you pay for state. <strong>Architect's Takeaway:</strong> Do not confuse an optimization with a property of streams."
+  },
+  {
+    "id": "ddia_c12_v7",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "A product team runs an event-sourced CQRS system. Users update their profile, refresh immediately, and complain the change didn't save. What caused it?",
+    "options": [
+      "Log compaction erased the newly appended event",
+      "The single-shard consumer ran out of fencing tokens",
+      "Async read-view lag hid the newly written event",
+      "Outbox tables cannot share a local transaction"
+    ],
+    "answerIndex": 2,
+    "explanation": "CQRS read views consume the event log asynchronously, causing read-your-own-writes lag unless mitigated (e.g., wait for offset or read own-write route). <strong>Architect's Takeaway:</strong> Async derivation always brings eventual-read UX trade-offs."
+  },
+  {
+    "id": "ddia_c12_v8",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "How does Debezium take an initial consistent snapshot of a live 10 TB database without holding long locks or missing updates?",
+    "options": [
+      "Stops all OLTP traffic until the copy finishes",
+      "Reads random rows without recording any log offset",
+      "Uses UDP multicast to duplicate table pages live",
+      "Ties snapshot to a log position via watermarking"
+    ],
+    "answerIndex": 3,
+    "explanation": "Matching the snapshot to a known WAL/binlog offset (DBLog watermarking) lets CDC seamlessly replay changes committed during the snapshot. <strong>Architect's Takeaway:</strong> Offset-anchored snapshots keep zero-downtime bootstrapping safe."
+  },
+  {
+    "id": "ddia_c12_v9",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "Why does Spark Streaming's microbatching implicitly impose a window constraint that Flink's barrier checkpointing avoids?",
+    "options": [
+      "Microbatches create ~1 s processing-time buckets",
+      "Flink discards state after every single message",
+      "Spark cannot aggregate across multiple partitions",
+      "Flink only supports tumbling windows over 1 hour"
+    ],
+    "answerIndex": 0,
+    "explanation": "Microbatching slices streams into fixed-duration mini-batches, tying visibility delay and default windowing to batch size unless state carries over. <strong>Architect's Takeaway:</strong> Barrier snapshots decouple fault tolerance from window size."
+  },
+  {
+    "id": "ddia_c12_v10",
+    "topic": "Ch. 12: Stream Processing",
+    "grade": "Very Hard",
+    "question": "An architectural review proposes replacing an entire Kafka stream pipeline with Akka actors to 'simplify streaming'. What key risk stands out?",
+    "options": [
+      "Actors cannot run on multi-core JVM machines",
+      "Actors are ephemeral 1-to-1 with no durable log",
+      "Kafka forbids acyclic multi-stage data pipelines",
+      "Akka requires PostgreSQL triggers for messaging"
+    ],
+    "answerIndex": 1,
+    "explanation": "Actor frameworks manage concurrency with often ephemeral, cyclic 1-to-1 messages and may drop messages on crash without extra persistence/retry layers. <strong>Architect's Takeaway:</strong> Actors excel at concurrent compute; logs excel at durable dataflow."
   }
 ];
