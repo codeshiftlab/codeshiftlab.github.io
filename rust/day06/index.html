@@ -57,7 +57,7 @@
       <p class="hero-intro">Turning Rust's type system into an architectural tool: RFC 430 API conventions (<code>as_</code>/<code>to_</code>/<code>into_</code>), newtypes and extension traits, compile-time typestate machines, borrow-checker invariants, capability tokens (RAII), static vs. dynamic polymorphism, and declarative <code>macro_rules!</code>.</p>
       <div class="meta-pills">
         <span class="meta-pill">7 Deep Topics</span>
-        <span class="meta-pill">1 of 7 Live</span>
+        <span class="meta-pill">2 of 7 Live</span>
         <span class="meta-pill accent">1 Companion Crate</span>
       </div>
     </div>
@@ -80,19 +80,27 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 6.2</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>Leveraging the Type System</h2>
-        <p>Newtype wrappers, RAII guards, sealed and extension traits, and making invalid states unrepresentable.</p>
+        <h2><a href="02-leveraging-the-type-system.html">Leveraging the Type System</a></h2>
+        <p>Zero-cost newtypes (UserId vs. OrderId), #[repr(transparent)] for FFI, Orphan Rule bypass, avoiding Deref abuse, panic-safe RAII DatabaseTransaction (committed: bool), and extension traits.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill">4 Self-Checks</span>
+          </div>
+          <a class="open-btn" href="02-leveraging-the-type-system.html">Read Topic 6.2 &rarr;</a>
+        </div>
       </article>
 
       <article class="topic-card planned">
         <div class="topic-top">
           <span class="topic-num">Topic 6.3</span>
-          <span class="status planned">Planned</span>
+          <span class="status next">Next Up</span>
         </div>
         <h2>Typestate Pattern</h2>
         <p>Zero-cost state machines enforced at compile time using PhantomData and consuming self transitions.</p>

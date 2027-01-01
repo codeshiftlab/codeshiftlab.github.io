@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 6.2: Leveraging the Type System (Newtypes, RAII &amp; Ext Traits) &middot; Module 06</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 06</a>
+        <span>&middot;</span>
+        <span>Topic 6.2</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 06 &middot; Topic 6.2 of 6.7 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Newtypes, RAII &amp; <span class="accent">Extension Traits</span></h1>
+      <p class="hero-intro">Turning runtime bugs into compile errors: wrapping primitives in zero-cost newtypes (<code>UserId</code> vs. <code>OrderId</code>), <code>#[repr(transparent)]</code> for C FFI ABI guarantees, bypassing the Orphan Rule without abusing <code>Deref</code> on domain types, panic-safe RAII auto-rollback transactions (<code>committed: bool</code> vs. <code>mem::forget</code>), and adding methods cleanly to foreign types with extension traits.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 6.2</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Newtypes, transparent &amp; Deref Trap</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>RAII Auto-Rollback &amp; Drop Safety</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Extension Traits on Foreign Types</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. The Newtype Pattern</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> A <strong>newtype</strong> is a single-field tuple struct wrapping an existing type (<code>pub struct UserId(u64);</code>). It compiles down to the bare inner value at zero runtime cost while making invalid swaps, unvalidated values, and Orphan Rule walls vanish at compile time.</div>
+
+      <div class="svg-stepper" id="stepper-newtypes">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Newtypes, FFI &amp; the Deref Trap</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. FFI &amp; Safety</button>
+          <button type="button" class="stepper-btn" role="tab">2. Orphan Rule</button>
+          <button type="button" class="stepper-btn" role="tab">3. Deref Trap</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Newtypes prevent swapping UserId and OrderId with zero overhead and #[repr(transparent)] guarantees C FFI ABI equivalence">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">ZERO-COST SAFETY + #[repr(transparent)]</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">UserId(42) &#8800; OrderId(99)  (compile error)</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c6b3f">#[repr(transparent)] FileDescriptor(c_int)</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">Default #[repr(Rust)] gives no C ABI guarantee</text>
+            </svg>
+            <div class="stepper-caption"><strong>FFI rule:</strong> Add <code>#[repr(transparent)]</code> whenever a newtype crosses an <code>extern "C"</code> boundary so its ABI matches the wrapped field formally.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Wrapping Vec&lt;T&gt; in DisplayVec&lt;T&gt; makes the type local to your crate so you can implement fmt::Display">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">BYPASSING THE ORPHAN RULE</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#232938"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#ff9e9e">// impl Display for Vec&lt;T&gt;  (REJECTED!)</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#a8e6b8">pub struct DisplayVec&lt;T&gt;(pub Vec&lt;T&gt;); // local!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Local wrapper unlocks impl Display cleanly</text>
+            </svg>
+            <div class="stepper-caption"><strong>Orphan Rule fix:</strong> You cannot implement a foreign trait on a foreign type, so wrapping <code>Vec&lt;T&gt;</code> in a local newtype lets you implement any trait on it.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Implementing Deref on Email(String) leaks raw String methods and bypasses encapsulation">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">ANTI-PATTERN: Deref ON NEWTYPE</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">Deref&lt;Target=String&gt; for Email leaks ALL</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#5c2828">String methods &amp; silently coerces to &amp;str!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">Expose only AsRef&lt;str&gt; / Display explicitly</text>
+            </svg>
+            <div class="stepper-caption"><strong>Reserve <code>Deref</code> for smart pointers:</strong> <code>Deref</code> on domain wrappers like <code>Email(String)</code> breaks encapsulation by silently coercing to raw unvalidated <code>&amp;str</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Newtypes, transparent &amp; Deref</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> UserId vs. OrderId (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UserId(u64);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OrderId(u64);
+
+fn process_order(user: UserId, order: OrderId) {
+    println!("Processing order {} for user {}", order.0, user.0);
+}
+fn main() {
+    process_order(UserId(42), OrderId(99));
+    // process_order(OrderId(99), UserId(42)); // COMPILE ERROR!
+}</code></pre>
+          <div class="code-output">Processing order 99 for user 42</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> C FFI ABI newtype</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">// Formally guarantees identical ABI to `c_int`
+// across `extern "C"` boundaries:
+#[repr(transparent)]
+pub struct FileDescriptor(pub std::ffi::c_int);
+
+// Keep inner field private to enforce validation:
+pub struct Email(String); // Build only via Email::parse()</code></pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. RAII: Custom Resource Guards &amp; the Commit Pattern</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p><strong>Resource Acquisition Is Initialization (RAII)</strong> binds cleanup to variable scope via <code>Drop</code>, running deterministically on normal returns, early <code>?</code> returns, and stack unwinding.</p>
+
+      <div class="svg-stepper" id="stepper-raii-commit">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Auto-Rollback &amp; Drop Safety</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Auto-Rollback</button>
+          <button type="button" class="stepper-btn" role="tab">2. committed Flag</button>
+          <button type="button" class="stepper-btn" role="tab">3. Panic in Drop</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Uncommitted DatabaseTransaction automatically executes ROLLBACK when dropped on early error return">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#85450b">UNCOMMITTED DROP &#8594; ROLLBACK;</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#d99a56"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#85450b">1. BEGIN TRANSACTION;  (committed = false)</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">2. Err &#8594; drops tx &#8594; auto ROLLBACK;</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#7c5222">Zero forgotten rollbacks on early ? exits</text>
+            </svg>
+            <div class="stepper-caption"><strong>Automatic rollback:</strong> If an error returns early before <code>tx.commit()</code>, <code>Drop</code> sees <code>!self.committed</code> and rolls back automatically.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="commit(mut self) still calls Drop when self leaves commit, so self.committed = true prevents double cleanup">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">WHY committed: bool BEATS mem::forget</text>
+              <rect x="24" y="62" width="372" height="60" rx="7" fill="#232938"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ffe1a8">pub fn commit(mut self) {</text>
+              <text x="38" y="100" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">  self.db.execute("COMMIT;");</text>
+              <text x="38" y="116" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#a8e6b8">  self.committed = true; } // Drop skips!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">Other fields added later still drop normally</text>
+            </svg>
+            <div class="stepper-caption"><strong>Double-cleanup guard:</strong> <code>self</code> still drops at the closing brace of <code>commit(mut self)</code>! A boolean flag avoids <code>mem::forget</code> leaks if new fields are added later.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Panicking inside Drop while already unwinding immediately aborts the entire process">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">NEVER PANIC INSIDE Drop::drop</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="38" y="86" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#5c2828">Panic #1 unwinding + Panic #2 in Drop</text>
+              <text x="38" y="106" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">&#8594; IMMEDIATE PROCESS ABORT!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5c2828">Avoid .unwrap() in Drop; log errors silently</text>
+            </svg>
+            <div class="stepper-caption"><strong>Panic safety:</strong> Double-panicking during stack unwinding triggers an unrecoverable abort (<code>panic in a destructor during unwinding</code>).</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">RAII Commit &amp; Panic Safety</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Auto-rollback DatabaseTransaction (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub struct DatabaseTransaction&lt;'a&gt; { db: &amp;'a mut Database, committed: bool }
+
+impl&lt;'a&gt; DatabaseTransaction&lt;'a&gt; {
+    pub fn begin(db: &amp;'a mut Database) -&gt; Self {
+        db.execute("BEGIN TRANSACTION;");
+        Self { db, committed: false }
+    }
+    pub fn execute(&amp;mut self, sql: &amp;str) { self.db.execute(sql); }
+    pub fn commit(mut self) {
+        self.db.execute("COMMIT;");
+        self.committed = true; // Drop still runs at end of commit!
+    }
+}
+impl Drop for DatabaseTransaction&lt;'_&gt; {
+    fn drop(&amp;mut self) {
+        if !self.committed { self.db.execute("ROLLBACK;"); }
+    }
+}</code></pre>
+        <div class="code-output">["BEGIN TRANSACTION;", "UPDATE balances SET cents = cents - 100;", "ROLLBACK;",
+ "BEGIN TRANSACTION;", "UPDATE balances SET cents = cents - 100;", "COMMIT;"]</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Extension Traits on Foreign Types</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <p>Rust forbids monkey-patching methods onto foreign types and enforces the Orphan Rule. <strong>Extension traits</strong> add helper methods cleanly whenever callers import the trait (<code>use crate::StringUtilsExt;</code>):</p>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> StringUtilsExt on str (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">pub trait StringUtilsExt {
+    fn truncate_with_ellipsis(&amp;self, max_chars: usize) -&gt; String;
+}
+
+impl StringUtilsExt for str {
+    fn truncate_with_ellipsis(&amp;self, max_chars: usize) -&gt; String {
+        if self.chars().count() &lt;= max_chars {
+            self.to_string()
+        } else {
+            let truncated: String = self.chars().take(max_chars).collect();
+            format!("{truncated}...")
+        }
+    }
+}
+
+fn main() {
+    let text = "Comprehensive Rust Course";
+    println!("{}", text.truncate_with_ellipsis(13)); // works on &amp;str AND String!
+}</code></pre>
+        <div class="code-output">Comprehensive...</div>
+      </div>
+
+      <p>Implementing on <code>str</code> lets callers invoke <code>.truncate_with_ellipsis(...)</code> on both <code>&amp;str</code> and owned <code>String</code> via <code>Deref</code> coercion. (Topic 6.5 puts RAII guards, extension traits, and capability tokens together inside <code>idiomatic_raii_tokens</code>.)</p>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> When must you put <code>#[repr(transparent)]</code> on a newtype struct?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Whenever it crosses a C FFI (<code>extern "C"</code>) boundary, because default <code>#[repr(Rust)]</code> doesn't formally guarantee ABI equivalence.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is implementing <code>Deref&lt;Target = String&gt;</code> on <code>struct Email(String)</code> discouraged?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2"><code>Deref</code> is meant for smart pointers; on domain newtypes it leaks every <code>String</code> method and silently coerces to unvalidated <code>&amp;str</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> Why does <code>DatabaseTransaction::commit(mut self)</code> need <code>self.committed = true</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>self</code> is still dropped at the closing brace of <code>commit</code>, so without the flag <code>Drop</code> would immediately execute <code>ROLLBACK;</code> after <code>COMMIT;</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What happens if <code>Drop::drop</code> panics while another panic is already unwinding?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Rust immediately aborts the entire process (<code>panic in a destructor during unwinding</code>). Never call <code>.unwrap()</code> in <code>Drop</code>.</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; FFI Newtypes</div>
+        <div class="ex-q">Which attribute guarantees a single-field newtype has the exact same ABI as its inner C type?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>#[non_exhaustive]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>#[repr(transparent)]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>#[repr(packed)]</code></span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>#[must_use]</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p><code>#[repr(transparent)]</code> guarantees identical layout and calling convention across <code>extern "C"</code> FFI boundaries.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Deref Anti-Pattern</div>
+        <div class="ex-q">Why avoid implementing <code>Deref&lt;Target = String&gt;</code> on a validated domain newtype like <code>Email(String)</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Leaks raw inner API.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Prevents <code>Debug</code> derive.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Adds heap allocation.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Breaks <code>Clone</code> bounds.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>Deref</code> exposes every <code>String</code> method and silently coerces <code>Email</code> to unvalidated <code>&amp;str</code>; prefer explicit <code>AsRef&lt;str&gt;</code> or <code>Display</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Orphan Rule Bypass</div>
+        <div class="ex-q">How does wrapping <code>Vec&lt;T&gt;</code> in <code>pub struct DisplayVec&lt;T&gt;(pub Vec&lt;T&gt;)</code> bypass the Orphan Rule?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Disables trait checks.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Moves <code>Vec</code> to stack.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Makes <code>Display</code> unsafe.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Wrapper is local type.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Because <code>DisplayVec</code> is defined in your crate, you are free to implement foreign traits like <code>fmt::Display</code> on it.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Commit Guard</div>
+        <div class="ex-q">Without <code>self.committed = true</code> in <code>commit(mut self)</code>, what happens at the end of <code>commit()</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>Drop</code> is skipped.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Fails to compile.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>ROLLBACK;</code> runs too.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Leaks the mutex lock.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Consuming <code>self</code> still runs <code>Drop::drop</code> at the closing brace of <code>commit</code>, triggering an unwanted rollback unless guarded.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Flag vs. mem::forget</div>
+        <div class="ex-q">Why is a <code>committed: bool</code> flag generally safer than calling <code>std::mem::forget(self)</code> in <code>commit</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Other fields drop ok.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>forget</code> needs unsafe.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Bool skips unwinding.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>forget</code> panics often.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>If you later add owned fields (like buffers or temp handles) to the struct, <code>mem::forget</code> would leak them while a flag still drops them cleanly.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Double Panic</div>
+        <div class="ex-q">What does Rust do if <code>Drop::drop</code> panics while the thread is already unwinding from another panic?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Ignores second panic.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Logs warning &amp; skips.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Returns <code>Err</code> to main.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Aborts process now.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p>Panicking in a destructor during unwinding immediately aborts the whole process; avoid <code>.unwrap()</code> inside <code>Drop</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Using Extension Traits</div>
+        <div class="ex-q">How do callers enable <code>text.truncate_with_ellipsis(13)</code> from an extension trait <code>StringUtilsExt</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Add <code>unsafe</code> block.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Import with <code>use</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Edit <code>std::str</code> crate.</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Derive on <code>String</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Trait methods become available as soon as the trait is brought into scope with <code>use crate::StringUtilsExt;</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; String &amp; str</div>
+        <div class="ex-q">Why does implementing <code>StringUtilsExt</code> for <code>str</code> also work seamlessly on owned <code>String</code> values?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>String</code> is a macro.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Both are <code>Copy</code> types.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Via <code>Deref</code> coercion.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Clones to <code>&amp;str</code> auto.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>String</code> implements <code>Deref&lt;Target = str&gt;</code>, so method calls automatically deref-coerce to <code>str</code>.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="01-api-design-and-documentation.html">&larr; Topic 6.1: API Design</a>
+      <a href="index.html">Module 06 Hub (2/7 Live)</a>
+      <a href="index.html">Next: Topic 6.3 (Typestate) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers catch bugs at compile time using zero-cost newtypes, panic-safe RAII commit guards, and clean extension traits.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
