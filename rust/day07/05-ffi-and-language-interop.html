@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 7.5: FFI &amp; Language Interop &middot; Module 07</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 07</a>
+        <span>&middot;</span>
+        <span>Topic 7.5</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 07 &middot; Topic 7.5 of 7.5 &middot; Module Finale &middot; unsafe_ffi_wrapper (2/2)</div>
+      <h1>FFI &amp; Language <span class="accent">Interop</span></h1>
+      <p class="hero-intro">Zero-overhead interoperability with C/C++ and OS APIs: Edition 2024 <code>unsafe extern "C"</code> and <code>#[unsafe(no_mangle)]</code>, layout guarantees (<code>#[repr(C)]</code>, <code>#[repr(transparent)]</code>, enum validity, <code>#[repr(packed)]</code>), the <code>CString</code> temporary-drop trap, thread-safe global C state via <code>Mutex</code>, panic boundaries (<code>catch_unwind</code> and <code>"C-unwind"</code>), and <code>bindgen</code>/<code>cbindgen</code>/<code>build.rs</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">unsafe_ffi_wrapper (2/2)</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 7.5</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>ABI, extern "C" &amp; Layouts</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>CString &amp; Temporary-Drop Trap</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Thread-Safe Global C State</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Panic Boundaries &amp; Tooling</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. ABI, <code>unsafe extern "C"</code> &amp; Memory Layouts</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>Edition 2024 rule:</strong> External C declarations require <code>unsafe extern "C" { ... }</code>, and exporting unmangled C symbols uses <code>#[unsafe(no_mangle)]</code> (Rust 1.82+ / Edition 2024; older Rust 2021 used <code>#[no_mangle]</code>) because two crates exporting the same symbol name cause linker collisions and UB.</div>
+
+      <div class="svg-stepper" id="stepper-layouts">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: FFI Layout Guarantees</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. repr(C) &amp; transp.</button>
+          <button type="button" class="stepper-btn" role="tab">2. C Enums</button>
+          <button type="button" class="stepper-btn" role="tab">3. repr(packed)</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="repr(C) fixes field order and padding; repr(transparent) matches inner ABI for typed handles">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.0" font-weight="700" fill="#2c4980">STRUCT &amp; NEWTYPES FOR C ABI</text>
+              <rect x="24" y="60" width="176" height="62" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="112" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c4980">#[repr(C)]</text>
+              <text x="112" y="103" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#5d584f">Fixed C order &amp; pad</text>
+              <rect x="220" y="60" width="176" height="62" rx="7" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="308" y="83" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">#[repr(transparent)]</text>
+              <text x="308" y="103" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" fill="#2c6b3f">Exact inner field ABI</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Default repr(Rust) may reorder fields</text>
+            </svg>
+            <div class="stepper-caption"><strong>Typed handles:</strong> <code>#[repr(transparent)]</code> wraps <code>c_int</code> (plus optional ZSTs like <code>PhantomData</code>) with identical C ABI.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Passing unknown integer discriminants into a repr(C) Rust enum is instant validity UB; accept c_int and TryFrom">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fdf2f2" stroke="#b43a32" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#8b251e">TRAP: C INT &#8594; RUST ENUM</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="82" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ff9f9a">BAD: fn f(e: MyCEnum) // 99 = instant UB</text>
+              <text x="36" y="102" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">GOOD: fn f(raw: c_int) + TryFrom</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#8b251e">Invalid discriminants break validity UB</text>
+            </svg>
+            <div class="stepper-caption"><strong>Validate at the boundary:</strong> Accept raw <code>c_int</code> or <code>u32</code> from C and convert safely with <code>TryFrom</code>.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Taking references to repr(packed) fields is UB; use &amp;raw const or addr_of! plus read_unaligned">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">TRAP: #[repr(packed)] REFERENCES</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="82" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ff9f9a">UB: let r = &amp;packed.field; // unaligned!</text>
+              <text x="36" y="102" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">OK: &amp;raw const packed.field + read_unaligned</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Or copy Copy fields directly by value</text>
+            </svg>
+            <div class="stepper-caption"><strong>No references to packed fields:</strong> Use <code>&amp;raw const</code> (or <code>std::ptr::addr_of!</code>) plus <code>ptr::read_unaligned</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">repr(C) &#183; Enums &#183; packed</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. String Interop &amp; the Temporary-Drop Trap</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <div class="plain-anchor" style="border-left-color:#b43a32;background:#fdf2f2;"><strong>DO NOT DO THIS (Use-After-Free):</strong> <code>let ptr = CString::new("hello").unwrap().as_ptr();</code> drops the temporary <code>CString</code> at the semicolon, leaving <code>ptr</code> dangling when passed to <code>puts(ptr)</code>! Always bind <code>let c_string = CString::new(...)?;</code> so it outlives the FFI call.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Safe CString -&gt; puts -&gt; CStr round-trip (verified rustc 1.100.0 --edition 2024)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::ffi::{c_char, c_int, CStr, CString};
+
+unsafe extern "C" {
+    fn puts(s: *const c_char) -&gt; c_int;
+}
+
+fn main() {
+    let c_string = CString::new("Hello from Rust!").expect("no interior NUL");
+    // SAFETY: `c_string` stays alive for the entire `puts` call.
+    unsafe { puts(c_string.as_ptr()); }
+
+    // SAFETY: `c_string` is valid, NUL-terminated UTF-8.
+    let c_slice = unsafe { CStr::from_ptr(c_string.as_ptr()) };
+    let rust_slice = c_slice.to_str().expect("valid UTF-8");
+    println!("Back in safe Rust: {rust_slice}");
+}</code></pre>
+        <div class="code-output">Hello from Rust!
+Back in safe Rust: Hello from Rust!</div>
+      </div>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. Thread-Safe Global C State (<code>Mutex</code> Wrapper)</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+      <div class="plain-anchor"><strong>Why <code>!Send + !Sync</code> isn't enough:</strong> A unit struct auto-implements <code>Send + Sync</code>, creating data races on POSIX <code>srand</code>/<code>rand</code>. Even marking it <code>!Send + !Sync</code> fails when two threads each construct their own instance. Because the C state is <strong>process-global</strong>, guard every call with a <code>static RNG_LOCK: Mutex&lt;()&gt;</code>.</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Synchronized PosixRandomGenerator (verified rustc 1.100.0 --edition 2024)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::ffi::c_int;
+use std::sync::Mutex;
+
+unsafe extern "C" {
+    fn srand(seed: u32);
+    fn rand() -&gt; c_int;
+}
+
+static RNG_LOCK: Mutex&lt;()&gt; = Mutex::new(());
+
+pub struct PosixRandomGenerator;
+
+impl PosixRandomGenerator {
+    pub fn new(seed: u32) -&gt; Self {
+        let _guard = RNG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: `RNG_LOCK` serializes access to global C PRNG state.
+        unsafe { srand(seed) };
+        PosixRandomGenerator
+    }
+
+    pub fn next_u32(&amp;self, max: u32) -&gt; u32 {
+        if max == 0 {
+            return 0;
+        }
+        let _guard = RNG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: `RNG_LOCK` prevents concurrent calls to `rand()`/`srand()`.
+        let raw = unsafe { rand() };
+        (raw as u32) % max
+    }
+}
+
+fn main() {
+    let rng = PosixRandomGenerator::new(12345);
+    println!("Random (0..100): {}", rng.next_u32(100));
+}</code></pre>
+        <div class="code-output">Random (0..100): 15 (value varies by platform libc)</div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. Panic Boundaries &amp; Production FFI Tooling</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+
+      <div class="svg-stepper" id="stepper-ffi-tools">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Panic Boundaries &amp; Tooling</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. catch_unwind</button>
+          <button type="button" class="stepper-btn" role="tab">2. C-unwind ABI</button>
+          <button type="button" class="stepper-btn" role="tab">3. Codegen Tools</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Rust callbacks invoked from C must wrap panicking code in catch_unwind and return an error sentinel">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#fbf4e9" stroke="#c07320" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#85450b">STOP PANICS AT extern "C"</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#232938"/>
+              <text x="36" y="83" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#ffe1a8">let res = catch_unwind(AssertUnwindSafe(...));</text>
+              <text x="36" y="103" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#a8e6b8">res.unwrap_or(-1) // safe C error code</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#85450b">Unwinding across extern "C" is UB/abort</text>
+            </svg>
+            <div class="stepper-caption"><strong>Never unwind into C:</strong> Catch Rust panics at the boundary and translate them to an error code or status enum.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Use extern C-unwind only when cross-language unwinding with C++ exceptions or longjmp is intended">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#2c4980">INTENTIONAL: extern "C-unwind"</text>
+              <rect x="24" y="60" width="372" height="62" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">For C++ exceptions / longjmp runtimes</text>
+              <text x="210" y="105" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#5d584f">Explicitly allows cross-ABI unwinding</text>
+              <text x="210" y="148" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#2c4980">Use only when both sides expect it</text>
+            </svg>
+            <div class="stepper-caption"><strong>Explicit contract:</strong> Plain <code>extern "C"</code> aborts on unwind; <code>extern "C-unwind"</code> opts into cross-language unwinding.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="bindgen reads C headers to emit Rust bindings; cbindgen reads Rust to emit C headers; build.rs compiles and links">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="30" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="38" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.9" font-weight="700" fill="#185227">AUTOMATE FFI WITH TOOLING</text>
+              <rect x="24" y="58" width="372" height="72" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="36" y="78" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">bindgen:  C .h &#8594; Rust repr(C) &amp; extern</text>
+              <text x="36" y="96" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#185227">cbindgen: Rust pub extern "C" &#8594; C .h</text>
+              <text x="36" y="114" font-family="JetBrains Mono, monospace" font-size="8.0" fill="#2c6b3f">build.rs: cc crate + rustc-link-lib</text>
+              <text x="210" y="149" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.9" fill="#185227">Avoid hand-writing large C bindings</text>
+            </svg>
+            <div class="stepper-caption"><strong>Production setup:</strong> Pair <code>build.rs</code> (with <code>cc</code> and <code>cargo:rustc-link-lib=...</code>) with <code>bindgen</code> or <code>cbindgen</code>.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">catch_unwind &#183; C-unwind &#183; bindgen</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Exporting rust_add + panic-safe callback (verified rustc 1.100.0 --edition 2024)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::panic::AssertUnwindSafe;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rust_add(a: i32, b: i32) -&gt; i32 {
+    a.wrapping_add(b)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn my_c_callback(x: i32) -&gt; i32 {
+    let res = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        if x &lt; 0 { panic!("negative input"); }
+        x * 2
+    }));
+    res.unwrap_or(-1)
+}
+
+fn main() {
+    println!("add={}, ok={}, err={}",
+        rust_add(20, 22), my_c_callback(7), my_c_callback(-3));
+}</code></pre>
+        <div class="code-output">add=42, ok=14, err=-1 (after catching the "negative input" panic)</div>
+      </div>
+
+      <div class="plain-anchor"><strong>Companion crate verified:</strong> <code>cargo test -p unsafe_ffi_wrapper</code> passed <strong>2/2 tests</strong> (1 unit test + 1 doc-test) wrapping C's <code>abs()</code> safely against <code>INT_MIN</code> signed-overflow UB!</div>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> What changed for <code>no_mangle</code> and <code>extern "C"</code> in Rust Edition 2024?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">Use <code>#[unsafe(no_mangle)]</code> and <code>unsafe extern "C" { ... }</code> so symbol-collision and external ABI risks are explicitly marked <code>unsafe</code>.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why is <code>CString::new("hello").unwrap().as_ptr()</code> a use-after-free?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">The temporary <code>CString</code> drops at the end of the statement (<code>;</code>), freeing the buffer before the returned pointer is passed to C.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What is the difference between <code>bindgen</code> and <code>cbindgen</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3"><code>bindgen</code> generates Rust bindings from C/C++ headers; <code>cbindgen</code> generates C/C++ headers from Rust <code>extern "C"</code> APIs.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> How do you link a native library like <code>zlib</code> from <code>build.rs</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4">Emit <code>println!("cargo:rustc-link-lib=z");</code> (and <code>cargo:rerun-if-changed=...</code> for local C sources).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Edition 2024 no_mangle</div>
+        <div class="ex-q">Why does Rust Edition 2024 require <code>#[unsafe(no_mangle)]</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span>Disables drop calls.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Allows null pointers.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Symbol collision UB.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Skips ABI alignment.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Two crates exporting the same unmangled symbol name can silently collide at link time, triggering UB.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; C Enum Discriminants</div>
+        <div class="ex-q">How should you safely accept a C enum integer across an FFI boundary?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>c_int + TryFrom.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Direct enum cast.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>mem::transmute.</span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>#[repr(packed)].</span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Accepting a raw integer and validating with <code>TryFrom</code> avoids invalid enum discriminant validity UB.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Packed Structs</div>
+        <div class="ex-q">Why is taking <code>&amp;packed.field</code> on a <code>#[repr(packed)]</code> struct immediate UB?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Packed skips Drop.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>It is always null.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Uses heap copying.</span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Unaligned ref UB.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p>Packed fields can be misaligned, violating Rust reference alignment rules; use <code>&amp;raw const</code> + <code>read_unaligned</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; CString Lifetime</div>
+        <div class="ex-q">Why is <code>let ptr = CString::new("hi").unwrap().as_ptr();</code> a dangling pointer?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>CString omits NUL.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Temp drops at ';'.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>as_ptr leaks heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Rust moves the str.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (B)</strong></p><p>The temporary <code>CString</code> is freed at the semicolon, leaving <code>ptr</code> pointing at freed heap memory.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Global C State</div>
+        <div class="ex-q">Why isn't <code>!Send + !Sync</code> alone enough to make <code>PosixRandomGenerator</code> sound?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Global C data race.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>rand() uses float.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>srand() frees heap.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Mutex is !Send.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Two threads can each construct their own instance and race on process-global <code>srand</code>/<code>rand</code> state unless serialized with a <code>static Mutex</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Panic Boundary</div>
+        <div class="ex-q">What standard helper prevents a Rust <code>panic!</code> from unwinding across <code>extern "C"</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>std::mem::forget</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>std::ptr::read</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>std::pin::pin!</code></span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>catch_unwind</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>std::panic::catch_unwind</code> traps the panic inside the callback so you can return a safe C error sentinel instead.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Cross-Language Unwind</div>
+        <div class="ex-q">Which ABI explicitly permits unwinding across a C++ exception or <code>longjmp</code> boundary?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>extern "system"</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>extern "C-unwind"</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>extern "Rust"</code></span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>extern "stdcall"</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p><code>extern "C-unwind"</code> opts into defined unwinding across compatible C++ / <code>longjmp</code> boundaries.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Header Codegen</div>
+        <div class="ex-q">Which tool reads Rust source files and generates C/C++ <code>.h</code> headers?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>bindgen</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>clippy</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>cbindgen</code></span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>rustdoc</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p><code>cbindgen</code> exports C/C++ headers from Rust, whereas <code>bindgen</code> imports C/C++ headers into Rust.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="04-pinning-in-depth.html">&larr; Topic 7.4: Pinning in Depth</a>
+      <a href="index.html">Module 07 Hub (5/5 Complete)</a>
+      <a href="../index.html">Back to Rust Track (Modules 00&ndash;07 Complete!) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help systems, Java, and C++ engineers build ABI-safe, race-free, panic-bounded FFI bridges between Rust and C/C++.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>

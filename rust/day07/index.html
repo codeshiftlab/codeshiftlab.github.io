@@ -57,8 +57,8 @@
       <p class="hero-intro">Reasoning formally about soundness when you step outside safe Rust: the 5 <code>unsafe</code> superpowers, safety vs. validity invariants, aliasing and <code>MaybeUninit&lt;T&gt;</code>, <code>UnsafeCell</code> and <code>NonNull</code>, Miri verification, pinning semantics (<code>Pin</code>), and sound C/Python FFI wrappers.</p>
       <div class="meta-pills">
         <span class="meta-pill">5 Deep Topics</span>
-        <span class="meta-pill">4 of 5 Live</span>
-        <span class="meta-pill accent">1 Companion Crate</span>
+        <span class="meta-pill">5 of 5 Complete</span>
+        <span class="meta-pill accent">2 Companion Crates</span>
       </div>
     </div>
 
@@ -131,13 +131,21 @@
         </div>
       </article>
 
-      <article class="topic-card planned">
+      <article class="topic-card">
         <div class="topic-top">
           <span class="topic-num">Topic 7.5</span>
-          <span class="status next">Next Up</span>
+          <span class="status live">Live &middot; 8 Qs</span>
         </div>
-        <h2>FFI &amp; Language Interop</h2>
-        <p><code>#[repr(C)]</code> layouts, <code>unsafe extern "C"</code>, unwinding boundaries, opaque handles, and safe Rust wrappers.</p>
+        <h2><a href="05-ffi-and-language-interop.html">FFI &amp; Language Interop</a></h2>
+        <p>Edition 2024 unsafe extern "C" &amp; #[unsafe(no_mangle)], repr(C)/transparent/packed layouts, enum validity, CString temp-drop trap, Mutex global C state, catch_unwind/"C-unwind", and bindgen/cbindgen.</p>
+        <div class="topic-foot">
+          <div class="meta-pills">
+            <span class="meta-pill">2 Steppers</span>
+            <span class="meta-pill">6 Diagrams</span>
+            <span class="meta-pill accent">unsafe_ffi_wrapper (2/2)</span>
+          </div>
+          <a class="open-btn" href="05-ffi-and-language-interop.html">Read Topic 7.5 &rarr;</a>
+        </div>
       </article>
     </div>
   </main>
