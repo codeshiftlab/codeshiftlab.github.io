@@ -1852,5 +1852,145 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 2,
     "explanation": "Strict global coordination cuts inconsistency apologies but reduces performance and availability during partitions, increasing outage apologies. The goal is balancing both to the best business sweet spot. <strong>Architect's Takeaway:</strong> Total apologies never hit zero; optimize the combined cost."
+  },
+  {
+    "id": "ddia_c14_v1",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "A healthcare AI team wants to pool anonymized patient data to improve rare-disease diagnostics, yet patients fear insurance denial if re-identified. Which engineering posture balances both goals?",
+    "options": [
+      "Hide data sharing inside dense signup terms of service",
+      "Dump raw unencrypted records into a public research bucket",
+      "Ban all medical research data analysis permanently",
+      "Purpose-bound access, strong governance, and user choice"
+    ],
+    "answerIndex": 3,
+    "explanation": "Medical analytics offers real life-saving potential, yet requires explicit patient choice, strict purpose binding, minimal retention, and enforceable protections against insurance/employer misuse. <strong>Architect's Takeaway:</strong> Good governance unlocks social value without stealing autonomy."
+  },
+  {
+    "id": "ddia_c14_v2",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "Your organization wants to ship an automated tenant-screening score replacing human reviewers. What minimum architectural safeguards make this defensible?",
+    "options": [
+      "Subgroup audits, reason codes, human appeals",
+      "Drop the race column and optimize purely for profit",
+      "Encrypt the model weights so nobody can inspect them",
+      "Auto-reject borderline applicants to minimize risk"
+    ],
+    "answerIndex": 0,
+    "explanation": "Dropping one column fails against proxies, and hiding behind black boxes kills accountability. Defensible high-stakes scoring requires subgroup audits, clear explanations, error correction, and human appeal paths. <strong>Architect's Takeaway:</strong> Build recourse and auditing as first-class architecture."
+  },
+  {
+    "id": "ddia_c14_v3",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "An engineering director claims: 'As long as our data stays in an encrypted S3 bucket, collecting extra behavioral fields carries zero downside.' What critique is strongest?",
+    "options": [
+      "S3 disables server-side encryption on JSON objects",
+      "Encryption misses insider misuse, leaks, and compulsion",
+      "Encrypted buckets break GDPR legitimate-interest checks",
+      "Columnar Parquet files cannot store encrypted strings"
+    ],
+    "answerIndex": 1,
+    "explanation": "Encryption protects bytes at rest, not against compromised credentials, insider abuse, mission creep, bankruptcy sales, or legal compulsion; only minimization eliminates risk entirely. <strong>Architect's Takeaway:</strong> Encryption lowers risk; deletion removes it."
+  },
+  {
+    "id": "ddia_c14_v4",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "An app team uses dark patterns ('Accept All' bright button; 'Manage Preferences' hidden 4 menus deep) to maximize ad tracking. Why does this fail both ethically and legally under GDPR?",
+    "options": [
+      "Cookie banners cannot store state inside localStorage",
+      "Dark patterns violate SQL serializable isolation rules",
+      "Consent is neither freely given nor easy to withdraw",
+      "Ad networks require HTTP/3 for valid tracking consent"
+    ],
+    "answerIndex": 2,
+    "explanation": "GDPR requires consent to be freely given, unambiguous, plain-language, and withdrawable without detriment. Manipulative UI design undermines genuine agency. <strong>Architect's Takeaway:</strong> UX friction reveals whether consent is respected or coerced."
+  },
+  {
+    "id": "ddia_c14_v5",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "How does 'moral imagination' complement historical data when designing automated decision systems?",
+    "options": [
+      "It removes the need for any database access controls",
+      "It replaces unit tests with subjective launch guesses",
+      "It lets models ignore real ground-truth accuracy checks",
+      "Humans decide fair goals beyond extrapolating past bias"
+    ],
+    "answerIndex": 3,
+    "explanation": "Historical data only encodes what already happened, including past inequities. Deciding how the future ought to be fairer requires human moral judgment, not blind extrapolation. <strong>Architect's Takeaway:</strong> Keep data as a tool, never as a moral compass."
+  },
+  {
+    "id": "ddia_c14_v6",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "A privacy-focused platform builds an immutable event-sourced ledger for billing and user activity. How do they reconcile immutability with the right to be forgotten?",
+    "options": [
+      "Separate PII behind per-user keys and crypto-shred",
+      "Refuse every deletion request citing append-only design",
+      "Rewrite and republish every historic backup manually",
+      "Store raw user emails unencrypted inside topic keys"
+    ],
+    "answerIndex": 0,
+    "explanation": "Keeping PII encrypted with a per-user key lets teams preserve append-only financial/audit integrity while destroying the user's key to render personal data unrecoverable. <strong>Architect's Takeaway:</strong> Design key separation early so immutability and erasure coexist."
+  },
+  {
+    "id": "ddia_c14_v7",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "Why does Bruce Schneier's 'digital pollution' analogy reframe individual privacy from a personal preference into a collective concern?",
+    "options": [
+      "Pollution laws only govern physical server room cooling",
+      "Hoarding degrades trust across society jointly",
+      "Individual users can easily opt out of global ad tech",
+      "Data breaches affect solely the company storing logs"
+    ],
+    "answerIndex": 1,
+    "explanation": "Like clean air in a shared park, privacy faces a tragedy of the commons: unchecked corporate data hoarding imposes systemic risks on everyone, requiring shared norms and regulation. <strong>Architect's Takeaway:</strong> Protect privacy collectively, not as a luxury opt-out."
+  },
+  {
+    "id": "ddia_c14_v8",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "A team notices that their fraud detector blocks legitimate first-time buyers in rural areas far more often than urban buyers. Why might this persist even without explicit malice?",
+    "options": [
+      "Sparse rural data pushes cautious scores no",
+      "Rural routers drop TLS sequence headers more often",
+      "Urban buyers always bypass database UNIQUE indexes",
+      "Cloud providers replicate rural shards asynchronously"
+    ],
+    "answerIndex": 0,
+    "explanation": "When models lack rich history for underrepresented groups, uncertainty pushes risk scores higher, and asymmetric 'when in doubt, deny' policies systematically exclude those groups. <strong>Architect's Takeaway:</strong> Bias often enters through uneven data coverage, not malice."
+  },
+  {
+    "id": "ddia_c14_v9",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "An ad-funded service argues it keeps user trust by promising 'we never sell your raw data to third parties.' What major privacy transfer still occurs?",
+    "options": [
+      "Selling derived ad buckets is banned on HTTPS links",
+      "Internal profiling still controls disclosure",
+      "Raw logs automatically purge after every browser close",
+      "Promise-based policies enforce hardware TPM isolation"
+    ],
+    "answerIndex": 1,
+    "explanation": "Even without selling raw rows, the company retains the right to profile users internally and expose intimate traits indirectly via targeted ad audiences, keeping the privacy decision right. <strong>Architect's Takeaway:</strong> 'Not sold' does not mean 'not surveilled or exploited.'"
+  },
+  {
+    "id": "ddia_c14_v10",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Very Hard",
+    "question": "Stepping back across all 14 chapters of DDIA 2nd Edition, what unifies technical architecture mastery with ethical engineering?",
+    "options": [
+      "Collecting maximum telemetry to tune p99 query speed",
+      "Eliminating every human judgment via automated pipelines",
+      "Making explicit trade-offs that serve people reliably",
+      "Choosing consensus protocols for every user microservice"
+    ],
+    "answerIndex": 2,
+    "explanation": "Every chapter weighed trade-offs rather than chasing one silver bullet. Ethical engineering applies that same honesty to human consequences, dignity, and long-term societal impact. <strong>Architect's Takeaway:</strong> Great systems serve humans reliably, safely, and with respect."
   }
 ];

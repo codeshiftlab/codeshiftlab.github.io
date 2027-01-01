@@ -1871,5 +1871,149 @@ window.QUIZ_STAGES[2] = [
     ],
     "answerIndex": 0,
     "explanation": "Because every state change derives deterministically from an immutable input event log, you can replay exact history to inspect how an unexpected state occurred. <strong>Architect's Takeaway:</strong> Immutable input logs enable time-travel debugging."
+  },
+  {
+    "id": "ddia_c14_m1",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Examine the hiring pipeline diagram below. Which systemic risk does it illustrate?",
+    "svg": "<svg viewBox=\"0 0 600 122\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Credit score hiring rejection feedback loop diagram\">\n  <rect x=\"4\" y=\"4\" width=\"592\" height=\"114\" rx=\"8\" fill=\"#f9f7f2\" stroke=\"#d9d2c4\"/>\n  <text x=\"18\" y=\"24\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Employer Credit-Check Pipeline</text>\n  <rect x=\"18\" y=\"38\" width=\"150\" height=\"38\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"93\" y=\"61\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#8f5600\">Medical Debt &#8594; Score&#8595;</text>\n  <rect x=\"220\" y=\"38\" width=\"155\" height=\"38\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"297\" y=\"61\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#7f1d1d\">Hiring Filter: Reject</text>\n  <rect x=\"427\" y=\"38\" width=\"155\" height=\"38\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"504\" y=\"61\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#7f1d1d\">No Income &#8594; Score&#8595;&#8595;</text>\n  <line x1=\"168\" y1=\"57\" x2=\"220\" y2=\"57\" stroke=\"#a61b1b\" stroke-width=\"1.5\"/>\n  <line x1=\"375\" y1=\"57\" x2=\"427\" y2=\"57\" stroke=\"#a61b1b\" stroke-width=\"1.5\"/>\n  <path d=\"M 504 76 L 504 96 L 93 96 L 93 78\" fill=\"none\" stroke=\"#a61b1b\" stroke-width=\"1.5\" stroke-dasharray=\"4 3\"/>\n  <text x=\"300\" y=\"110\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Which systemic risk does this diagram illustrate?</text>\n</svg>",
+    "options": [
+      "Linearizable read lag across regional replicas",
+      "A self-reinforcing negative feedback loop",
+      "Byzantine consensus split-brain failure",
+      "Cross-partition Kafka consumer rebalancing"
+    ],
+    "answerIndex": 1,
+    "explanation": "Screening job applicants with credit scores traps people experiencing temporary hardship: lost jobs deepen debt and lower the score further, appearing to validate the rejection. <strong>Architect's Takeaway:</strong> Never let one domain's penalty block recovery in another."
+  },
+  {
+    "id": "ddia_c14_m2",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Look at the loan-risk feature diagram below. Why did denial rates stay skewed even after deleting the protected column?",
+    "svg": "<svg viewBox=\"0 0 600 116\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"ML feature pipeline removing protected column while keeping ZIP code proxy\">\n  <rect x=\"4\" y=\"4\" width=\"592\" height=\"108\" rx=\"8\" fill=\"#f9f7f2\" stroke=\"#d9d2c4\"/>\n  <text x=\"18\" y=\"24\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Loan Risk Feature Set After \"Bias Scrubbing\"</text>\n  <rect x=\"18\" y=\"38\" width=\"166\" height=\"42\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"101\" y=\"56\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#1c5b2a\">race = [DROPPED]</text>\n  <text x=\"101\" y=\"71\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8\" fill=\"#14532d\">\"Protected trait removed\"</text>\n  <rect x=\"214\" y=\"38\" width=\"176\" height=\"42\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"302\" y=\"56\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#8f5600\">postal_code = [KEPT]</text>\n  <text x=\"302\" y=\"71\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8\" fill=\"#78350f\">Correlated with demographics</text>\n  <rect x=\"420\" y=\"38\" width=\"162\" height=\"42\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"501\" y=\"56\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#7f1d1d\">Model Output</text>\n  <text x=\"501\" y=\"71\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8\" fill=\"#991b1b\">Same skewed denial rate</text>\n  <line x1=\"184\" y1=\"59\" x2=\"214\" y2=\"59\" stroke=\"#64748b\" stroke-width=\"1.4\" stroke-dasharray=\"3 3\"/>\n  <line x1=\"390\" y1=\"59\" x2=\"420\" y2=\"59\" stroke=\"#a61b1b\" stroke-width=\"1.6\"/>\n  <text x=\"300\" y=\"99\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Why did denials stay skewed after dropping the protected column?</text>\n</svg>",
+    "options": [
+      "B-tree indexes cached deleted column values",
+      "HTTPS strips protected labels before inference",
+      "Kept features (postal code) acted as proxies",
+      "Training labels only work on integer keys"
+    ],
+    "answerIndex": 2,
+    "explanation": "In segregated regions or uneven economies, postal codes, IPs, and similar variables strongly correlate with protected traits and preserve historical bias. <strong>Architect's Takeaway:</strong> Audit outcome disparities, not just column names."
+  },
+  {
+    "id": "ddia_c14_m3",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Compare App A and App B below. What fundamental shift occurs between them?",
+    "svg": "<svg viewBox=\"0 0 600 116\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Comparing explicit user data versus passive cross-app tracking\">\n  <rect x=\"4\" y=\"4\" width=\"592\" height=\"108\" rx=\"8\" fill=\"#f9f7f2\" stroke=\"#d9d2c4\"/>\n  <text x=\"18\" y=\"24\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Data Flow Comparison Across Two Products</text>\n  <rect x=\"18\" y=\"36\" width=\"268\" height=\"48\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"152\" y=\"56\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#1c5b2a\">App A: Notes App (Paid)</text>\n  <text x=\"152\" y=\"72\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.4\" fill=\"#14532d\">Stores only notes the user typed</text>\n  <rect x=\"314\" y=\"36\" width=\"268\" height=\"48\" rx=\"5\" fill=\"#fef6df\" stroke=\"#b45309\"/>\n  <text x=\"448\" y=\"56\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#8f5600\">App B: Free Social App</text>\n  <text x=\"448\" y=\"72\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.4\" fill=\"#78350f\">Logs location + contacts for ad sales</text>\n  <text x=\"300\" y=\"102\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">What fundamental shift occurs between App A and App B?</text>\n</svg>",
+    "options": [
+      "App B swaps SQL storage for graph traversal queries",
+      "App A violates GDPR data minimization standards",
+      "App B drops encryption in favor of plain HTTP",
+      "Advertisers become the customer; users are tracked"
+    ],
+    "answerIndex": 3,
+    "explanation": "Direct-pay tools align with user interests and store explicit input; ad-funded platforms optimize for advertisers, incentivizing deep profiling and long retention. <strong>Architect's Takeaway:</strong> Revenue models drive data-collection behavior."
+  },
+  {
+    "id": "ddia_c14_m4",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Why does Design 2 below significantly reduce real-world harm compared with Design 1?",
+    "svg": "<svg viewBox=\"0 0 600 116\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Comparing GDPR data minimization against infinite raw log retention\">\n  <rect x=\"4\" y=\"4\" width=\"592\" height=\"108\" rx=\"8\" fill=\"#f9f7f2\" stroke=\"#d9d2c4\"/>\n  <text x=\"18\" y=\"24\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" font-weight=\"700\" fill=\"#003366\">Retention Design Comparison (Breach Blast Radius)</text>\n  <rect x=\"18\" y=\"36\" width=\"268\" height=\"48\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\"/>\n  <text x=\"152\" y=\"56\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#7f1d1d\">Design 1: Keep Everything Forever</text>\n  <text x=\"152\" y=\"72\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.4\" fill=\"#991b1b\">7 years of raw IDs + GPS in S3</text>\n  <rect x=\"314\" y=\"36\" width=\"268\" height=\"48\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/>\n  <text x=\"448\" y=\"56\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"9\" font-weight=\"700\" fill=\"#1c5b2a\">Design 2: Minimize + 30-Day TTL</text>\n  <text x=\"448\" y=\"72\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.4\" fill=\"#14532d\">Aggregate metrics; purge raw PII</text>\n  <text x=\"300\" y=\"102\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"8.5\" fill=\"#5d584f\">Which principle best explains why Design 2 lowers harm?</text>\n</svg>",
+    "options": [
+      "Deleting old PII shrinks breach and misuse risk",
+      "Shorter TTLs automatically fix biased ML labels",
+      "Object stores refuse files older than 30 days",
+      "Aggregate counts eliminate all SQL query latency"
+    ],
+    "answerIndex": 0,
+    "explanation": "Personal data behaves like hazardous material: data you never store or promptly purge cannot be breached, leaked, resold, or compelled in the future. <strong>Architect's Takeaway:</strong> Retention TTLs are a primary security control."
+  },
+  {
+    "id": "ddia_c14_m5",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Why is a population-wide statistical average unsafe as the sole basis for an automated decision about one individual?",
+    "options": [
+      "SQL GROUP BY returns random rows on tie values",
+      "Individual outliers can be badly misclassified",
+      "Floating-point math rounds probabilities to zero",
+      "Statistical models only run on nightly batches"
+    ],
+    "answerIndex": 1,
+    "explanation": "Even a well-calibrated probability distribution can be wrong on specific individuals; high-stakes decisions need transparency and human appeal. <strong>Architect's Takeaway:</strong> Never confuse group averages with individual truth."
+  },
+  {
+    "id": "ddia_c14_m6",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "How does a similarity-based ML credit model differ in accountability from a direct personal payment history?",
+    "options": [
+      "ML models guarantee zero false-positive denials",
+      "Direct histories cannot ever be read by humans",
+      "ML judges you via opaque group similarities",
+      "Direct histories forbid disputing wrong entries"
+    ],
+    "answerIndex": 2,
+    "explanation": "Direct histories summarize your own inspectable actions and can be corrected; opaque ML scores stereotype using broader proxies that are hard to explain or dispute. <strong>Architect's Takeaway:</strong> Explainability and recourse shrink as opacity grows."
+  },
+  {
+    "id": "ddia_c14_m7",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Under GDPR, why is fraud prevention commonly handled under 'legitimate interest' rather than user consent?",
+    "options": [
+      "Fraud checks never touch any network packets",
+      "Consent only applies to offline mobile apps",
+      "GDPR bans using databases for payment checks",
+      "Bad actors would refuse screening consent"
+    ],
+    "answerIndex": 3,
+    "explanation": "Consent is not the only lawful basis; legitimate interest permits targeted protections like fraud detection where asking consent would defeat the purpose. <strong>Architect's Takeaway:</strong> Match each data use to an honest, narrow lawful basis."
+  },
+  {
+    "id": "ddia_c14_m8",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Why does 'just don't use the service' fail to prove users freely consented to invasive tracking?",
+    "options": [
+      "Network effects make opting out costly",
+      "Web browsers block uninstalling mobile apps",
+      "Privacy laws forbid deleting online accounts",
+      "ISPs charge extra fees for opting out of ads"
+    ],
+    "answerIndex": 0,
+    "explanation": "When a platform becomes essential for jobs, family, or civic life, declining it carries real social and career cost: free choice becomes a privilege. <strong>Architect's Takeaway:</strong> Dominance removes genuine take-it-or-leave-it freedom."
+  },
+  {
+    "id": "ddia_c14_m9",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Why is calling behavioral tracking data 'exhaust' misleading?",
+    "options": [
+      "Exhaust logs take zero disk space to store",
+      "User activity creates core value sold for ads",
+      "Only industrial sensors generate exhaust data",
+      "Event streams drop unused telemetry silently"
+    ],
+    "answerIndex": 1,
+    "explanation": "In ad-funded ecosystems, behavioral profiles are valuable assets bought, aggregated, and resold; calling them worthless waste hides their economic power. <strong>Architect's Takeaway:</strong> Valuable data draws both revenue and abuse."
+  },
+  {
+    "id": "ddia_c14_m10",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Medium",
+    "question": "Why do peer-facing privacy toggles ('Friends Only') fail to protect users from platform-level profiling?",
+    "options": [
+      "The service itself still retains full access",
+      "Friends-only posts disable TLS on mobile apps",
+      "Search engines index private browser cookies",
+      "Database replicas ignore access control lists"
+    ],
+    "answerIndex": 0,
+    "explanation": "Visibility settings restrict what other users see, yet the operating company can still process, infer, and monetize that data internally under broad terms. <strong>Architect's Takeaway:</strong> Separate peer visibility from internal data governance."
   }
 ];

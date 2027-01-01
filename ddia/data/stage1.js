@@ -1855,5 +1855,145 @@ window.QUIZ_STAGES[1] = [
     ],
     "answerIndex": 1,
     "explanation": "In the 'trust, but verify' mindset, you only know a backup works by reading and restoring it before an actual outage forces you to rely on it. <strong>Architect's Takeaway:</strong> Untested backups are just hope, not recovery."
+  },
+  {
+    "id": "ddia_c14_e1",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "Why should software engineers treat ethics as an ongoing process rather than a one-time pre-launch checklist?",
+    "options": [
+      "Real-world harms evolve as systems interact with people",
+      "Legal compliance teams refuse to sign launch checklists",
+      "Checklist tools cannot run inside automated CI pipelines",
+      "Database schemas reset ethics rules after every restart"
+    ],
+    "answerIndex": 0,
+    "explanation": "Ethical concepts depend on context and human impact, which shift over time; teams need iterative dialogue, monitoring, and accountability. <strong>Architect's Takeaway:</strong> Treat ethics like reliability engineering: continuous, not one-and-done."
+  },
+  {
+    "id": "ddia_c14_e2",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "Which term describes a neutral-looking feature like a postal code that indirectly encodes a protected trait?",
+    "options": [
+      "Primary key",
+      "Proxy feature",
+      "Sharding salt",
+      "Fencing token"
+    ],
+    "answerIndex": 1,
+    "explanation": "A proxy feature correlates tightly with protected attributes (such as race or class), letting models reproduce bias even if the protected column is dropped. <strong>Architect's Takeaway:</strong> Dropping a sensitive column rarely removes indirect correlation."
+  },
+  {
+    "id": "ddia_c14_e3",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "What does the 'data minimization' principle require?",
+    "options": [
+      "Compress every log file with Zstandard before upload",
+      "Store all raw events forever inside cold object storage",
+      "Collect only fields needed for a specific purpose",
+      "Replace SQL indexes with full-table sequential scans"
+    ],
+    "answerIndex": 2,
+    "explanation": "Data minimization limits collection and retention to what is strictly necessary for a stated, legitimate purpose. <strong>Architect's Takeaway:</strong> Collect less and delete early to shrink blast radius."
+  },
+  {
+    "id": "ddia_c14_e4",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "In privacy discussions, what does describing privacy as a 'decision right' mean?",
+    "options": [
+      "Users must hide every detail about their daily lives",
+      "Only engineers may view raw application audit logs",
+      "Companies decide what user records stay permanently secret",
+      "Users choose what to reveal, to whom, and when"
+    ],
+    "answerIndex": 3,
+    "explanation": "Privacy is not total secrecy; it is each person's autonomy to decide where to sit between openness and privacy in each context. <strong>Architect's Takeaway:</strong> Privacy means individual control over disclosure."
+  },
+  {
+    "id": "ddia_c14_e5",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "Under the GDPR, which of the following fails to qualify as valid user consent?",
+    "options": [
+      "Pre-ticked box or silence",
+      "Specific, revocable permission",
+      "Plain-language opt-in button",
+      "Clear purpose disclosure"
+    ],
+    "answerIndex": 0,
+    "explanation": "GDPR requires consent to be freely given, specific, informed, and unambiguous; silence, inactivity, or pre-ticked boxes do not count. <strong>Architect's Takeaway:</strong> Real consent requires an active, informed choice."
+  },
+  {
+    "id": "ddia_c14_e6",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "What is the purpose of mentally replacing the word 'data' with 'surveillance' in a product pitch?",
+    "options": [
+      "Measure storage compression ratios accurately",
+      "Expose power asymmetry behind neutral jargon",
+      "Verify GDPR cookie banner button alignment",
+      "Estimate Kafka partition retention disk usage"
+    ],
+    "answerIndex": 1,
+    "explanation": "Swapping 'data' with 'surveillance' strips away benign buzzwords so teams evaluate whether tracking genuinely helps the user or monitors them for others. <strong>Architect's Takeaway:</strong> Language shapes whether teams notice real harm."
+  },
+  {
+    "id": "ddia_c14_e7",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "Why is an automated 'false positive' especially harmful in loan or hiring screening?",
+    "options": [
+      "It increases disk fragmentation on primary replicas",
+      "It slows down TLS handshakes on API gateways",
+      "It blocks a qualified person from opportunity",
+      "It forces databases to rebuild every B-tree index"
+    ],
+    "answerIndex": 2,
+    "explanation": "When organizations prefer saying 'no' when unsure, accurate or erroneous risk labels accumulate into systematic exclusion from jobs, credit, or housing. <strong>Architect's Takeaway:</strong> False alarms hurt individuals far more than lenders."
+  },
+  {
+    "id": "ddia_c14_e8",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "What does 'systems thinking' examine that pure code or model metrics miss?",
+    "options": [
+      "Compiler optimization flags inside runtime loops",
+      "CPU cache-line alignment for struct allocations",
+      "Network packet checksums on Ethernet switches",
+      "Humans, software, and incentives over time"
+    ],
+    "answerIndex": 3,
+    "explanation": "Systems thinking studies how automated outputs influence real human behavior and institutions, surfacing feedback loops and unintended consequences. <strong>Architect's Takeaway:</strong> Model the whole sociotechnical loop, not just the algorithm."
+  },
+  {
+    "id": "ddia_c14_e9",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "Which historical era is frequently compared to the information age's unchecked data hoarding?",
+    "options": [
+      "The Industrial Revolution",
+      "The Bronze Age trade era",
+      "The Printing Press guild era",
+      "The Maritime Compass era"
+    ],
+    "answerIndex": 0,
+    "explanation": "Just as early industrial growth produced severe air and water pollution until safeguards emerged, unchecked personal-data accumulation creates digital pollution risks. <strong>Architect's Takeaway:</strong> Progress needs deliberate hygiene and guardrails."
+  },
+  {
+    "id": "ddia_c14_e10",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Easy",
+    "question": "Which technique deletes a single user's personal data inside an immutable append-only event log?",
+    "options": [
+      "Disabling WAL fsync calls",
+      "Destroying per-user crypto key",
+      "Switching Kafka to round-robin",
+      "Adding a second read replica"
+    ],
+    "answerIndex": 1,
+    "explanation": "Crypto-shredding encrypts personal fields with a user-specific key so deleting that key renders historical log entries permanently unreadable. <strong>Architect's Takeaway:</strong> Plan erasure mechanics before making logs immutable."
   }
 ];

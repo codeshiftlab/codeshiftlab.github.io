@@ -1874,5 +1874,145 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 1,
     "explanation": "Certificate Transparency uses a single leader per log plus Merkle hash trees to prove records weren't tampered with, gaining auditable integrity without heavy BFT consensus overhead. <strong>Architect's Takeaway:</strong> Borrow cryptographic auditing without paying full blockchain tax."
+  },
+  {
+    "id": "ddia_c14_h1",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "A smartwatch app logs high-frequency accelerometer telemetry for 'step quality.' What hidden privacy risk emerges even without microphone access?",
+    "options": [
+      "Step counts expose full-disk encryption keys directly",
+      "Accelerometers broadcast raw WiFi passwords over RF",
+      "Wrist motion can infer typed passwords or habits",
+      "Wearables automatically upload local SQLite schemas"
+    ],
+    "answerIndex": 2,
+    "explanation": "High-resolution motion sensors paired with ML can reconstruct surprising private details such as typed PINs or passwords, beyond what users expect. <strong>Architect's Takeaway:</strong> Treat raw sensor streams as sensitive, not harmless."
+  },
+  {
+    "id": "ddia_c14_h2",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "A social platform trains its recommender solely on maximizing watch time. Over a year, polarization and extreme content spike. What root design flaw caused this?",
+    "options": [
+      "Sharding user timelines by creation timestamp",
+      "Using eventual consistency on comment replicas",
+      "Compressing video thumbnails with lossy codecs",
+      "Feedback loop favoring clicks over harm"
+    ],
+    "answerIndex": 3,
+    "explanation": "Optimizing engagement alone feeds users confirming content, creating self-reinforcing echo chambers that amplify stereotypes and polarization. <strong>Architect's Takeaway:</strong> Metric choices encode values whether intended or not."
+  },
+  {
+    "id": "ddia_c14_h3",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "A startup plans to store 10 years of unmasked customer location history because 'we might monetize it later.' Beyond current breach risk, what long-term danger is overlooked?",
+    "options": [
+      "Resales, bankruptcies, or future regime demands",
+      "GPS coordinates expire inside UTF-8 string columns",
+      "Object storage deletes untouched files every quarter",
+      "Location timestamps drift faster than NTP clocks"
+    ],
+    "answerIndex": 0,
+    "explanation": "Collected data can outlive today's company leadership and laws: bankruptcy sales, acquisitions, or hostile future regimes can repurpose retained records against users. <strong>Architect's Takeaway:</strong> Evaluate retention against tomorrow's worst-case custodian."
+  },
+  {
+    "id": "ddia_c14_h4",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "A contact-sync feature asks Alice to upload her entire address book to 'find friends.' Which consent flaw occurs immediately?",
+    "options": [
+      "Address books cannot be encoded in JSON payloads",
+      "Non-users in Alice's list never agreed to terms",
+      "TLS strips phone numbers during mobile uploads",
+      "Relational databases forbid storing contact graphs"
+    ],
+    "answerIndex": 1,
+    "explanation": "Data provided by one user routinely reveals relationships and details about third parties who never joined the service or consented to profiling. <strong>Architect's Takeaway:</strong> One user's consent cannot speak for non-users."
+  },
+  {
+    "id": "ddia_c14_h5",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "Two rival retail firms deploy autonomous dynamic-pricing algorithms reading each other's public prices. Consumer prices steadily climb together. What happened?",
+    "options": [
+      "HTTP caches served stale prices to both engines",
+      "Clock skew synchronized their batch ETL schedules",
+      "Models learned tacit collusion via feedback loops",
+      "Load balancers dropped competitive discount calls"
+    ],
+    "answerIndex": 2,
+    "explanation": "Economists observed algorithmic pricing systems in real retail markets learning to coordinate higher prices without explicit human agreement (a systems-level feedback loop). <strong>Architect's Takeaway:</strong> Unintended emergent behavior appears in multi-agent markets."
+  },
+  {
+    "id": "ddia_c14_h6",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "An automated insurance claim denial cites 'proprietary ML score.' A regulator asks how the decision was reached. Why is this an accountability failure?",
+    "options": [
+      "Proprietary models lose accuracy after appeals",
+      "Regulators only accept decisions written in SQL",
+      "ML models cannot execute inside cloud containers",
+      "Opacity blocks explanation, audit, appeal"
+    ],
+    "answerIndex": 3,
+    "explanation": "Organizations cannot dodge accountability by blaming an opaque algorithm; high-stakes decisions must be explainable, auditable, and contestable. <strong>Architect's Takeaway:</strong> If you cannot explain a denial, do not automate it."
+  },
+  {
+    "id": "ddia_c14_h7",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "Why does GDPR's principle of collecting data only for 'specified, explicit purposes' directly clash with classic big-data exploration?",
+    "options": [
+      "Exploration reuses data for new questions",
+      "Big-data tools cannot parse JSON consent flags",
+      "GDPR forbids running any batch analytics on servers",
+      "Exploration requires disabling all disk encryption"
+    ],
+    "answerIndex": 0,
+    "explanation": "Exploratory big data thrives on hoarding and combining datasets for unknown future queries, opposing purpose limitation and strict minimization. <strong>Architect's Takeaway:</strong> Purpose limits force deliberate trade-offs instead of blind hoarding."
+  },
+  {
+    "id": "ddia_c14_h8",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "An engineer reminds colleagues: 'Our app only stores facts that are 100% accurate, like past family events.' Why can resurfacing them still cause harm?",
+    "options": [
+      "Historical facts violate database ACID durability",
+      "Truthful reminders can still be painful or intrusive",
+      "Immutable logs corrupt accurate timestamps over time",
+      "SQL views drop accurate rows during index builds"
+    ],
+    "answerIndex": 1,
+    "explanation": "Factually correct data can still be deeply unwelcome, inappropriate, or painful in context; algorithms lack human empathy unless designed with opt-outs and care. <strong>Architect's Takeaway:</strong> Correctness in the DB does not guarantee kindness in the UI."
+  },
+  {
+    "id": "ddia_c14_h9",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "A company argues that 'privacy is dead because users share personal photos publicly online.' What is the flaw in that argument?",
+    "options": [
+      "Sharing still requires choosing disclosure",
+      "Public photos automatically encrypt metadata tags",
+      "Most users never upload images from mobile phones",
+      "Privacy laws only apply to text-based messages"
+    ],
+    "answerIndex": 0,
+    "explanation": "Sharing selectively with chosen audiences is exercising privacy as a decision right, not abandoning autonomy over all personal data to background trackers. <strong>Architect's Takeaway:</strong> Choosing to share is the opposite of being surveilled."
+  },
+  {
+    "id": "ddia_c14_h10",
+    "topic": "Ch. 14: Doing the Right Thing",
+    "grade": "Hard",
+    "question": "When a connected car silently forwards driving-style telemetry that raises an owner's insurance rate, which two ethical problems intersect?",
+    "options": [
+      "Shard rebalancing and NTP monotonic clock skew",
+      "Surveillance plus high-stakes risk scoring",
+      "Dual-write race conditions and lost SQL updates",
+      "Byzantine faults and cross-region WAN partitions"
+    ],
+    "answerIndex": 1,
+    "explanation": "Passive, non-consensual telemetry feeding directly into automated insurance pricing combines surveillance extraction with consequential decision-making lacking recourse. <strong>Architect's Takeaway:</strong> Tracking becomes sharpest when tied to financial penalties."
   }
 ];

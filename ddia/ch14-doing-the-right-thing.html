@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Chapter 14: Doing the Right Thing &middot; DDIA 2E</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="chapter.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="index.html">&larr; All Chapters</a>
+        <span>&middot;</span>
+        <span>Chapter 14</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="quiz.html?quiz=14">Sprint Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="ch-hero">
+      <div class="ch-eyebrow" id="chEyebrow"></div>
+      <h1 id="chTitle"></h1>
+      <p class="ch-intro" id="chIntro"></p>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In This Chapter</div>
+      <div class="toc-grid" id="tocGrid"></div>
+    </div>
+
+    <div id="sectionsContainer"></div>
+    <div id="appendixContainer"></div>
+    <div id="exercisesContainer"></div>
+
+    <nav class="ch-nav" id="chNav" aria-label="Chapter Navigation"></nav>
+  </main>
+
+  <script>
+    window.QUIZ_STAGES = window.QUIZ_STAGES || {};
+    window.CHAPTER_NUM = 14;
+    window.CHAPTER_META = {
+      titleHtml: 'Doing the <span class="accent">Right Thing</span>',
+      intro: "Ethics as an ongoing participatory process, predictive analytics and asymmetric false-positive exclusion, proxy feature bias and self-reinforcing feedback loops, accountability and human appeals, tracking vs. ad-funded surveillance, GDPR consent and privacy as a decision right, personal data as hazardous material (digital pollution), and concrete data minimization, TTL purging, and crypto-shredding hygiene.",
+      prevHref: "ch13-a-philosophy-of-streaming-systems.html",
+      prevLabel: "Chapter 13: A Philosophy of Streaming Systems",
+      appendixTitle: "Chapter 14 Quick Reference: Responsible Data Engineering Checklist",
+      appendixLead: "Concrete architectural checks to apply before shipping any feature that stores personal data or automates human decisions.",
+      appendixHtml: `
+        <h4>1. Pre-Launch Ethics &amp; Privacy Guardrails</h4>
+        <table class="guide-table">
+          <tr><th>Area</th><th>Risk Signal</th><th>Practical Engineering Control</th></tr>
+          <tr><td><strong>Automated scoring</strong></td><td>No appeal path or opaque denial</td><td>Reason codes, subgroup audits, human review</td></tr>
+          <tr><td><strong>Feature bias</strong></td><td>ZIP/IP proxies reproducing skewed outcomes</td><td>Measure false positives across subgroups</td></tr>
+          <tr><td><strong>Consent UX</strong></td><td>Pre-ticked boxes or hidden opt-out</td><td>Plain-language, symmetric accept/reject</td></tr>
+          <tr><td><strong>Retention</strong></td><td>Infinite raw PII in logs or S3</td><td>Field minimization, auto-TTL, crypto-shredding</td></tr>
+          <tr><td><strong>Sensitive access</strong></td><td>Unlogged exports or wide DB roles</td><td>Least privilege + read/export audit logs</td></tr>
+        </table>
+
+        <h4>2. Quick S3 Lifecycle &amp; Postgres Retention Check</h4>
+        <pre><code>-- Find Postgres tables holding old personal records (replace column/table):
+SELECT COUNT(*) AS stale_rows
+FROM user_events
+WHERE created_at &lt; now() - interval '90 days';
+
+-- S3 lifecycle idea: expire raw PII prefixes automatically after 30 days
+-- and retain only aggregated, non-identifying metrics long term.</code></pre>
+
+        <div class="guide-tip"><strong>Final Takeaway Across All 14 Chapters:</strong> Great data systems make trade-offs honestly, handle faults gracefully, and respect the human beings behind every row, event, and metric. Collect less, explain decisions clearly, delete on time, and build systems you would trust with your own family's data.</div>
+      `
+    };
+  </script>
+  <script src="data/study_guide.js?v=26"></script>
+  <script src="data/stage1.js?v=19"></script>
+  <script src="data/stage2.js?v=19"></script>
+  <script src="data/stage3.js?v=19"></script>
+  <script src="data/stage4.js?v=19"></script>
+  <script src="chapter.js?v=5"></script>
+</body>
+</html>
