@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>Topic 6.4: Borrow Checker Invariants &amp; PhantomData &middot; Module 06</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../day01/topic.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="crumbs">
+        <a href="../index.html">Rust</a>
+        <span>&middot;</span>
+        <a href="index.html">Module 06</a>
+        <span>&middot;</span>
+        <span>Topic 6.4</span>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark Mode">&#9790;</button>
+        <a class="nav-btn primary" href="#exercises">Practice Quiz &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="hero-eyebrow">Module 06 &middot; Topic 6.4 of 6.7 &middot; Full Self-Contained Walkthrough</div>
+      <h1>Split Borrows &amp; <span class="accent">PhantomData</span></h1>
+      <p class="hero-intro">Working with the borrow checker's exact structural boundaries: disjoint struct-field borrows, the method-receiver trap (and Non-Lexical Lifetimes nuance), splitting slices safely via <code>split_at_mut</code>, and teaching the compiler unused parameters (<code>E0392</code>), variance (covariant, invariant, contravariant), drop check (<code>dropck</code>), and <code>Send</code>/<code>Sync</code> opt-outs with zero-sized <code>PhantomData</code>.</p>
+      <div class="meta-pills">
+        <span class="meta-pill">2 Steppers</span>
+        <span class="meta-pill">6 Diagrams</span>
+        <span class="meta-pill">4 Self-Checks</span>
+        <span class="meta-pill accent">8 Graded Exercises</span>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div class="toc-title">In Topic 6.4</div>
+      <div class="toc-grid">
+        <a class="toc-item" href="#sec-1"><span class="toc-sec">&sect;1</span><span>Split Borrows &amp; Method Trap</span></a>
+        <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Splitting Slices (split_at_mut)</span></a>
+        <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>PhantomData Cheat Sheet &amp; Variance</span></a>
+        <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>dropck, Auto-Traits &amp; ReadView</span></a>
+        <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <article class="section-card" id="sec-1">
+      <div class="section-head">
+        <h2>1. Field-Level Split Borrows &amp; the Method Trap</h2>
+        <span class="sec-num">&sect;1</span>
+      </div>
+      <div class="plain-anchor"><strong>In plain English:</strong> When you borrow struct fields directly (<code>&amp;mut p.x</code> and <code>&amp;mut p.y</code>), Rust tracks each field separately. The moment you call a method taking <code>&amp;self</code> or <code>&amp;mut self</code>, Rust reads only the <strong>signature</strong> and borrows the <strong>entire struct</strong>.</div>
+
+      <div class="svg-stepper" id="stepper-split-borrows">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Disjoint Borrows &amp; split_at_mut</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Field Split</button>
+          <button type="button" class="stepper-btn" role="tab">2. Method Trap</button>
+          <button type="button" class="stepper-btn" role="tab">3. split_at_mut</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Direct borrows of disjoint struct fields p.x, p.y, and p.z coexist cleanly">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">DISJOINT STRUCT FIELDS: VALID!</text>
+              <rect x="28" y="64" width="112" height="54" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="84" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">&amp;mut p.x</text>
+              <text x="84" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#2c6b3f">1 &#8594; 11</text>
+              <rect x="154" y="64" width="112" height="54" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#185227">&amp;mut p.y</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#2c6b3f">2 &#8594; 22</text>
+              <rect x="280" y="64" width="112" height="54" rx="7" fill="#eef2fb" stroke="#2c4980"/>
+              <text x="336" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#2c4980">&amp;p.z</text>
+              <text x="336" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#5d584f">read: 3</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#185227">Direct field paths never overlap in memory</text>
+            </svg>
+            <div class="stepper-caption"><strong>Field-level precision:</strong> <code>&amp;mut p.x</code>, <code>&amp;mut p.y</code>, and <code>&amp;p.z</code> are completely disjoint, so all three live simultaneously.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Calling p.read_y() returning &amp;i32 borrows the entire struct *p, blocking p.update_x()">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">METHOD RECEIVER BORROWS ALL OF *p</text>
+              <rect x="24" y="62" width="372" height="58" rx="7" fill="#232938"/>
+              <text x="38" y="84" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ffe1a8">let y_ref: &amp;i32 = p.read_y(); // borrows *p!</text>
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="8.4" fill="#ff9e9e">p.update_x(); // ERROR: *p already borrowed!</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#8b2626">Fix: borrow &amp;p.y directly or use free fn</text>
+            </svg>
+            <div class="stepper-caption"><strong>Signature-only check:</strong> Returning <code>i32</code> by value ends the borrow immediately (NLL), whereas returning <code>&amp;i32</code> pins the whole <code>*p</code> until <code>y_ref</code> ends.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="split_at_mut(2) splits a slice into two disjoint mutable sub-slices left and right">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">numbers.split_at_mut(2)</text>
+              <rect x="28" y="64" width="150" height="54" rx="7" fill="#eaf5ed" stroke="#3b8855"/>
+              <text x="103" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">left: &amp;mut [i32]</text>
+              <text x="103" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c6b3f">[10, 20] &#8594; [99, 20]</text>
+              <rect x="200" y="64" width="192" height="54" rx="7" fill="#fbf4e9" stroke="#c07320"/>
+              <text x="296" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#85450b">right: &amp;mut [i32]</text>
+              <text x="296" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7c5222">[30, 40, 50] &#8594; [88, 40, 50]</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">IndexMut borrows whole slice; split_at_mut splits</text>
+            </svg>
+            <div class="stepper-caption"><strong>Disjoint slice halves:</strong> Direct <code>&amp;mut v[0]</code> + <code>&amp;mut v[1]</code> fails; <code>split_at_mut</code> safely proves the two halves never overlap.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Fields, Methods &amp; Slices</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="side-by-side">
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Disjoint field borrows (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">struct Point3D { x: i32, y: i32, z: i32 }
+fn update_x_only(x: &amp;mut i32) { *x += 1; }
+
+fn main() {
+    let mut p = Point3D { x: 1, y: 2, z: 3 };
+    let (x_ref, y_ref, z_ref) = (&amp;mut p.x, &amp;mut p.y, &amp;p.z);
+    *x_ref += 10; *y_ref += 20;
+    println!("Point: x={}, y={}, z={}", *x_ref, *y_ref, *z_ref);
+
+    let y2 = &amp;p.y;
+    update_x_only(&amp;mut p.x); // disjoint!
+    println!("After disjoint call: y={y2}, x={}", p.x);
+}</code></pre>
+          <div class="code-output">Point: x=11, y=22, z=3
+After disjoint call: y=22, x=12</div>
+        </div>
+
+        <div class="code-block" style="margin:0;">
+          <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Splitting slices (verified)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code data-lang="rust">fn main() {
+    let mut numbers = [10, 20, 30, 40, 50];
+    let (left, right) = numbers.split_at_mut(2);
+    left[0] = 99;
+    right[0] = 88;
+    println!("Numbers: {:?}", numbers);
+}</code></pre>
+          <div class="code-output">Numbers: [99, 20, 88, 40, 50]</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 2 -->
+    <article class="section-card" id="sec-2">
+      <div class="section-head">
+        <h2>2. Why <code>PhantomData&lt;T&gt;</code> Exists (4 Static Properties)</h2>
+        <span class="sec-num">&sect;2</span>
+      </div>
+      <p>When a generic struct logically owns, borrows, or interacts with <code>T</code> or <code>'a</code> via a raw pointer or numeric handle without storing <code>T</code> directly, <code>rustc</code> rejects it with <strong><code>E0392: parameter T is never used</code></strong>. Adding zero-sized <code>std::marker::PhantomData&lt;T&gt;</code> communicates four critical invariants:</p>
+      <ol>
+        <li><strong>Lifetime &amp; type usage:</strong> Binds unused <code>'a</code> and <code>T</code> parameters cleanly.</li>
+        <li><strong>Variance:</strong> Controls whether longer lifetimes (<code>'static: 'a</code>) substitute for shorter ones.</li>
+        <li><strong>Drop check (<code>dropck</code>):</strong> Tells the compiler whether dropping your struct might read or drop <code>T</code>.</li>
+        <li><strong>Auto-traits (<code>Send</code>, <code>Sync</code>, <code>Unpin</code>):</strong> Controls thread-safety propagation.</li>
+      </ol>
+    </article>
+
+    <!-- Section 3 -->
+    <article class="section-card" id="sec-3">
+      <div class="section-head">
+        <h2>3. <code>PhantomData</code> Cheat Sheet &amp; Variance Intuition</h2>
+        <span class="sec-num">&sect;3</span>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Marker Type</th><th>Variance</th><th><code>dropck</code></th><th>Auto-Traits</th><th>Typical Use Case</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>PhantomData&lt;T&gt;</code></td><td>Covariant</td><td><strong>Owns &amp; drops <code>T</code></strong></td><td>Inherits from <code>T</code></td><td>Custom owning pointers (<code>Box</code>, <code>Vec</code>)</td></tr>
+            <tr><td><code>PhantomData&lt;&amp;'a T&gt;</code></td><td>Covariant (<code>'a</code>, <code>T</code>)</td><td>No drop</td><td><code>Send</code>/<code>Sync</code> if <code>T: Sync</code></td><td>Immutable iterators / views</td></tr>
+            <tr><td><code>PhantomData&lt;&amp;'a mut T&gt;</code></td><td>Covariant <code>'a</code>, <strong>Invariant <code>T</code></strong></td><td>No drop</td><td>Inherits from <code>T</code></td><td>Mutable iterators / views</td></tr>
+            <tr><td><code>PhantomData&lt;*const T&gt;</code></td><td>Covariant</td><td>No drop</td><td><strong><code>!Send</code> &amp; <code>!Sync</code></strong></td><td>Non-thread-safe raw wrappers</td></tr>
+            <tr><td><code>PhantomData&lt;fn(T)&gt;</code></td><td><strong>Contravariant</strong></td><td>No drop</td><td>Always <code>Send + Sync</code></td><td>Callbacks / consumers / sinks</td></tr>
+            <tr><td><code>PhantomData&lt;fn(T) -&gt; T&gt;</code></td><td><strong>Invariant</strong></td><td>No drop</td><td>Always <code>Send + Sync</code></td><td>Type / lifetime branding (<code>'id</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="svg-stepper" id="stepper-variance">
+        <div class="stepper-head">
+          <span class="stepper-title">Step-by-Step: Variance Direction ('static : 'a)</span>
+          <span class="stepper-counter">Step 1 / 3</span>
+        </div>
+        <div class="stepper-tabs" role="tablist">
+          <button type="button" class="stepper-btn active" role="tab">1. Covariant</button>
+          <button type="button" class="stepper-btn" role="tab">2. Invariant</button>
+          <button type="button" class="stepper-btn" role="tab">3. Contravariant</button>
+        </div>
+        <div class="stepper-frame">
+          <div class="step-panel active">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Covariant &amp;'a T lets &amp;'static str shrink safely to shorter &amp;'a str">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eaf5ed" stroke="#3b8855" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#185227">COVARIANT: &amp;'static &#8594; &amp;'a (OK!)</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#3b8855"/>
+              <text x="210" y="87" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#185227">ReadView&lt;'static, &amp;'static str&gt; shrinks</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#2c6b3f">Reading a longer ref briefly is always safe</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">Markers: T, &amp;'a T, *const T</text>
+            </svg>
+            <div class="stepper-caption"><strong>Covariant:</strong> Longer-lived immutable references safely substitute wherever a shorter lifetime is expected.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Invariant &amp;'a mut T forbids substituting &amp;'static str for &amp;'a str so short refs cannot enter static slots">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#fdf0f0" stroke="#c96b6b" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#8b2626">INVARIANT: EXACT MATCH ONLY</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#e5b9b9"/>
+              <text x="210" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#8b2626">&amp;'static str &#8800; &amp;'a str behind &amp;mut!</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5c2828">Stops writing short ref into 'static slot</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#8b2626">Markers: &amp;'a mut T, fn(T) -&gt; T</text>
+            </svg>
+            <div class="stepper-caption"><strong>Invariant:</strong> Mutable slots both read and write <code>T</code>, so neither shrinking nor growing is sound.</div>
+          </div>
+
+          <div class="step-panel">
+            <svg viewBox="0 0 420 174" width="100%" role="img" aria-label="Contravariant fn(T) reverses direction: fn(&amp;'a str) works where fn(&amp;'static str) is expected">
+              <rect x="6" y="6" width="408" height="162" rx="12" fill="#faf8f4" stroke="#d8d1c2" stroke-width="1.5"/>
+              <rect x="20" y="18" width="380" height="32" rx="7" fill="#eef2fb" stroke="#2c4980" stroke-width="1.6"/>
+              <text x="210" y="39" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="700" fill="#2c4980">CONTRAVARIANT: REVERSED (fn(T))</text>
+              <rect x="24" y="64" width="372" height="56" rx="7" fill="#ffffff" stroke="#b9c6df"/>
+              <text x="210" y="86" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.3" fill="#2c4980">fn(&amp;'a str) fits where fn(&amp;'static str) needed</text>
+              <text x="210" y="106" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#5d584f">Accepts shorter input &#8594; handles longer too</text>
+              <text x="210" y="146" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.1" fill="#2c4980">Marker: PhantomData&lt;fn(T)&gt; (Send + Sync)</text>
+            </svg>
+            <div class="stepper-caption"><strong>Contravariant:</strong> A sink willing to accept any short-lived <code>&amp;'a str</code> safely accepts a <code>&amp;'static str</code> too.</div>
+          </div>
+
+          <div class="svg-zoom-hint">Tap diagram to zoom</div>
+        </div>
+        <div class="stepper-foot">
+          <button type="button" class="stepper-nav" data-step-nav="prev">&larr; Prev</button>
+          <span style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);">Covariant / Invariant / Contravariant</span>
+          <button type="button" class="stepper-nav" data-step-nav="next">Next &rarr;</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Section 4 -->
+    <article class="section-card" id="sec-4">
+      <div class="section-head">
+        <h2>4. <code>dropck</code>, Auto-Traits &amp; Covariance in Action</h2>
+        <span class="sec-num">&sect;4</span>
+      </div>
+      <div class="callout-note"><strong>Why <code>dropck</code> matters for owning raw pointers:</strong> If your struct owns <code>T</code> via <code>NonNull&lt;T&gt;</code> and implements <code>Drop</code>, use <code>PhantomData&lt;T&gt;</code> (not <code>PhantomData&lt;*const T&gt;</code>). Otherwise Rust may allow <code>T</code> to hold references to locals already dropped before your container's destructor runs!</div>
+
+      <div class="code-block">
+        <div class="code-head"><span class="code-label"><span class="lang-pill">rust</span> Covariant ReadView vs. Invariant MutMarker (verified rustc 1.100.0)</span><button type="button" class="copy-btn">Copy</button></div>
+        <pre><code data-lang="rust">use std::marker::PhantomData;
+
+struct ReadView&lt;'a, T&gt; { ptr: *const T, _marker: PhantomData&lt;&amp;'a T&gt; }
+impl&lt;'a, T&gt; ReadView&lt;'a, T&gt; {
+    fn new(r: &amp;'a T) -&gt; Self { Self { ptr: r as *const T, _marker: PhantomData } }
+    fn get(&amp;self) -&gt; &amp;'a T { unsafe { &amp;*self.ptr } }
+}
+
+struct MutMarker&lt;'a, T&gt;(PhantomData&lt;&amp;'a mut T&gt;); // Invariant over T!
+
+fn accept_short&lt;'a&gt;(view: ReadView&lt;'a, &amp;'a str&gt;) {
+    println!("Read from view: {}", view.get());
+}
+
+fn main() {
+    static MSG: &amp;str = "permanent static string";
+    let long_view: ReadView&lt;'static, &amp;'static str&gt; = ReadView::new(&amp;MSG);
+    accept_short(long_view); // OK: covariant shrinks 'static -&gt; 'a!
+    let _invariant: MutMarker&lt;'static, &amp;'static str&gt; = MutMarker(PhantomData);
+}</code></pre>
+        <div class="code-output">Read from view: permanent static string</div>
+      </div>
+
+      <p>For niche optimizations, fat pointers, and variance tests, inspect <code>day2_variance_and_generics</code> in <a href="../day02/08-exercise-enhancements.html">Day 02 Topic 2.8</a>.</p>
+
+      <div class="self-check">
+        <div class="sc-title">Quick Self-Check (4, tap to reveal)</div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-1"><span><strong>1.</strong> Why does <code>p.update_x()</code> fail while <code>let y = p.read_y()</code> (returning <code>&amp;i32</code>) is live?</span><span>+</span></button>
+          <div class="sc-a" id="sc-1">The borrow checker reads only the method signature, so calling <code>read_y(&amp;self) -&gt; &amp;i32</code> borrows the entire struct <code>*p</code> until <code>y</code> ends.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-2"><span><strong>2.</strong> Why does <code>PhantomData&lt;T&gt;</code> matter for <code>dropck</code> on a custom owning smart pointer?</span><span>+</span></button>
+          <div class="sc-a" id="sc-2">It tells <code>rustc</code> that dropping the container may read or drop <code>T</code>, ensuring references inside <code>T</code> stay valid until the destructor finishes.</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-3"><span><strong>3.</strong> What auto-trait effect does <code>PhantomData&lt;*const T&gt;</code> have?</span><span>+</span></button>
+          <div class="sc-a" id="sc-3">It automatically opts your struct out of both <code>Send</code> and <code>Sync</code> (matching raw pointers).</div>
+        </div>
+        <div class="sc-item">
+          <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> Which <code>PhantomData</code> marker gives invariant branding over <code>T</code> while staying <code>Send + Sync</code>?</span><span>+</span></button>
+          <div class="sc-a" id="sc-4"><code>PhantomData&lt;fn(T) -&gt; T&gt;</code> (does not own/drop <code>T</code>, invariant over <code>T</code>, always <code>Send + Sync</code>).</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Exercises -->
+    <section id="exercises">
+      <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
+        <h2>Exercises &amp; Checkpoints (8)</h2>
+        <button type="button" class="reveal-btn" id="toggleAllSols">Show every solution</button>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 1 &middot; Method Receiver Trap</div>
+        <div class="ex-q">Why does <code>p.update_x()</code> fail while <code>let y: &amp;i32 = p.read_y();</code> is still used later?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="1" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span><code>i32</code> is not <code>Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span><code>&amp;self</code> borrows all.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Struct lacks <code>Clone</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>NLL is turned off.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Methods expose only their signature to the borrow checker, so returning <code>&amp;i32</code> tied to <code>&amp;self</code> keeps all of <code>*p</code> borrowed.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 2 &middot; Slice Splitting</div>
+        <div class="ex-q">Which std slice method yields two disjoint mutable sub-slices safely at once?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="2" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span><code>split_at_mut</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span><code>chunks_exact</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>iter_cloned</code></span></button>
+          <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>as_mut_slice</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p><code>split_at_mut(mid)</code> returns <code>(&amp;mut [T], &amp;mut [T])</code> proving the two halves never overlap.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 3 &middot; Unused Parameter Error</div>
+        <div class="ex-q">Which compiler error appears if a generic struct declares <code>T</code> without storing it or <code>PhantomData&lt;T&gt;</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="3" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span><code>E0277</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span><code>E0382</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>E0597</code></span></button>
+          <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>E0392</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (D)</strong></p><p><code>E0392: parameter T is never used</code> is resolved by embedding <code>PhantomData</code> with the exact variance and drop semantics you need.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 4 &middot; Drop Check Marker</div>
+        <div class="ex-q">Which marker tells <code>dropck</code> that a custom raw-pointer container owns and may drop <code>T</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="4" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>PhantomData&lt;fn(T)&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span><code>PhantomData&lt;*const T&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>PhantomData&lt;T&gt;</code></span></button>
+          <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>PhantomData&lt;&amp;'a T&gt;</code></span></button>
+        </div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (C)</strong></p><p>Only <code>PhantomData&lt;T&gt;</code> signals ownership for <code>dropck</code>; the other markers tell the compiler the struct does not own/drop <code>T</code>.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 5 &middot; Auto-Trait Opt-Out</div>
+        <div class="ex-q">How does embedding <code>PhantomData&lt;*const T&gt;</code> affect a struct's <code>Send</code> and <code>Sync</code> traits?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="5" data-oi="0" data-ans="0"><span class="ex-letter">A</span><span>Both become opt-out.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="1" data-ans="0"><span class="ex-letter">B</span><span>Always <code>Send + Sync</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>Send</code> only if <code>T: Copy</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>No effect on traits.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>Because raw pointers are <code>!Send</code> and <code>!Sync</code>, <code>PhantomData&lt;*const T&gt;</code> suppresses both auto-traits automatically.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 6 &middot; Mutable Variance</div>
+        <div class="ex-q">What is the variance of <code>PhantomData&lt;&amp;'a mut T&gt;</code> over <code>T</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="6" data-oi="0" data-ans="3"><span class="ex-letter">A</span><span>Covariant over <code>T</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="1" data-ans="3"><span class="ex-letter">B</span><span>Contravariant over <code>T</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Bivariant over <code>T</code>.</span></button>
+          <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Invariant over <code>T</code>.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (D)</strong></p><p><code>PhantomData&lt;&amp;'a mut T&gt;</code> is covariant over <code>'a</code>, yet strictly <strong>invariant</strong> over <code>T</code> to prevent writing short refs into long slots.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 7 &middot; Callback Variance</div>
+        <div class="ex-q">What is the variance of <code>PhantomData&lt;fn(T)&gt;</code> over <code>T</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="7" data-oi="0" data-ans="1"><span class="ex-letter">A</span><span>Invariant</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="1" data-ans="1"><span class="ex-letter">B</span><span>Contravariant</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Covariant</span></button>
+          <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Unbounded</span></button>
+        </div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Function parameter positions reverse subtyping direction (contravariant), so <code>fn(&amp;'a str)</code> fits where <code>fn(&amp;'static str)</code> is required.</p></div>
+      </div>
+
+      <div class="ex-card">
+        <div class="ex-num">Exercise 8 &middot; Invariance Soundness</div>
+        <div class="ex-q">Why can't <code>&amp;'static str</code> substitute for <code>&amp;'a str</code> behind a mutable reference <code>&amp;mut</code>?</div>
+        <div class="ex-opts">
+          <button type="button" class="ex-opt" data-ex="8" data-oi="0" data-ans="2"><span class="ex-letter">A</span><span><code>&amp;mut</code> forbids strings.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="1" data-ans="2"><span class="ex-letter">B</span><span>Lifetimes are erased.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Short ref leaks in.</span></button>
+          <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Static drops first.</span></button>
+        </div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (C)</strong></p><p>A caller holding the coerced <code>&amp;mut &amp;'a str</code> could assign a short-lived local <code>&amp;'a str</code> into the <code>&amp;'static str</code> slot, dangling later.</p></div>
+      </div>
+    </section>
+
+    <nav class="ch-nav" aria-label="Topic Navigation">
+      <a href="03-typestate-pattern.html">&larr; Topic 6.3: Typestate</a>
+      <a href="index.html">Module 06 Hub (4/7 Live)</a>
+      <a href="index.html">Next: Topic 6.5 (Token Capabilities) &rarr;</a>
+    </nav>
+
+    <p class="disc">Built to help Java and Python engineers design borrow-checker-friendly structs, split slices safely, and encode variance, dropck, and Send/Sync proofs using PhantomData.</p>
+  </main>
+
+  <script src="../day01/topic.js?v=7"></script>
+</body>
+</html>
