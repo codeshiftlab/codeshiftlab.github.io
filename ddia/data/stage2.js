@@ -768,7 +768,7 @@ window.QUIZ_STAGES[2] = [
       "Followers refuse to parse any uppercase SQL words.",
       "Statement logs drop all WHERE clauses on transmit.",
       "Primary keys cannot be updated by SQL statements.",
-      "Each replica calls NOW() at a slightly different time."
+      "Replicas run NOW() at different times."
     ],
     "answerIndex": 3,
     "explanation": "<p>Nondeterministic functions like <code>NOW()</code> and <code>RAND()</code> evaluate to different results on each replica unless replaced with fixed values at log time.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Prefer row-based logical logs when nondeterminism or triggers exist.</p>"
@@ -824,7 +824,7 @@ window.QUIZ_STAGES[2] = [
       "Local-first skips storing any data on user devices.",
       "Offline-first forbids syncing edits across laptops.",
       "Local-first uses synchronous all-region quorum locks.",
-      "Local-first uses open sync so vendor loss won't lock data."
+      "Open sync avoids vendor lock-in on loss."
     ],
     "answerIndex": 3,
     "explanation": "<p>Both work offline with local replicas, but local-first relies on open protocols (like Git) so users keep working even if the original vendor shuts down.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Sync engines give 16 ms UI responsiveness with zero per-click RPC errors.</p>"
@@ -880,7 +880,7 @@ window.QUIZ_STAGES[2] = [
       "Blocks the client until the slowest node responds.",
       "Triggers an immediate manual failover election.",
       "Drops the read request and returns an HTTP 503.",
-      "Reads replicas in parallel and uses fastest replies."
+      "Reads replicas in parallel; takes fastest."
     ],
     "answerIndex": 3,
     "explanation": "<p>Because reads query multiple replicas concurrently and accept the first valid responses, one gray-failed slow node barely dents tail latency.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Leaderless systems blur normal vs. failure paths to smooth out gray failures.</p>"

@@ -597,7 +597,7 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 5 • Very Hard",
     "question": "An engineer edits a live Temporal workflow definition by swapping the order of <code>check_fraud</code> and <code>fetch_profile</code> while older workflows are still in flight. What goes wrong?",
     "options": [
-      "Replay expects RPC calls in the logged order and breaks.",
+      "Replay expects RPCs in logged order and breaks.",
       "Temporal drops the durable log and skips fraud checks.",
       "The broker deletes pending Kafka offsets automatically.",
       "JSON parsing switches all numbers to 32-bit integers."
@@ -612,7 +612,7 @@ window.QUIZ_STAGES[4] = [
     "question": "Why must a durable payment workflow still pass a unique <em>idempotency key</em> to a third-party card gateway despite using Temporal?",
     "options": [
       "Gateways reject Protobuf payloads missing a random UUID field.",
-      "A crash right after charging (before logging) retries the call.",
+      "Crash after charging (pre-log) retries the call.",
       "Temporal cannot run deterministic timers on Linux containers.",
       "Idempotency keys compress HTTP headers down to 1-byte varints."
     ],
@@ -646,7 +646,7 @@ window.QUIZ_STAGES[4] = [
     ],
     "answerIndex": 3,
     "explanation": "<p>On a timeout, the client cannot distinguish a dropped request from a dropped response. Without an idempotency key, retrying can charge twice.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Timeouts mean 'outcome unknown', never 'definitely failed'.</p>",
-    "svg": "<svg viewBox=\"0 0 560 76\" width=\"560\" height=\"76\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"12\" y=\"14\" width=\"118\" height=\"48\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"71\" y=\"34\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#003366\">Client</text><text x=\"71\" y=\"48\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#a61b1b\">timeout after 5s</text><line x1=\"130\" y1=\"28\" x2=\"268\" y2=\"28\" stroke=\"#1c5b2a\" stroke-width=\"1.6\"/><text x=\"199\" y=\"23\" text-anchor=\"middle\" font-size=\"6.9\" font-weight=\"700\" fill=\"#1c5b2a\">POST /charge &rarr; OK!</text><line x1=\"268\" y1=\"48\" x2=\"175\" y2=\"48\" stroke=\"#a61b1b\" stroke-width=\"1.6\" stroke-dasharray=\"4 3\"/><text x=\"218\" y=\"60\" text-anchor=\"middle\" font-size=\"6.9\" font-weight=\"700\" fill=\"#a61b1b\">reply lost!</text><rect x=\"272\" y=\"14\" width=\"124\" height=\"48\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"334\" y=\"34\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">Server</text><text x=\"334\" y=\"48\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#1c5b2a\">card charged $100</text><rect x=\"410\" y=\"14\" width=\"138\" height=\"48\" rx=\"4\" fill=\"#fef2f2\" stroke=\"#dc2626\"/><text x=\"479\" y=\"34\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#a61b1b\">Blind retry = $200</text><text x=\"479\" y=\"48\" text-anchor=\"middle\" font-size=\"6.8\" fill=\"#7f1d1d\">needs Idempotency-Key</text></svg>"
+    "svg": "<svg viewBox=\"0 0 560 76\" width=\"560\" height=\"76\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"12\" y=\"14\" width=\"118\" height=\"48\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"71\" y=\"34\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#003366\">Client</text><text x=\"71\" y=\"48\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#a61b1b\">timeout after 5s</text><line x1=\"130\" y1=\"28\" x2=\"268\" y2=\"28\" stroke=\"#1c5b2a\" stroke-width=\"1.6\"/><text x=\"199\" y=\"23\" text-anchor=\"middle\" font-size=\"6.9\" font-weight=\"700\" fill=\"#1c5b2a\">POST /charge &#8594; OK!</text><line x1=\"268\" y1=\"48\" x2=\"175\" y2=\"48\" stroke=\"#a61b1b\" stroke-width=\"1.6\" stroke-dasharray=\"4 3\"/><text x=\"218\" y=\"60\" text-anchor=\"middle\" font-size=\"6.9\" font-weight=\"700\" fill=\"#a61b1b\">reply lost!</text><rect x=\"272\" y=\"14\" width=\"124\" height=\"48\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"334\" y=\"34\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">Server</text><text x=\"334\" y=\"48\" text-anchor=\"middle\" font-size=\"6.9\" fill=\"#1c5b2a\">card charged $100</text><rect x=\"410\" y=\"14\" width=\"138\" height=\"48\" rx=\"4\" fill=\"#fef2f2\" stroke=\"#dc2626\"/><text x=\"479\" y=\"34\" text-anchor=\"middle\" font-size=\"7.6\" font-weight=\"700\" fill=\"#a61b1b\">Blind retry = $200</text><text x=\"479\" y=\"48\" text-anchor=\"middle\" font-size=\"6.8\" fill=\"#7f1d1d\">needs Idempotency-Key</text></svg>"
   },
   {
     "id": "ddia_c5_v5",
@@ -669,7 +669,7 @@ window.QUIZ_STAGES[4] = [
     "question": "Why do systems exchanging data across unrelated external organizations still heavily favor plain JSON + OpenAPI over Protobuf or Avro?",
     "options": [
       "Protobuf cannot encode Unicode strings outside basic ASCII.",
-      "Broad agreement &amp; debuggability outweigh small byte savings.",
+      "Clarity &amp; debuggability outweigh byte savings.",
       "OpenAPI schemas run 10x faster than gRPC on HTTP/2 links.",
       "JSON forbids floating-point rounding bugs above 64-bit IDs."
     ],
@@ -699,7 +699,7 @@ window.QUIZ_STAGES[4] = [
       "JSON Schema cannot express simple string or integer types.",
       "JSON Schema forces binary Base64 encoding on all numbers.",
       "PostgreSQL rejects every JSONB column using JSON Schema.",
-      "Harder to reason about &amp; verify forward/backward compat."
+      "Harder to verify forward/backward compat."
     ],
     "answerIndex": 3,
     "explanation": "<p>Rich conditional/remote validation rules make automated compatibility checking far harder than Protobuf's or Avro's deliberately simple field-and-type models.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Keep wire schemas simple so compatibility checks stay mechanical and reliable in CI.</p>"
