@@ -50,6 +50,7 @@
         <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Error 4: Missing Lifetime Specifier</span></a>
         <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Error 5 &amp; 6: Double Free &amp; Type Errors</span></a>
         <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>5-Step Workflow &amp; Tooling</span></a>
+        <a class="toc-item" href="#sec-7"><span class="toc-sec">&sect;7</span><span>Key Takeaways &amp; Debugging Checklist</span></a>
         <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Convert Java User to Idiomatic Rust</span></a>
         <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
       </div>
@@ -276,6 +277,26 @@ cargo expand                  # Macro expansion only (via `cargo install cargo-e
       </div>
     </article>
 
+    <!-- Key Takeaways -->
+    <article class="section-card" id="sec-7">
+      <div class="section-head">
+        <h2>7. Key Takeaways &amp; Debugging Checklist</h2>
+        <span class="sec-num">&sect;7</span>
+      </div>
+      <div class="callout-note">
+        <strong>Common Week-1 Errors &amp; Fixes:</strong>
+        <ul>
+          <li><strong>Cannot assign twice:</strong> Add <code>mut</code> for in-place updates, or shadow with a new <code>let</code> binding.</li>
+          <li><strong>Borrow of moved value:</strong> Borrow with <code>&amp;</code>, or call <code>.clone()</code> when you intentionally need a separate owner.</li>
+          <li><strong>Multiple <code>&amp;mut</code> borrows:</strong> Narrow the first borrow inside a <code>{ ... }</code> scope, or copy out a small <code>Copy</code> value before mutating.</li>
+          <li><strong>Missing lifetime specifier:</strong> Annotate with <code>&lt;'a&gt;</code> when a returned reference could come from more than one input borrow.</li>
+          <li><strong>Cannot borrow <code>v</code> as mutable (<code>Vec::new()</code>):</strong> Add <code>let mut v</code> so you can call <code>&amp;mut self</code> methods like <code>.push()</code>. (Type inference resolves <code>T</code> from usage or annotations independently of <code>mut</code>.)</li>
+          <li><strong>Dangling reference:</strong> Return an owned <code>String</code> instead of <code>&amp;str</code> when creating new text inside a function.</li>
+        </ul>
+      </div>
+      <p>Use the 5-step debugging loop and <code>cargo check</code> / <code>clippy</code> / <code>rustc --explain</code> commands in <a href="#sec-6">&sect;6</a> whenever <code>rustc</code> flags one of these patterns.</p>
+    </article>
+
     <!-- Conversion Lab -->
     <article class="section-card" id="lab">
       <div class="section-head">
@@ -390,7 +411,7 @@ Hobbies: ["Rust", "Java"]</div>
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Call <code>drop(s1)</code> first.</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Use <code>static s1</code> inside main.</span></button>
         </div>
-        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Borrowing (<code>&amp;str</code> / <code>&amp;String</code>) avoids any allocation; <code>.clone()</code> makes an intentional deep copy when ownership is required.</p></div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Borrowing (<code>&amp;str</code> / <code>&amp;String</code>) avoids any allocation; <code>.clone()</code> makes an intentional deep copy when ownership is required.</p><p><em>Why the others are wrong:</em> (A) <code>mut</code> doesn't prevent moves. (C) <code>drop(s1)</code> consumes it, making it unusable. (D) <code>static</code> is for global variables, not local scope.</p></div>
       </div>
 
       <div class="ex-card">
@@ -402,7 +423,7 @@ Hobbies: ["Rust", "Java"]</div>
           <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Use <code>for item in &amp;mut vec</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Cast <code>vec</code> using <code>as &amp;mut</code>.</span></button>
         </div>
-        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>Mutable iteration yields disjoint <code>&amp;mut i32</code> references safely one element at a time: <code>*item *= 2;</code>.</p></div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>Mutable iteration yields disjoint <code>&amp;mut i32</code> references safely one element at a time: <code>*item *= 2;</code>.</p><p><em>Why the others are wrong:</em> (A) Holding multiple <code>&amp;mut</code> references simultaneously violates the borrow checker. (B) <code>&amp;vec</code> gives immutable references, can't modify. (D) Casts don't help with borrowing semantics.</p></div>
       </div>
 
       <div class="ex-card">
@@ -414,7 +435,7 @@ Hobbies: ["Rust", "Java"]</div>
           <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Functions cannot return <code>&amp;str</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>if/else</code> drops strings early.</span></button>
         </div>
-        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>With two input references, lifetime elision cannot infer which one the returned reference borrows from, so you annotate <code>&lt;'a&gt;</code> explicitly.</p></div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>With two input references, lifetime elision cannot infer which one the returned reference borrows from, so you annotate <code>&lt;'a&gt;</code> explicitly.</p><p><em>Why the others are wrong:</em> (B) <code>&amp;str</code> works with <code>len()</code>. (C) Functions can return <code>&amp;str</code> - lifetime elision handles simple cases. (D) <code>if/else</code> doesn't drop inputs early.</p></div>
       </div>
 
       <div class="ex-card">
@@ -426,7 +447,7 @@ Hobbies: ["Rust", "Java"]</div>
           <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>push</code> needs a lifetime annotation.</span></button>
           <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>v</code> is immutable (missing <code>mut</code>).</span></button>
         </div>
-        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Adding <code>mut</code> fixes both the mutability error and gives Rust <code>push(1)</code> to infer <code>Vec&lt;i32&gt;</code> automatically.</p></div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Adding <code>mut</code> fixes both the mutability error and gives Rust <code>push(1)</code> to infer <code>Vec&lt;i32&gt;</code> automatically.</p><p><em>Why the others are wrong:</em> (A) <code>Vec::new()</code> returns <code>Vec&lt;T&gt;</code>. (B) <code>Vec</code> stores any type. (C) No lifetime annotations needed for <code>Vec</code> methods.</p></div>
       </div>
 
       <div class="ex-card">
@@ -438,7 +459,7 @@ Hobbies: ["Rust", "Java"]</div>
           <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Prints empty string <code>""</code> safely.</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Panics at runtime inside <code>println!</code>.</span></button>
         </div>
-        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>drop(s)</code> consumes ownership of <code>s</code>, so the compiler rejects any subsequent use (making double free impossible in safe Rust).</p></div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>drop(s)</code> consumes ownership of <code>s</code>, so the compiler rejects any subsequent use (making double free impossible in safe Rust).</p><p><em>Why the others are wrong:</em> (B) Rust prevents double free at compile time, not runtime. (C) <code>drop</code> consumes the value, it doesn't clear it. (D) The compiler catches this before runtime.</p></div>
       </div>
 
       <div class="ex-card">
@@ -450,7 +471,7 @@ Hobbies: ["Rust", "Java"]</div>
           <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>RUST_BACKTRACE=E0502</code></span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>cargo clippy --help</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>Every Rust error code (like <code>E0502</code> or <code>E0597</code>) ships offline documentation accessible via <code>rustc --explain</code>.</p></div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>Every Rust error code (like <code>E0502</code> or <code>E0597</code>) ships offline documentation accessible via <code>rustc --explain</code>.</p><p><em>Why the others are wrong:</em> (A) <code>cargo expand</code> shows macro expansions, not error docs. (C) <code>RUST_BACKTRACE</code> controls panic backtrace, not error docs. (D) <code>cargo clippy --help</code> shows clippy options.</p></div>
       </div>
 
       <div class="ex-card">
@@ -462,7 +483,7 @@ Hobbies: ["Rust", "Java"]</div>
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>msg</code> drops on return.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Missing <code>mut</code> before <code>let msg</code>.</span></button>
         </div>
-        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Returning <code>&amp;msg</code> would dangle immediately. Return an owned <code>String</code> when constructing brand-new text inside a function.</p></div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p>Returning <code>&amp;msg</code> would dangle immediately. Return an owned <code>String</code> when constructing brand-new text inside a function.</p><p><em>Why the others are wrong:</em> (A) <code>format!</code> doesn't need <code>self</code>. (B) Punctuation is fine in <code>&amp;str</code>. (D) <code>msg</code> doesn't need to be mutable - it's about borrowing scope.</p></div>
       </div>
 
       <div class="ex-card">
@@ -474,7 +495,7 @@ Hobbies: ["Rust", "Java"]</div>
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>fn get_hobbies(&amp;self) -&gt; &amp;str</code></span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>fn get_hobbies(&amp;self) -&gt; &amp;[String]</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>&amp;[String]</code> borrows directly from <code>&amp;self</code> via lifetime elision Rule 3 and keeps the public API decoupled from <code>Vec&lt;String&gt;</code>.</p></div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>&amp;[String]</code> borrows directly from <code>&amp;self</code> via lifetime elision Rule 3 and keeps the public API decoupled from <code>Vec&lt;String&gt;</code>.</p><p><em>Why the others are wrong:</em> (A) Returns bytes, not strings. (B, C) Returns a single string, not a collection. (D) Returns a slice that's decoupled from the underlying <code>Vec</code>.</p></div>
       </div>
     </section>
 

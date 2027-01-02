@@ -54,6 +54,7 @@
         <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Concurrency: Send / Sync &amp; Arc</span></a>
         <a class="toc-item" href="#sec-7"><span class="toc-sec">&sect;7</span><span>Preview: Phantom Typestate</span></a>
         <a class="toc-item" href="#sec-8"><span class="toc-sec">&sect;8</span><span>Mental Model &amp; Appendix Table</span></a>
+        <a class="toc-item" href="#sec-9"><span class="toc-sec">&sect;9</span><span>Key Takeaways &amp; Best Practices</span></a>
         <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
       </div>
     </div>
@@ -465,6 +466,38 @@ fn main() {
       </div>
     </article>
 
+    <!-- Key Takeaways -->
+    <article class="section-card" id="sec-9">
+      <div class="section-head">
+        <h2>9. Key Takeaways &amp; Best Practices</h2>
+        <span class="sec-num">&sect;9</span>
+      </div>
+      <div class="callout-note">
+        <strong>Mental Model Checklist:</strong>
+        <ul>
+          <li><strong>Mutability:</strong> Rust is <em>immutable by default</em> - use <code>mut</code> to unlock</li>
+          <li><strong>Memory:</strong> Rust uses <em>ownership</em> not GC - each value has exactly one owner</li>
+          <li><strong>Behavior:</strong> Rust uses <em>traits</em> not inheritance - composition over inheritance</li>
+          <li><strong>Errors:</strong> Rust uses <em><code>Result&lt;T, E&gt;</code></em> not exceptions - explicit handling</li>
+          <li><strong>Concurrency:</strong> Rust enforces <em><code>Send</code>/<code>Sync</code></em> at compile time - data-race free</li>
+          <li><strong>Typestate:</strong> Rust uses <em>phantom types</em> for state machines - compile-time state transitions</li>
+          <li><strong>Newtypes:</strong> Use tuple structs for <em>zero-cost type safety</em> - prevents primitive obsession</li>
+        </ul>
+      </div>
+
+      <div class="callout-note">
+        <strong>Common Java-to-Rust Migration Pitfalls:</strong>
+        <ul>
+          <li><strong>Ownership confusion:</strong> Java references stay valid after assignment; Rust ownership moves</li>
+          <li><strong>Mutability surprise:</strong> Java fields are mutable by default; Rust bindings are immutable by default</li>
+          <li><strong>Trait vs class:</strong> Rust separates data (struct) from behavior (impl/traits)</li>
+          <li><strong>Error handling:</strong> Rust's <code>Result</code> forces explicit error handling; Java exceptions are implicit</li>
+          <li><strong>Thread safety:</strong> Rust rejects <code>Rc&lt;T&gt;</code> across threads at compile time; Java allows unsafe sharing</li>
+          <li><strong>Zero-cost abstractions:</strong> Rust phantom types and generics compile away - no runtime overhead</li>
+        </ul>
+      </div>
+    </article>
+
     <!-- Exercises -->
     <section id="exercises">
       <div class="section-head" style="margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:18px;">
@@ -481,7 +514,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Deep-clones the heap <code>String</code></span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Registers <code>p1</code> with the GC</span></button>
         </div>
-        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Ownership transfers to <code>p2</code> so <code>Drop</code> runs exactly once; attempting to use <code>p1</code> afterward is a compile error.</p></div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Ownership transfers to <code>p2</code> so <code>Drop</code> runs exactly once; attempting to use <code>p1</code> afterward is a compile error.</p><p><em>Why the others are wrong:</em> (A) Java shares; Rust moves (zero-copy transfer). (C) No cloning happens - that would be expensive! (D) Rust has no GC.</p></div>
       </div>
 
       <div class="ex-card">
@@ -493,7 +526,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Composition + <code>trait</code>s</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Multiple class inheritance</span></button>
         </div>
-        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>Rust deliberately omits class inheritance in favor of <code>struct</code> + <code>impl</code> + <code>trait</code> composition with static dispatch by default.</p></div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p>Rust deliberately omits class inheritance in favor of <code>struct</code> + <code>impl</code> + <code>trait</code> composition with static dispatch by default.</p><p><em>Why the others are wrong:</em> (A) <code>extends</code> doesn't exist for structs. (B) Rust uses static dispatch, not runtime proxies. (D) Rust has no class inheritance at all.</p></div>
       </div>
 
       <div class="ex-card">
@@ -505,7 +538,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>static self</code></span></button>
           <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>const self</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p><code>&amp;self</code> is a read-only shared borrow; <code>&amp;mut self</code> is an exclusive mutable borrow.</p></div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p><code>&amp;self</code> is a read-only shared borrow; <code>&amp;mut self</code> is an exclusive mutable borrow.</p><p><em>Why the others are wrong:</em> (B) <code>&amp;self</code> only allows reads. (C, D) These aren't valid Rust receiver types.</p></div>
       </div>
 
       <div class="ex-card">
@@ -517,7 +550,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Throws a JVM exception</span></button>
           <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Unwraps <code>Ok</code>; returns <code>Err</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>?</code> extracts the inner value from <code>Ok(v)</code> or returns early from the enclosing function with <code>Err(e)</code> (zero stack unwinding).</p></div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>?</code> extracts the inner value from <code>Ok(v)</code> or returns early from the enclosing function with <code>Err(e)</code> (zero stack unwinding).</p><p><em>Why the others are wrong:</em> (A) <code>?_err</code> or manual matching is needed for panicking. (B) Errors propagate, not swallowed. (C) Rust has no JVM exceptions.</p></div>
       </div>
 
       <div class="ex-card">
@@ -529,7 +562,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>Send</code> = copy; <code>Sync</code> = drop</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Both forbid multi-threading</span></button>
         </div>
-        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (B)</strong></p><p><code>T: Send</code> means ownership can move to another thread; <code>T: Sync</code> means <code>&amp;T</code> can be shared safely across threads.</p></div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (B)</strong></p><p><code>T: Send</code> means ownership can move to another thread; <code>T: Sync</code> means <code>&amp;T</code> can be shared safely across threads.</p><p><em>Why the others are wrong:</em> (A) Async/Sync are different concepts. (C) <code>Send</code> isn't about copying. (D) They enable, not forbid, multi-threading.</p></div>
       </div>
 
       <div class="ex-card">
@@ -541,7 +574,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>Arc&lt;Mutex&lt;T&gt;&gt;</code></span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>static mut T</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>Arc</code> provides atomic thread-safe shared ownership, and <code>Mutex</code> provides mutually exclusive mutation whose RAII guard auto-unlocks.</p></div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>Arc</code> provides atomic thread-safe shared ownership, and <code>Mutex</code> provides mutually exclusive mutation whose RAII guard auto-unlocks.</p><p><em>Why the others are wrong:</em> (A) <code>Rc</code> and <code>RefCell</code> are single-threaded (<code>!Send</code>). (B) <code>Box</code> alone doesn't provide thread safety. (D) <code>static mut</code> requires unsafe blocks.</p></div>
       </div>
 
       <div class="ex-card">
@@ -553,7 +586,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Never <code>Send</code>; always <code>Sync</code></span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Atomic lock under the hood</span></button>
         </div>
-        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>RefCell&lt;T&gt;</code> performs non-atomic runtime borrow checks, so it is strictly <code>!Sync</code> (single-threaded interior mutability).</p></div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>RefCell&lt;T&gt;</code> performs non-atomic runtime borrow checks, so it is strictly <code>!Sync</code> (single-threaded interior mutability).</p><p><em>Why the others are wrong:</em> (B) It's <code>!Sync</code> because runtime checks aren't thread-safe. (C) It's <code>Send</code> when <code>T: Send</code>. (D) It uses non-atomic operations, not atomic locks.</p></div>
       </div>
 
       <div class="ex-card">
@@ -565,7 +598,7 @@ fn main() {
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>Mutex</code> lock contention</span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>No <code>approve</code> on <code>Approved</code>.</span></button>
         </div>
-        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>approve</code> is implemented exclusively inside <code>impl Document&lt;Pending&gt;</code>, so calling it on <code>Document&lt;Approved&gt;</code> fails to compile with zero runtime cost.</p></div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>approve</code> is implemented exclusively inside <code>impl Document&lt;Pending&gt;</code>, so calling it on <code>Document&lt;Approved&gt;</code> fails to compile with zero runtime cost.</p><p><em>Why the others are wrong:</em> (A, B) No runtime checks - compile-time error only. (C) No mutex involved.</p></div>
       </div>
     </section>
 

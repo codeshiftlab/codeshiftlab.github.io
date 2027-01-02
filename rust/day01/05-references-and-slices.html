@@ -48,6 +48,7 @@
         <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Slices (&amp;[T], &amp;mut [T]) &amp; Fat Pointers</span></a>
         <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Strings: &amp;str vs. String &amp; UTF-8</span></a>
         <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>No Null &amp; No Dangling (E0597)</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Key Takeaways &amp; Best Practices</span></a>
         <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>3D Geometry (day1_geometry)</span></a>
         <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
       </div>
@@ -59,7 +60,7 @@
         <h2>1. References (<code>&amp;T</code> and <code>&amp;mut T</code>)</h2>
         <span class="sec-num">&sect;1</span>
       </div>
-      <div class="plain-anchor"><strong>Aliasing XOR Mutability:</strong> At any point in time, a value can have <strong>unlimited shared readers (<code>&amp;T</code>)</strong> OR <strong>exactly one exclusive writer (<code>&amp;mut T</code>)</strong>, never both simultaneously.</div>
+      <div class="plain-anchor"><strong>Aliasing XOR Mutability:</strong> At any point in time, a value can have <strong>unlimited shared readers (<code>&amp;T</code>)</strong> OR <strong>exactly one exclusive writer (<code>&amp;mut T</code>)</strong>, never both simultaneously.<br><br><strong>Why this matters:</strong> This rule prevents data races, iterator invalidation, and aliasing bugs at compile time. Separately, Rust eliminates null pointers through non-null references and <code>Option&lt;T&gt;</code>, and prevents dangling pointers through ownership and lifetime rules.</div>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 680 154" width="100%" role="img" aria-label="Aliasing XOR Mutability diagram showing many shared &amp;T references reading 42 versus one exclusive &amp;mut T reference mutating 99">
@@ -153,7 +154,7 @@ r now points to: B</div>
         <h2>2. Slices (<code>&amp;[T]</code>, <code>&amp;mut [T]</code>) &amp; Fat Pointers</h2>
         <span class="sec-num">&sect;2</span>
       </div>
-      <p>A <strong>slice</strong> is a borrowed view into a contiguous range of elements (inside an array or <code>Vec</code>). Unlike a thin pointer <code>&amp;i32</code> (8 bytes on 64-bit), a slice <code>&amp;[T]</code> is a <strong>16-byte fat pointer</strong> storing <code>(ptr, len)</code>:</p>
+      <p>A <strong>slice</strong> is a borrowed view into a contiguous range of elements (inside an array or <code>Vec</code>). Unlike a thin pointer <code>&amp;i32</code> (8 bytes on 64-bit), a slice <code>&amp;[T]</code> is a <strong>16-byte fat pointer</strong> storing <code>(ptr, len)</code>:<br><br><strong>When to use slices:</strong> Use <code>&amp;[T]</code> for read-only access and <code>&amp;mut [T]</code> for mutable access. They're the idiomatic way to work with collections in Rust functions.</p>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 680 156" width="100%" role="img" aria-label="Slice fat pointer &amp;[i32] storing ptr and len totaling 16 bytes pointing at elements 30 and 40 inside array [10,20,30,40,50,60]">
@@ -269,7 +270,7 @@ C:\Users\rust\file.txt | He said, "Hello!" | [82, 85, 83, 84]</div>
       </div>
 
       <h3>3.2 UTF-8, <code>.len()</code> &amp; Why <code>s[0]</code> Does Not Compile</h3>
-      <p>Because UTF-8 characters are 1 to 4 bytes wide, Rust forbids <code>s[0]</code> at compile time (O(1) indexing cannot return a <code>char</code> safely). Slicing with a byte range like <code>&amp;crab[0..1]</code> <em>compiles</em> and then <strong>panics at runtime</strong> because byte 1 falls inside the 4-byte emoji! Use <code>.chars()</code> or <code>.get(0..1)</code> (returns <code>None</code> instead of panicking).</p>
+      <p>Because UTF-8 characters are 1 to 4 bytes wide, Rust forbids <code>s[0]</code> at compile time (O(1) indexing cannot return a <code>char</code> safely). Slicing with a byte range like <code>&amp;crab[0..1]</code> <em>compiles</em> and then <strong>panics at runtime</strong> because byte 1 falls inside the 4-byte emoji! Use <code>.chars()</code> or <code>.get(0..1)</code> (returns <code>None</code> instead of panicking).<br><br><strong>Key insight:</strong> <code>.len()</code> returns bytes (for performance), <code>.chars().count()</code> returns Unicode scalar values (for correctness). Choose based on your use case!</p>
       <div class="code-block">
         <div class="code-head">
           <span class="code-label"><span class="lang-pill">rust</span> Safe UTF-8 inspection</span>
@@ -343,6 +344,36 @@ Chars: ['🦀', ' ', 'R', 'u', 's', 't']</div>
           <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>s.first()</code> return on an empty slice?</span><span>+</span></button>
           <div class="sc-a" id="sc-4"><code>None</code> (it returns <code>Option&lt;&amp;T&gt;</code> instead of panicking!).</div>
         </div>
+      </div>
+    </article>
+
+    <!-- Key Takeaways -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Key Takeaways &amp; Best Practices</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <div class="callout-note">
+        <strong>When to Use What:</strong>
+        <ul>
+          <li><strong>Shared <code>&amp;T</code>:</strong> Use for read-only access. Multiple shared references can coexist safely.</li>
+          <li><strong>Exclusive <code>&amp;mut T</code>:</strong> Use for mutable access. Only one can exist at a time, and no shared references can coexist.</li>
+          <li><strong>Slices <code>&amp;[T]</code> / <code>&amp;mut [T]</code>:</strong> Use for working with contiguous ranges. They're 16-byte fat pointers (pointer + length).</li>
+          <li><strong><code>&amp;str</code vs <code>String</code>:</strong> Use <code>&amp;str</code> for borrowed string views (16 bytes), <code>String</code> for owned, growable strings (24 bytes stack).</li>
+          <li><strong><code>.chars()</code vs <code>.bytes()</code>:</strong> Use <code>.chars()</code> for Unicode characters, <code>.bytes()</code> for raw UTF-8 bytes.</li>
+          <li><strong><code>.get()</code vs <code>[]</code> slicing:</strong> Use <code>.get(0..1)</code> for safe slicing that returns <code>None</code>, <code>&amp;[0..1]</code> for panicking slices.</li>
+        </ul>
+      </div>
+
+      <div class="callout-note">
+        <strong>Common Pitfalls to Avoid:</strong>
+        <ul>
+          <li><strong>Borrow checker rules:</strong> You can't have both <code>&amp;T</code> and <code>&amp;mut T</code> active simultaneously, or multiple <code>&amp;mut T</code></li>
+          <li><strong>String indexing:</strong> <code>s[0]</code> doesn't work - strings are UTF-8, not byte arrays. Use <code>.chars().nth(0)</code> or <code>.get()</code></li>
+          <li><strong>UTF-8 slices:</strong> <code>&amp;crab[0..1]</code> compiles but panics at runtime if byte range doesn't align with char boundaries</li>
+          <li><strong>Lifetime issues:</strong> References can't outlive their owners - use <code>#[derive(Clone)]</code> or <code>to_string()</code> to return owned data</li>
+          <li><strong>Fat pointer cost:</strong> Slices are 16 bytes (8B ptr + 8B len). Arrays are 8 bytes for the data only, but slices are more flexible</li>
+        </ul>
       </div>
     </article>
 
@@ -442,7 +473,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Three shared <code>&amp;T</code> refs</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>One <code>&amp;mut T</code> and two <code>&amp;T</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Unlimited shared <code>&amp;T</code> readers may coexist safely; an exclusive <code>&amp;mut T</code> writer cannot overlap with any other active reference.</p></div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (C)</strong></p><p>Unlimited shared <code>&amp;T</code> readers may coexist safely; an exclusive <code>&amp;mut T</code> writer cannot overlap with any other active reference.</p><p><em>Why the others are wrong:</em> (A) You can't have shared and exclusive references active at the same time. (B) Multiple <code>&amp;mut T</code> would allow data races. (D) Same issue as (A) - mixed aliasing and mutability.</p></div>
       </div>
 
       <div class="ex-card">
@@ -454,7 +485,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
           <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>24</code> bytes (ptr+len+cap)</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span><code>4</code> bytes (element size)</span></button>
         </div>
-        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (B)</strong></p><p>A slice is a fat pointer holding an 8-byte data pointer plus an 8-byte <code>usize</code> length.</p></div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (B)</strong></p><p>A slice is a fat pointer holding an 8-byte data pointer plus an 8-byte <code>usize</code> length.</p><p><em>Why the others are wrong:</em> (A) Regular references like <code>&amp;i32</code> are 8 bytes. (C) <code>String</code> has 24 bytes (ptr+len+cap). (D) That's the size of one <code>i32</code> element, not the pointer.</p></div>
       </div>
 
       <div class="ex-card">
@@ -466,7 +497,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
           <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>p2 = &amp;20;</code> (rebind shared)</span></button>
           <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Neither compiles here.</span></button>
         </div>
-        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p><code>p2</code> itself is an immutable binding pointing to a mutable target (<code>&amp;mut i32</code>), so you can modify <code>*p2</code> but cannot rebind <code>p2</code>.</p></div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p><code>p2</code> itself is an immutable binding pointing to a mutable target (<code>&amp;mut i32</code>), so you can modify <code>*p2</code> but cannot rebind <code>p2</code>.</p><p><em>Why the others are wrong:</em> (B, C) The binding <code>p2</code> is immutable, so it can't be reassigned. (D) <code>*p2 += 5</code> does compile.</p></div>
       </div>
 
       <div class="ex-card">
@@ -478,7 +509,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
           <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>4 4</code></span></button>
           <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>4 1</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>.len()</code> counts raw UTF-8 bytes (<code>4</code>), while <code>.chars().count()</code> counts Unicode scalar values (<code>1</code>).</p></div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>.len()</code> counts raw UTF-8 bytes (<code>4</code>), while <code>.chars().count()</code> counts Unicode scalar values (<code>1</code>).</p><p><em>Why the others are wrong:</em> (A) That would be for a single-byte ASCII character. (B) The crab emoji is 4 bytes, not 2. (C) <code>.len()</code> returns bytes, not character count.</p></div>
       </div>
 
       <div class="ex-card">
@@ -490,7 +521,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
           <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Returns first byte <code>0xF0</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Returns replacement char.</span></button>
         </div>
-        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>crab[0]</code> fails at compile time, while byte-range slicing <code>&amp;crab[0..1]</code> compiles and panics at runtime because byte 1 splits the 4-byte emoji. Use <code>.get(0..1)</code> for <code>None</code>.</p></div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p><code>crab[0]</code> fails at compile time, while byte-range slicing <code>&amp;crab[0..1]</code> compiles and panics at runtime because byte 1 splits the 4-byte emoji. Use <code>.get(0..1)</code> for <code>None</code>.</p><p><em>Why the others are wrong:</em> (B) Byte-range slicing compiles, character indexing doesn't. (C) Panics, doesn't return the byte. (D) Returns <code>None</code> for invalid ranges, not replacement chars.</p></div>
       </div>
 
       <div class="ex-card">
@@ -502,7 +533,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
           <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>ptr, char_count, hash</span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>ptr, length, terminator</span></button>
         </div>
-        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p><code>String</code> stores <code>(ptr, len, cap)</code> on the stack pointing to growable heap UTF-8 bytes; <code>&amp;str</code> drops capacity and is 16 bytes.</p></div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p><code>String</code> stores <code>(ptr, len, cap)</code> on the stack pointing to growable heap UTF-8 bytes; <code>&amp;str</code> drops capacity and is 16 bytes.</p><p><em>Why the others are wrong:</em> (A) No refcount - Rust uses ownership, not GC. (C) No char_count or hash - those would add overhead. (D) No terminator - Rust uses explicit length, not null-terminated.</p></div>
       </div>
 
       <div class="ex-card">
@@ -514,7 +545,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>E0597</code> (short lifetime)</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Runtime segfault (no error)</span></button>
         </div>
-        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p><code>error[E0597]: `x` does not live long enough</code> prevents dangling pointers entirely at compile time.</p></div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (C)</strong></p><p><code>error[E0597]: `x` does not live long enough</code> prevents dangling pointers entirely at compile time.</p><p><em>Why the others are wrong:</em> (A) E0425 is for undefined variables. (B) E0308 is for type mismatches. (D) Rust prevents this at compile time, never runtime.</p></div>
       </div>
 
       <div class="ex-card">
@@ -526,7 +557,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>for item in vector</code> skips zero.</span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Avoids dividing by zero (<code>NaN</code>).</span></button>
         </div>
-        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Unlike integer division by zero (which panics), float <code>0.0 / 0.0</code> silently produces <code>NaN</code>. Returning early keeps <code>[0.0, 0.0, 0.0]</code> clean.</p></div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Unlike integer division by zero (which panics), float <code>0.0 / 0.0</code> silently produces <code>NaN</code>. Returning early keeps <code>[0.0, 0.0, 0.0]</code> clean.</p><p><em>Why the others are wrong:</em> (A) Float division by zero doesn't panic - it produces <code>NaN</code>. (B) <code>f64</code> allows negative coordinates. (C) The loop processes all elements, including zero.</p></div>
       </div>
     </section>
 

@@ -49,6 +49,7 @@
         <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Enums, Niche Opt &amp; match</span></a>
         <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Type Aliases vs. Newtypes</span></a>
         <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>const, const fn &amp; static</span></a>
+        <a class="toc-item" href="#sec-6"><span class="toc-sec">&sect;6</span><span>Key Takeaways &amp; Best Practices</span></a>
         <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Elevator Events (day1_elevator)</span></a>
         <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
       </div>
@@ -60,7 +61,7 @@
         <h2>1. Named Structs, Shorthand &amp; Update Syntax (<code>..base</code>)</h2>
         <span class="sec-num">&sect;1</span>
       </div>
-      <div class="plain-anchor"><strong>In plain English:</strong> Named structs group related fields under explicit names, like a Java class's data fields without methods or inheritance baked inside. Behavior attaches separately via <code>impl</code> (Day 2).</div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Named structs group related fields under explicit names, like a Java class's data fields without methods or inheritance baked inside. Behavior attaches separately via <code>impl</code> (Day 2).<br><br><strong>When to use structs:</strong> Use named structs when you want readable field access (e.g., <code>person.name</code>). Use tuple structs for lightweight type wrappers (newtypes).</div>
 
       <div class="side-by-side">
         <div class="code-block" style="margin:0;">
@@ -126,7 +127,7 @@ fn main() {
         <h2>2. Tuple Structs &amp; The Newtype Pattern</h2>
         <span class="sec-num">&sect;2</span>
       </div>
-      <p>Tuple structs name the type while keeping fields positional (<code>p.0</code>, <code>p.1</code>). A single-field tuple struct is called a <strong>newtype</strong>: a distinct compile-time type with <strong>zero runtime overhead</strong>!</p>
+      <p>Tuple structs name the type while keeping fields positional (<code>p.0</code>, <code>p.1</code>). A single-field tuple struct is called a <strong>newtype</strong>: a distinct compile-time type with <strong>zero runtime overhead</strong>!<br><br><strong>Newtype pattern use cases:</strong> Prevent unit mixups (meters vs miles), create "branded" types (UserId), wrap types to add traits, or wrap foreign types safely.</p>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 680 120" width="100%" role="img" aria-label="Comparison between Java wrapper class UserId on heap (16+ bytes with header) versus Rust tuple struct newtype struct UserId(u64) occupying only 8 bytes on stack">
@@ -185,7 +186,7 @@ fn main() {
         <h2>3. Enums (Algebraic Data Types), Niche Opt &amp; <code>match</code></h2>
         <span class="sec-num">&sect;3</span>
       </div>
-      <p>Unlike C or classic Java enums that are mostly named constants, Rust enums are <strong>sum types (tagged unions)</strong>. Each variant can be a <strong>unit</strong> variant, a <strong>tuple</strong> variant, or a <strong>struct</strong> variant carrying rich heterogeneous data!</p>
+      <p>Unlike C or classic Java enums that are mostly named constants, Rust enums are <strong>sum types (tagged unions)</strong>. Each variant can be a <strong>unit</strong> variant, a <strong>tuple</strong> variant, or a <strong>struct</strong> variant carrying rich heterogeneous data!<br><br><strong>Why algebraic enums matter:</strong> They let you model domains precisely - every possible state is a variant, the compiler forces you to handle all cases, and you can pattern match with zero runtime overhead.</p>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 680 182" width="100%" role="img" aria-label="Enum memory layout with discriminant tag plus payload sized to largest variant, and Option&lt;&amp;i32&gt; occupying only 8 bytes via null pointer niche optimization">
@@ -272,7 +273,7 @@ page unloaded</div>
         <h2>4. Type Aliases vs. Newtypes</h2>
         <span class="sec-num">&sect;4</span>
       </div>
-      <p>A <code>type</code> alias introduces a readable synonym for an existing type. They are <strong>100% interchangeable</strong> (zero type safety):</p>
+      <p>A <code>type</code> alias introduces a readable synonym for an existing type. They are <strong>100% interchangeable</strong> (zero type safety):<br><br><strong>Type alias best practices:</strong> Use for long generic signatures (<code>type Callback = Box&lt;dyn Fn() -&gt; i32&gt;</code>), domain-specific names (<code>type Floor = i32</code>), or simplifying complex types. They don't add type safety - they're just compiler-friendly documentation.</p>
 
       <div class="code-block">
         <div class="code-head">
@@ -359,6 +360,37 @@ fn main() {
           <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> When should you choose <code>static</code> instead of <code>const</code>?</span><span>+</span></button>
           <div class="sc-a" id="sc-4">Only when you need a single fixed global memory address (e.g., global state or FFI). Default to <code>const</code> for sizes, masks, and constants.</div>
         </div>
+      </div>
+    </article>
+
+    <!-- Key Takeaways -->
+    <article class="section-card" id="sec-6">
+      <div class="section-head">
+        <h2>6. Key Takeaways &amp; Best Practices</h2>
+        <span class="sec-num">&sect;6</span>
+      </div>
+      <div class="callout-note">
+        <strong>When to Use What:</strong>
+        <ul>
+          <li><strong>Named structs:</strong> Use for data modeling with readable field access (<code>person.name</code>)</li>
+          <li><strong>Tuple structs (newtypes):</strong> Use for type safety with zero overhead (<code>struct Meters(f64)</code>)</li>
+          <li><strong>Rust enums (algebraic):</strong> Use for modeling all possible states - the compiler enforces exhaustiveness</li>
+          <li><strong>Type aliases:</strong> Use for readability and simplifying complex types, NOT for type safety</li>
+          <li><strong><code>const</code>:</strong> Use for values that can be inlined at use sites (sizes, masks, constants)</li>
+          <li><strong><code>static</code>:</strong> Use only when you need a fixed global memory address (global state, FFI)</li>
+          <li><strong><code>#[derive(Debug, PartialEq)]</code>:</strong> Add these for testing, debugging, and comparison</li>
+        </ul>
+      </div>
+
+      <div class="callout-note">
+        <strong>Common Pitfalls to Avoid:</strong>
+        <ul>
+          <li><strong>Partial-move with <code>..base</code>:</strong> Non-<code>Copy</code> fields not overwritten get moved, making the base unusable</li>
+          <li><strong>Type aliases don't add safety:</strong> <code>type Meters = f64</code> allows mixing with <code>f64</code>; use <code>struct Meters(f64)</code> for type safety</li>
+          <li><strong><code>static mut</code> is unsafe:</strong> Accessing mutable <code>static</code> requires <code>unsafe</code> blocks. Use <code>Mutex</code> or <code>atomic</code> types instead</li>
+          <li><strong><code>const fn</code> limitations:</strong> Not all operations are available in <code>const fn</code> - the compiler ensures it can run at compile time</li>
+          <li><strong>Enum variants can have any payload:</strong> Unit, tuple, or struct variants - you're not limited to just values</li>
+        </ul>
       </div>
     </article>
 
@@ -486,7 +518,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Only inside <code>main()</code> functions.</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Only for tuple structs.</span></button>
         </div>
-        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Field init shorthand removes repetition whenever local variable names match the struct's field names exactly.</p></div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Field init shorthand removes repetition whenever local variable names match the struct's field names exactly.</p><p><em>Why the others are wrong:</em> (A) The <code>Copy</code> trait doesn't matter - it works for any type. (C) It works anywhere in scope, not just <code>main()</code>. (D) Only named structs support field init shorthand.</p></div>
       </div>
 
       <div class="ex-card">
@@ -498,7 +530,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
           <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Borrowed immutably by <code>u2</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Compile error (<code>..</code> forbids <code>String</code>).</span></button>
         </div>
-        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Struct update syntax copies <code>Copy</code> fields (<code>age</code>) and <strong>moves</strong> non-<code>Copy</code> fields not overwritten (<code>email</code>).</p></div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (A)</strong></p><p>Struct update syntax copies <code>Copy</code> fields (<code>age</code>) and <strong>moves</strong> non-<code>Copy</code> fields not overwritten (<code>email</code>).</p><p><em>Why the others are wrong:</em> (B) Rust doesn't auto-clone - you must explicitly call <code>.clone()</code>. (C) Borrowing would require <code>&</code> syntax. (D) <code>..u1</code> compiles fine but moves fields not overwritten.</p></div>
       </div>
 
       <div class="ex-card">
@@ -510,7 +542,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
           <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>Newtype blocks mixing; 0 B cost.</span></button>
           <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Newtype boxes <code>f64</code> on the heap.</span></button>
         </div>
-        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (C)</strong></p><p>A newtype creates a distinct type at compile time with zero runtime overhead; a type alias is purely a synonym.</p></div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (C)</strong></p><p>A newtype creates a distinct type at compile time with zero runtime overhead; a type alias is purely a synonym.</p><p><em>Why the others are wrong:</em> (A) Both are 8 bytes on stack; no heap allocation. (B) Type alias allows mixing - it's just an alias. (D) Newtype stores <code>f64</code> inline, not on heap.</p></div>
       </div>
 
       <div class="ex-card">
@@ -522,7 +554,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
           <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Public, private, and crate</span></button>
           <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Unit, tuple, and struct</span></button>
         </div>
-        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Example: <code>PageLoad</code> (unit), <code>KeyPress(char)</code> (tuple), and <code>Click { x, y }</code> (struct).</p></div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p>Example: <code>PageLoad</code> (unit), <code>KeyPress(char)</code> (tuple), and <code>Click { x, y }</code> (struct).</p><p><em>Why the others are wrong:</em> (A) These are not enum variant types. (B) Not the correct categorization. (C) These are visibility modifiers, not variant kinds.</p></div>
       </div>
 
       <div class="ex-card">
@@ -534,7 +566,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
           <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>8</code> bytes</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span><code>4</code> bytes</span></button>
         </div>
-        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (C)</strong></p><p>Safe references are never null (<code>0</code>), so <code>None</code> reuses the <code>0x0</code> bit pattern for zero extra memory cost.</p></div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (C)</strong></p><p>Safe references are never null (<code>0</code>), so <code>None</code> reuses the <code>0x0</code> bit pattern for zero extra memory cost.</p><p><em>Why the others are wrong:</em> (A) That's <code>String</code> size. (B) That's slice size <code>&amp;[T]</code>. (D) That's <code>&amp;i32</code> or <code>i32</code> size.</p></div>
       </div>
 
       <div class="ex-card">
@@ -546,7 +578,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
           <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>Mutating global <code>static</code> vars safely.</span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Skipping type checks on return.</span></button>
         </div>
-        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>A <code>const fn</code> runs at compile time inside <code>const</code> contexts and can still be called like a regular function at runtime.</p></div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (B)</strong></p><p>A <code>const fn</code> runs at compile time inside <code>const</code> contexts and can still be called like a regular function at runtime.</p><p><em>Why the others are wrong:</em> (A) <code>const fn</code> can't allocate on heap at compile time. (C) <code>const fn</code> can't mutate state - it's pure. (D) Type checks are still enforced.</p></div>
       </div>
 
       <div class="ex-card">
@@ -558,7 +590,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>static</code> forbids <code>usize</code> values.</span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>const</code> mutates across threads.</span></button>
         </div>
-        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>const</code> values are inlined everywhere they are used with no guaranteed identity; <code>static</code> items occupy one fixed global memory address.</p></div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (A)</strong></p><p><code>const</code> values are inlined everywhere they are used with no guaranteed identity; <code>static</code> items occupy one fixed global memory address.</p><p><em>Why the others are wrong:</em> (B) Both live in read-only memory or are inlined. (C) <code>static</code> works fine with <code>usize</code>. (D) <code>const</code> is immutable.</p></div>
       </div>
 
       <div class="ex-card">
@@ -570,7 +602,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>#[allow(dead_code)]</code></span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span><code>#[derive(Debug, PartialEq, Eq)]</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>Debug</code> enables <code>{:?}</code> formatting (also needed when <code>assert_eq!</code> prints a mismatch), and <code>PartialEq, Eq</code> enable <code>==</code>/<code>!=</code>.</p></div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p><code>Debug</code> enables <code>{:?}</code> formatting (also needed when <code>assert_eq!</code> prints a mismatch), and <code>PartialEq, Eq</code> enable <code>==</code>/<code>!=</code>.</p><p><em>Why the others are wrong:</em> (A) <code>Display</code> is for <code>{}</code> formatting. (B) <code>Clone</code> and <code>Default</code> don't enable debugging or comparison. (C) This silences warnings, doesn't enable functionality.</p></div>
       </div>
     </section>
 
