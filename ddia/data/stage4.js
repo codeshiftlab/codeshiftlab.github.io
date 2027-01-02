@@ -146,12 +146,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "In a 10,000-HDD cluster where disks fail at ~2–5%/year, and SSDs hit ~0.5–1%/year yet suffer occasional <strong>uncorrectable bit errors</strong>, plus ~1/1,000 machines have defective CPU cores returning wrong math, what engineering conclusion follows?",
     "options": [
-      "At scale, rare hardware faults and even silent data corruption occur routinely, checksums, redundancy, and software-level fault tolerance become part of normal operations.",
-      "Buying slightly more expensive consumer SSDs guarantees zero silent errors forever.",
-      "ECC RAM prevents 100% of CPU defects and disk corruption.",
-      "Single-node servers never encounter cosmic-ray memory flips."
+      "Single servers dodge cosmic bit flips",
+      "Pricey SSDs eliminate silent bit flips",
+      "ECC RAM stops 100% of CPU/disk bugs",
+      "Rare faults occur often; use checksums"
     ],
-    "answerIndex": 0,
+    "answerIndex": 3,
     "explanation": "<p>At scale, rare hardware faults and even silent data corruption occur routinely, checksums, redundancy, and software-level fault tolerance become part of normal operations.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Scale turns '1-in-a-million' hardware quirks into 'every Tuesday' events!</p>"
   },
   {
@@ -160,12 +160,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "Why does the <strong>irony of automation</strong> warn that aggressive cluster auto-remediation doesn't eliminate the need for deeply skilled SREs?",
     "options": [
-      "Manual SSH scripts scale effortlessly to 100,000 servers.",
-      "Automating routine fixes leaves only rare, weird, tightly coupled edge cases for humans, and when automation itself misfires, it is harder to diagnose than manual steps.",
-      "Automation always breaks SQL syntax.",
-      "Automated systems can never send monitoring alerts."
+      "Auto leaves weird edge cases for SREs",
+      "Manual SSH scales to 100k nodes easily",
+      "Automation always breaks SQL syntax",
+      "Automated tools cannot emit alerts"
     ],
-    "answerIndex": 1,
+    "answerIndex": 0,
     "explanation": "<p>Automating routine fixes leaves only rare, weird, tightly coupled edge cases for humans, and when automation itself misfires, it is harder to diagnose than manual steps.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Balance automation with clear observability and clean manual override controls!</p>"
   },
   {
@@ -174,12 +174,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "Your team keeps two copies of critical data on two drives in the <strong>same server rack</strong>. What subtle assumption fails when a top-of-rack switch dies or a firmware bug hits the same SSD batch at 32,768 hours?",
     "options": [
-      "The assumption of independent failures, correlated hardware (shared rack/AZ/power) and correlated firmware/software bugs knock out both replicas simultaneously.",
-      "The assumption that disks spin at constant RPM.",
-      "The assumption that median latency equals throughput.",
-      "The assumption that TLS encrypts disk blocks."
+      "Disks must spin at identical RPM rate",
+      "Correlated rack/bug fails both copies",
+      "Median latency always equals req/s",
+      "TLS encrypts raw SATA disk sectors"
     ],
-    "answerIndex": 0,
+    "answerIndex": 1,
     "explanation": "<p>The assumption of independent failures, correlated hardware (shared rack/AZ/power) and correlated firmware/software bugs knock out both replicas simultaneously.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Redundancy only protects against <em>independent</em> faults, diversity & AZ separation break correlation!</p>"
   },
   {
@@ -188,12 +188,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "Two architects argue over whether a distributed queue abstraction is 'essential' or 'accidental' complexity. Why is the classic Brooks distinction often criticized in modern DDIA discussions?",
     "options": [
-      "Because simplicity can always be measured by counting lines of code objectively.",
-      "Because databases never have any essential complexity.",
-      "Because Domain-Driven Design eliminates all accidental complexity automatically.",
-      "Because the boundary between essential and accidental complexity shifts continuously as tooling and abstractions improve over time."
+      "Simplicity equals exact line count",
+      "Databases lack essential complexity",
+      "The line shifts as tooling improves",
+      "DDD erases all accidental complexity"
     ],
-    "answerIndex": 3,
+    "answerIndex": 2,
     "explanation": "<p>Because the boundary between essential and accidental complexity shifts continuously as tooling and abstractions improve over time.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Focus less on debating labels and more on clean, reusable abstractions that lower cognitive load.</p>"
   },
   {
@@ -202,12 +202,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "Why does the <strong>Post Office Horizon</strong> scandal appear in DDIA Chapter 2's discussion of reliability?",
     "options": [
-      "It shows polling is always faster than push.",
-      "It demonstrates the catastrophic human cost when legal systems presume software is infallible and silent software bugs corrupt accounting records without reliable auditability.",
-      "It proves relational databases should never use JOINs.",
-      "It recommends removing backups to simplify evolvability."
+      "Shows polling beats push fan-out",
+      "Advises dropping backups for speed",
+      "Proves SQL should avoid table JOINs",
+      "Silent bugs harm with no audit trail"
     ],
-    "answerIndex": 1,
+    "answerIndex": 3,
     "explanation": "<p>It demonstrates the catastrophic human cost when legal systems presume software is infallible and silent software bugs corrupt accounting records without reliable auditability.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Silent data corruption is far more devastating than brief visible downtime, never treat computers as infallible!</p>"
   },
   {
@@ -216,12 +216,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "A fast-growing startup wants to architect today for <strong>10,000× current traffic</strong> 'so we never rewrite.' Why does DDIA caution against planning more than ~1 order of magnitude (10×) ahead?",
     "options": [
-      "Because simple architectures can never be refactored.",
-      "Because horizontal scaling stops working above 10×.",
-      "Each ~10× jump reveals new bottlenecks and product needs evolve; building for hypothetical 10,000× scale wastes effort and locks you into rigid, hard-to-change complexity.",
-      "Because cloud providers refuse to scale past 10 servers."
+      "10,000x guesses lock rigid complexity",
+      "Horizontal scale stops above 10x load",
+      "Simple designs can never be refactored",
+      "Clouds cap fleets strictly at 10 VMs"
     ],
-    "answerIndex": 2,
+    "answerIndex": 0,
     "explanation": "<p>Each ~10× jump reveals new bottlenecks and product needs evolve; building for hypothetical 10,000× scale wastes effort and locks you into rigid, hard-to-change complexity.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Expect to re-architect per order-of-magnitude growth, optimize for flexibility early, not mythical future scale.</p>"
   },
   {
@@ -230,12 +230,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "A client-side circuit breaker opens after 50% timeouts, stopping retries. Why pair it with a <strong>token bucket / retry budget</strong> rather than relying on retries alone during brownouts?",
     "options": [
-      "It explicitly caps total retry amplification (e.g., max 10% overhead) across requests, preventing cascading retry storms even when partial errors linger.",
-      "It merges histograms automatically across nodes.",
-      "It guarantees zero queueing delay at 100% CPU.",
-      "It disables TLS certificates during outages."
+      "Merges pod histograms automatically",
+      "Caps retry surge to stop cascades",
+      "Eliminates queueing at 100% CPU",
+      "Disables TLS certs during brownouts"
     ],
-    "answerIndex": 0,
+    "answerIndex": 1,
     "explanation": "<p>It explicitly caps total retry amplification (e.g., max 10% overhead) across requests, preventing cascading retry storms even when partial errors linger.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Unbounded retries turn a small brownout into a fleet-wide metastable outage!</p>"
   },
   {
@@ -244,10 +244,10 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "How do <strong>cloud-native disaggregated storage systems</strong> resemble, yet outperform, legacy <strong>shared-disk (NAS/SAN)</strong> databases?",
     "options": [
-      "They store all tables inside local volatile RAM only.",
-      "They require manual RAID rebuilding after every SQL query.",
-      "Multiple compute nodes share storage conceptually, but the storage tier exposes a DB-specialized API instead of generic POSIX/SAN block locking, avoiding classic contention bottlenecks.",
-      "They forbid more than one compute node from reading at once."
+      "Stores tables only in volatile RAM",
+      "Rebuilds RAID after every SQL query",
+      "DB API avoids POSIX block locks",
+      "Allows only one compute reader node"
     ],
     "answerIndex": 2,
     "explanation": "<p>Multiple compute nodes share storage conceptually, but the storage tier exposes a DB-specialized API instead of generic POSIX/SAN block locking, avoiding classic contention bottlenecks.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Tailored storage APIs beat generic block/file emulation when multiple compute nodes share state.</p>"
@@ -258,12 +258,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "A service averages 40% CPU and low p50, yet users occasionally see <strong>4-second spikes</strong> every minute. Server handler logs show 8 ms execution time. What is the strongest first hypothesis?",
     "options": [
-      "A missing Foreign Key constraint inside SQL.",
-      "External queueing / runtime pauses outside the handler: GC stop-the-world, OS context switch, TCP retransmission, head-of-line blocking, or NIC output buffering.",
-      "The user's monitor refresh rate dropped to 1 Hz.",
-      "Arithmetic mean is higher than p99."
+      "Missing SQL foreign-key constraint",
+      "Arithmetic mean rose above p99 line",
+      "User monitor dropped to 1 Hz refresh",
+      "GC pause, queue, or net stall"
     ],
-    "answerIndex": 1,
+    "answerIndex": 3,
     "explanation": "<p>External queueing / runtime pauses outside the handler: GC stop-the-world, OS context switch, TCP retransmission, head-of-line blocking, or NIC output buffering.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fast handler + slow client = always hunt for queueing, GC, locks, and network jitter outside the handler!</p>"
   },
   {
@@ -272,12 +272,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "Why does replacing a single <strong>'autoscaling fixes everything'</strong> mantra with selective manual scaling sometimes improve <strong>operability</strong>?",
     "options": [
-      "Because predictable workloads cannot run on cloud VMs.",
-      "Because autoscaling is illegal under SOC 2 Type 2.",
-      "Because manual scaling removes the need for monitoring.",
-      "When load is predictable, manual/scheduled scaling avoids unexpected oscillation, cold-start churn, thrashing bugs, and hard-to-debug automated edge cases."
+      "Scheduled scaling stops churn spikes",
+      "Autoscaling violates SOC 2 Type 2",
+      "Manual scaling removes alert needs",
+      "Steady loads cannot run on cloud VMs"
     ],
-    "answerIndex": 3,
+    "answerIndex": 0,
     "explanation": "<p>When load is predictable, manual/scheduled scaling avoids unexpected oscillation, cold-start churn, thrashing bugs, and hard-to-debug automated edge cases.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Pragmatism beats dogma: automate where variability justifies it, keep predictable systems calm and boring.</p>"
   },
   {
@@ -286,12 +286,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "In naive hybrid mode, <code>EXPLAIN ANALYZE</code> showed Postgres estimating 4 rows when <strong>507,653</strong> existed, and a 3-table Merge Join scanned <strong>557,721 rows</strong> (277.8 ms) before applying <code>LIMIT 50</code>. Which change gave a <strong>570x speedup</strong> with zero new indexes?",
     "options": [
-      "Removing the ORDER BY clause so Postgres returns arbitrary rows.",
-      "Adding a separate composite index on every single column of alerts.",
-      "Rewriting the broadcast subquery with <code>CROSS JOIN LATERAL (... ORDER BY a.created_at DESC LIMIT ?)</code> so the top-50 limit executes per joined key.",
-      "Replacing Postgres with a Redis pub/sub channel that drops old alerts."
+      "Drop ORDER BY to return arbitrary rows",
+      "Use CROSS JOIN LATERAL top-50 pushdown",
+      "Index every column on alerts table",
+      "Replace Postgres with lossy Redis pub"
     ],
-    "answerIndex": 2,
+    "answerIndex": 1,
     "explanation": "<p>Using <code>CROSS JOIN LATERAL</code> let Postgres push <code>ORDER BY a.created_at DESC LIMIT 50</code> directly into the subquery using the existing index, cutting scanned rows from <strong>557,721</strong> to <strong>50</strong> (<code>277.849 ms</code> down to <code>0.487 ms</code>) and jumping mixed k6 throughput from 42.6 to 8,384 req/s.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Read the actual execution plan before throwing more indexes or hardware at a slow query.</p>",
     "svg": "<svg viewBox=\"0 0 540 76\" width=\"540\" height=\"76\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"10\" width=\"248\" height=\"54\" rx=\"5\" fill=\"#fef2f2\" stroke=\"#a61b1b\" stroke-width=\"1.3\"/><text x=\"134\" y=\"30\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#8b1e1e\">Naive 3-Table Merge Join</text><text x=\"134\" y=\"49\" text-anchor=\"middle\" font-size=\"8.2\" fill=\"#8b1e1e\">557,721 rows → 277.8 ms</text><rect x=\"282\" y=\"10\" width=\"248\" height=\"54\" rx=\"5\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\" stroke-width=\"1.3\"/><text x=\"406\" y=\"30\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"700\" fill=\"#1c5b2a\">Rewritten Query (?)</text><text x=\"406\" y=\"49\" text-anchor=\"middle\" font-size=\"8.2\" fill=\"#1c5b2a\">50 rows → 0.487 ms (570x!)</text></svg>"
   },
@@ -301,12 +301,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 2 • Very Hard",
     "question": "During a co-located benchmark, JFR's <strong><code>jdk.CPULoad</code></strong> event shows low <code>jvmUser</code> (12%) but very high <code>machineTotal</code> (96%). What is the most accurate diagnosis?",
     "options": [
-      "The JVM garbage collector is permanently deadlocked.",
-      "Another process on the same host (such as Postgres, a sidecar, or a noisy neighbor) is saturating CPU.",
-      "Your Java code is spending 96% of CPU in a tight regex loop.",
-      "The network card driver is corrupting TLS packets."
+      "JVM garbage collector is deadlocked",
+      "Java code spins 96% inside regexes",
+      "Another host process saturates CPU",
+      "NIC driver corrupts TLS packet bits"
     ],
-    "answerIndex": 1,
+    "answerIndex": 2,
     "explanation": "<p><code>jvmUser</code> measures CPU consumed by your Java process, while <code>machineTotal</code> reflects the entire host. A wide gap means something outside the JVM (like Postgres executing heavy scans/sorts) is saturating the CPU cores.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always compare process-level metrics against host-level metrics so you don't optimize the wrong tier.</p>"
   },
   {

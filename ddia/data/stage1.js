@@ -146,12 +146,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "In a backend system, what is the difference between <strong>throughput</strong> and <strong>response time</strong>?",
     "options": [
-      "Throughput is measured in milliseconds; response time is measured in requests per second.",
-      "Throughput is requests/data processed per second; response time is the elapsed wait observed by the client for one request.",
-      "Response time applies only to batch jobs; throughput applies only to mobile apps.",
-      "They are strict synonyms for CPU clock speed."
+      "Throughput is rate; response time is wait",
+      "Throughput is in ms; response time in req/s",
+      "Response time fits batch; throughput mobile",
+      "Both terms are strict synonyms for CPU GHz"
     ],
-    "answerIndex": 1,
+    "answerIndex": 0,
     "explanation": "<p>Throughput is requests/data processed per second; response time is the elapsed wait observed by the client for one request.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Throughput governs hardware cost; response time governs user experience.</p>"
   },
   {
@@ -160,12 +160,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "Which metric best captures a <strong>typical</strong> user's response time when outliers exist?",
     "options": [
-      "Total daily server uptime.",
-      "Minimum response time recorded all day.",
-      "Arithmetic mean (average) response time.",
-      "Median (p50) response time."
+      "Total daily server uptime",
+      "Median (p50) latency",
+      "Arithmetic mean latency",
+      "Minimum latency seen today"
     ],
-    "answerIndex": 3,
+    "answerIndex": 1,
     "explanation": "<p>Median (p50) response time.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> 50% of requests finish faster than p50 and 50% slower, unlike mean, outliers don't skew it.</p>"
   },
   {
@@ -174,10 +174,10 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "What does a <strong>p95 response time of 1.5 seconds</strong> mean?",
     "options": [
-      "95% of requests fail after 1.5 seconds.",
-      "The average request takes exactly 1.5 seconds.",
-      "95 out of 100 requests finish in under 1.5 s, while the slowest 5 take 1.5 s or longer.",
-      "All requests take strictly less than 1.5 seconds."
+      "95% of requests fail after 1.5 s timer",
+      "The average request takes exactly 1.5 s",
+      "95% finish under 1.5 s; 5% take 1.5 s+",
+      "All requests finish strictly under 1.5 s"
     ],
     "answerIndex": 2,
     "explanation": "<p>95 out of 100 requests finish in under 1.5 s, while the slowest 5 take 1.5 s or longer.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Percentiles quantify how many real requests experience a given delay.</p>"
@@ -188,12 +188,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "In DDIA terminology, what distinguishes a <strong>fault</strong> from a <strong>failure</strong>?",
     "options": [
-      "A fault is a software bug; a failure is always a broken hard drive.",
-      "A fault is one component deviating from spec; a failure is the whole system failing to deliver its required service (breaking its SLO).",
-      "Failures can be tolerated automatically; faults always destroy datacenters.",
-      "There is no difference; they are identical at every layer."
+      "Fault is code bug; failure is broken disk",
+      "Both terms mean the exact same outage",
+      "Failures self-heal; faults ruin regions",
+      "Fault hits one part; failure breaks SLO"
     ],
-    "answerIndex": 1,
+    "answerIndex": 3,
     "explanation": "<p>A fault is one component deviating from spec; a failure is the whole system failing to deliver its required service (breaking its SLO).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Goal of fault tolerance: keep faults from escalating into system-wide failures.</p>"
   },
   {
@@ -202,12 +202,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "What is a <strong>Single Point of Failure (SPOF)</strong>?",
     "options": [
-      "A distributed consensus algorithm using five nodes.",
-      "Any component whose fault automatically causes the entire system to fail.",
-      "A backup generator that has never been tested.",
-      "A load balancer running across three availability zones."
+      "One part whose fault downs the whole app",
+      "A five-node distributed consensus ring",
+      "A backup generator never load-tested yet",
+      "A load balancer spread over three AZs"
     ],
-    "answerIndex": 1,
+    "answerIndex": 0,
     "explanation": "<p>Any component whose fault automatically causes the entire system to fail.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Eliminating SPOFs is the starting point for high availability.</p>"
   },
   {
@@ -216,12 +216,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "What does <strong>fan-out</strong> mean in a social network timeline architecture?",
     "options": [
-      "The number of downstream writes or requests triggered by a single incoming request (e.g., 1 post → 200 follower timeline writes).",
-      "Compressing JSON payloads with gzip.",
-      "Turning off server cooling fans during low traffic.",
-      "Splitting one SQL table across two columns."
+      "Compressing JSON payloads using gzip",
+      "Downstream writes per input request",
+      "Turning off rack fans at low traffic",
+      "Splitting one SQL table by two keys"
     ],
-    "answerIndex": 0,
+    "answerIndex": 1,
     "explanation": "<p>The number of downstream writes or requests triggered by a single incoming request (e.g., 1 post → 200 follower timeline writes).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fan-out measures request amplification inside your backend.</p>"
   },
   {
@@ -230,10 +230,10 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "How does an <strong>SLO</strong> differ from an <strong>SLA</strong>?",
     "options": [
-      "An SLA never references percentiles or availability.",
-      "An SLO is only for hardware; an SLA is only for open-source code.",
-      "An SLO is a measurable service target (e.g., p99 < 1s); an SLA is a contract specifying consequences/credits if the SLO is missed.",
-      "They are both synonyms for database backups."
+      "SLAs never mention latency or uptime",
+      "SLO is hardware; SLA is open-source",
+      "SLO is target; SLA adds penalty",
+      "Both terms are synonyms for backups"
     ],
     "answerIndex": 2,
     "explanation": "<p>An SLO is a measurable service target (e.g., p99 < 1s); an SLA is a contract specifying consequences/credits if the SLO is missed.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> SLO = target; SLA = contract attached to missing that target.</p>"
@@ -244,10 +244,10 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "What is <strong>linear scalability</strong>?",
     "options": [
-      "Adding more CPUs slows throughput down proportionally.",
-      "Putting every user inside a single sorted linked list.",
-      "Only ever scaling vertically inside one motherboard.",
-      "Doubling computing resources lets the system handle twice the load while holding performance steady."
+      "More CPUs slow throughput down linearly",
+      "Putting every user in one sorted list",
+      "Scaling vertically inside one chassis",
+      "2x resources handle 2x load steadily"
     ],
     "answerIndex": 3,
     "explanation": "<p>Doubling computing resources lets the system handle twice the load while holding performance steady.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Real systems often grow cost faster than linearly once contention kicks in.</p>"
@@ -258,12 +258,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "Which three pillars define <strong>maintainability</strong> in DDIA Chapter 2?",
     "options": [
-      "Encryption, compression, and sharding.",
-      "Throughput, jitter, and RAID.",
-      "Operability, simplicity, and evolvability.",
-      "Polling, fan-out, and caching."
+      "Operability, simplicity, evolvability",
+      "Throughput, jitter, and RAID mirrors",
+      "Encryption, compression, and sharding",
+      "Polling, fan-out, and local caching"
     ],
-    "answerIndex": 2,
+    "answerIndex": 0,
     "explanation": "<p>Operability, simplicity, and evolvability.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Most software lifetime cost happens after launch, design for ops, clarity, and change.</p>"
   },
   {
@@ -272,12 +272,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "What is the purpose of a <strong>blameless postmortem</strong> after a production outage?",
     "options": [
-      "Encourage honest sharing of details so the team uncovers and fixes systemic tooling, process, and priority issues instead of punishing individuals.",
-      "Identify which single developer to terminate immediately.",
-      "Hide outage logs from engineering leadership.",
-      "Ban all future configuration changes forever."
+      "Find which single engineer to terminate",
+      "Fix systemic gaps, not blame staff",
+      "Hide outage details from senior leaders",
+      "Freeze all future config edits forever"
     ],
-    "answerIndex": 0,
+    "answerIndex": 1,
     "explanation": "<p>Encourage honest sharing of details so the team uncovers and fixes systemic tooling, process, and priority issues instead of punishing individuals.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> 'Human error' is usually a symptom of a sociotechnical system design flaw.</p>"
   },
   {
@@ -286,12 +286,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 2 • Easy",
     "question": "Why is <strong><code>DATE</code></strong> safer than <strong><code>TIMESTAMPTZ</code></strong> for storing a patient's date of birth in Postgres?",
     "options": [
-      "A midnight UTC timestamp can shift backward in western timezones and display as the previous day.",
-      "TIMESTAMPTZ cannot store any dates before the year 2000.",
-      "DATE supports microsecond precision across multiple continents.",
-      "Postgres refuses to index TIMESTAMPTZ columns."
+      "DATE stores microsecond global offsets",
+      "TIMESTAMPTZ rejects dates before 2000",
+      "UTC midnight shifts a day westward",
+      "Postgres cannot index TIMESTAMPTZ keys"
     ],
-    "answerIndex": 0,
+    "answerIndex": 2,
     "explanation": "<p><code>TIMESTAMPTZ</code> stores a universal UTC instant and shifts it to the session timezone on read. Storing <code>1990-05-10 00:00:00+00</code> and reading it in UTC-07 turns the birthday into <code>1990-05-09 17:00:00-07</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Instants (alerts, logins, payments) get <code>TIMESTAMPTZ</code>; calendar dates (DOBs, due dates) get <code>DATE</code>.</p>"
   },
   {
@@ -303,7 +303,7 @@ window.QUIZ_STAGES[1] = [
       "SELECT * FROM clinician_feed ORDER BY created_at DESC LIMIT 2;",
       "SELECT * FROM clinician_feed WHERE alert_type = 'CODE_BLUE';",
       "SELECT * FROM clinician_feed OFFSET 10000 LIMIT 2;",
-      "SELECT * FROM clinician_feed WHERE clinician_id = 1 ORDER BY created_at DESC LIMIT 2;"
+      "WHERE clinician_id = 1 ORDER BY created_at DESC LIMIT 2;"
     ],
     "answerIndex": 3,
     "explanation": "<p>Composite indexes follow the <strong>leftmost prefix rule</strong>. Think of a phone book sorted by <em>(Last Name, First Name)</em>: filtering on <code>clinician_id</code> (column A) lets Postgres jump straight to that slice and read rows already sorted by <code>created_at DESC</code>.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> An index on <code>(A, B)</code> helps queries filtering on <code>A</code> or <code>(A, B)</code>, not <code>B</code> alone.</p>",

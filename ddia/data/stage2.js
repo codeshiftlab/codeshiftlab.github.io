@@ -146,12 +146,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "Why should response times generally be measured on the <strong>client side</strong> rather than only inside the server request handler?",
     "options": [
-      "Server timers miss network delay, OS socket backlog, queueing before thread pickup, and outbound NIC buffering, all of which the client feels.",
-      "Server logs always delete p99 outliers.",
-      "Servers cannot read system clocks accurately.",
-      "Client browsers ignore DNS lookup times."
+      "Server logs capture full network wait",
+      "Server timers skip network and queues",
+      "Servers lack accurate monotonic clocks",
+      "Browsers ignore DNS lookup duration"
     ],
-    "answerIndex": 0,
+    "answerIndex": 1,
     "explanation": "<p>Server timers miss network delay, OS socket backlog, queueing before thread pickup, and outbound NIC buffering, all of which the client feels.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Service time ≠ client-observed response time! Queueing hides outside the handler.</p>"
   },
   {
@@ -160,10 +160,10 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "What is the exact difference between <strong>service time</strong> and <strong>queueing delay</strong>?",
     "options": [
-      "Service time includes network round-trip across the Atlantic.",
-      "They always remain constant as load approaches 100%.",
-      "Service time is when the server is actively processing the request; queueing delay is time waiting for resources before/after active work.",
-      "Queueing delay only occurs in message brokers like Kafka."
+      "Service time includes Atlantic RTT hops",
+      "Both stay flat as CPU approaches 100%",
+      "Service is active; queueing is waiting",
+      "Queueing occurs only in Kafka brokers"
     ],
     "answerIndex": 2,
     "explanation": "<p>Service time is when the server is actively processing the request; queueing delay is time waiting for resources before/after active work.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Near capacity, queueing delay dominates total response time, service time barely changes.</p>"
@@ -174,12 +174,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "In the social network case study, how do you solve <strong>write-time fan-out</strong> bottlenecks caused by celebrities with 100M followers?",
     "options": [
-      "Delete the materialized view entirely.",
-      "Use a hybrid approach: push regular users' posts to follower timeline caches on write, but keep celebrity posts separately and merge them on read.",
-      "Drop every post from celebrity accounts randomly.",
-      "Force every user to poll JOIN queries every 1 second."
+      "Delete the timeline materialized view",
+      "Force every user to poll SQL joins",
+      "Drop random celebrity posts under load",
+      "Push normal posts; merge celeb reads"
     ],
-    "answerIndex": 1,
+    "answerIndex": 3,
     "explanation": "<p>Use a hybrid approach: push regular users' posts to follower timeline caches on write, but keep celebrity posts separately and merge them on read.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Power-law skew calls for hybrid push + pull!</p>"
   },
   {
@@ -188,12 +188,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "For a user who <strong>follows 50,000 accounts</strong> (not a celebrity poster), why is dropping some writes to their materialized timeline often acceptable?",
     "options": [
-      "Because materialized views cannot store timestamps.",
-      "Because a single human won't realistically read all posts from 50,000 accounts, showing a sampled feed avoids wasting massive write capacity.",
-      "Because SQL forbids more than 200 rows per user.",
-      "Because HTTP drops every tenth JSON object automatically."
+      "Nobody reads 50k feeds; sample",
+      "Materialized views lack timestamps",
+      "SQL forbids over 200 rows per user",
+      "HTTP drops every tenth JSON object"
     ],
-    "answerIndex": 1,
+    "answerIndex": 0,
     "explanation": "<p>Because a single human won't realistically read all posts from 50,000 accounts, showing a sampled feed avoids wasting massive write capacity.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Optimize nonfunctional trade-offs around actual human behavior!</p>"
   },
   {
@@ -202,12 +202,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "Why does <strong>head-of-line blocking</strong> cause huge variability in response times?",
     "options": [
-      "It forces every TCP packet to shrink to 1 byte.",
-      "DNS servers alphabetize IP addresses before replying.",
-      "It permanently disables RAID controllers.",
-      "A few slow requests tie up limited parallel workers/cores, stalling fast requests queued behind them so fast work looks slow to clients."
+      "Forces TCP packets down to 1 byte size",
+      "Slow work stalls fast requests behind",
+      "Permanently disables RAID disk arrays",
+      "DNS sorts IPs before replying clients"
     ],
-    "answerIndex": 3,
+    "answerIndex": 1,
     "explanation": "<p>A few slow requests tie up limited parallel workers/cores, stalling fast requests queued behind them so fast work looks slow to clients.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Even a 5 ms request waits 500 ms if stuck behind a 495 ms request in the same queue.</p>"
   },
   {
@@ -216,12 +216,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "Why are <strong>software faults</strong> typically more dangerous than individual <strong>hardware faults</strong> in large distributed clusters?",
     "options": [
-      "Software bugs can always be fixed by adding dual power supplies.",
-      "Hardware faults always corrupt every machine in every region at once.",
-      "Hard drives never fail in modern datacenters.",
-      "Software bugs are strongly correlated, every node runs identical code and can fail simultaneously when triggered (e.g., leap-second or firmware bugs)."
+      "Software bugs fix via dual power units",
+      "Hardware always fails across all zones",
+      "Shared code fails together in lockstep",
+      "Hard drives never fail in cloud racks"
     ],
-    "answerIndex": 3,
+    "answerIndex": 2,
     "explanation": "<p>Software bugs are strongly correlated, every node runs identical code and can fail simultaneously when triggered (e.g., leap-second or firmware bugs).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Independence lets redundancy work; correlation defeats identical replicas!</p>"
   },
   {
@@ -230,10 +230,10 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "What is the main motivation behind <strong>fault injection / chaos engineering</strong>?",
     "options": [
-      "Avoid fixing known hardware defects.",
-      "Replace unit tests with random database wipes.",
-      "Increase annual cloud hosting bills intentionally.",
-      "Continuously exercise and verify error-handling and failover paths in reality so rare faults don't surprise you during real outages."
+      "Skip fixing known hardware defects",
+      "Raise cloud hosting spend on purpose",
+      "Replace tests with random DB wipes",
+      "Test error and failover paths live"
     ],
     "answerIndex": 3,
     "explanation": "<p>Continuously exercise and verify error-handling and failover paths in reality so rare faults don't surprise you during real outages.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Untested failover is just a wish, most critical bugs hide in poorly exercised error handling.</p>"
@@ -244,10 +244,10 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "Why do classic <strong>shared-disk (NAS/SAN)</strong> architectures struggle to scale horizontally like <strong>shared-nothing</strong> systems?",
     "options": [
-      "Contention and distributed locking overhead across multiple nodes sharing the same filesystem/block array limit scalability.",
-      "Shared-nothing systems never use networks.",
-      "NAS devices cannot connect to Ethernet.",
-      "Shared-disk systems cannot store more than 1 GB."
+      "Shared locking caps multi-node scale",
+      "Shared-nothing never uses a network",
+      "NAS arrays cannot plug into Ethernet",
+      "Shared-disk caps storage at 1 GB max"
     ],
     "answerIndex": 0,
     "explanation": "<p>Contention and distributed locking overhead across multiple nodes sharing the same filesystem/block array limit scalability.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Cloud-native disaggregated storage avoids NAS/SAN bottlenecks by exposing DB-specialized APIs.</p>"
@@ -258,12 +258,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "Why is <strong>vertical scaling (shared-memory)</strong> usually <em>superlinear</em> in cost?",
     "options": [
-      "Vertical scaling requires rewriting SQL into COBOL.",
-      "Cloud providers ban renting instances with more than 2 cores.",
-      "A machine with 2× CPU/RAM typically costs far more than 2× as much, and internal bus/lock contention yields less than 2× throughput.",
-      "Threads in one process cannot share RAM."
+      "Vertical scaling requires COBOL rewrites",
+      "2x hardware costs >2x with contention",
+      "Clouds ban VMs with over two CPU cores",
+      "Threads in one process skip shared RAM"
     ],
-    "answerIndex": 2,
+    "answerIndex": 1,
     "explanation": "<p>A machine with 2× CPU/RAM typically costs far more than 2× as much, and internal bus/lock contention yields less than 2× throughput.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Still, vertical scaling is simplest first, don't shard until one big box genuinely runs out!</p>"
   },
   {
@@ -272,10 +272,10 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "Why can <strong>two systems with identical 100 MB/s throughput</strong> require completely different architectures?",
     "options": [
-      "Bytes per second cannot be measured over Ethernet.",
-      "Large requests never encounter latency.",
-      "100,000 req/s × 1 KB is bound by concurrency, headers, and per-request overhead; 3 req/min × 2 GB is bound by streaming buffers and disk/network pipes.",
-      "Only 1 KB requests can be cached."
+      "Bytes/sec cannot be tracked on LAN",
+      "Large requests never see tail lag",
+      "Small vs. huge payloads stress diff",
+      "Only 1 KB payloads fit in RAM cache"
     ],
     "answerIndex": 2,
     "explanation": "<p>100,000 req/s × 1 KB is bound by concurrency, headers, and per-request overhead; 3 req/min × 2 GB is bound by streaming buffers and disk/network pipes.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always describe load with concrete shape parameters, not just a single MB/s headline.</p>"
@@ -286,12 +286,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "In our hospital alert feed lab, why did <strong>push mode</strong> (fan-out on write) collapse from 12,969 req/s to <strong>619 req/s</strong> during the broadcast storm?",
     "options": [
-      "Every single broadcast alert inserted 500 rows into clinician_feed inside one transaction, causing heavy write amplification and index churn.",
-      "Postgres automatically drops all indexes when a table passes 1 million rows.",
-      "k6 disabled HTTP keep-alive connections specifically for push mode.",
-      "Fan-out on write always skips writing to the primary alerts table."
+      "Push mode skips writing primary table",
+      "Postgres drops indexes at 1M row count",
+      "k6 disables keep-alive in push mode",
+      "1 broadcast inserted 500 rows per txn"
     ],
-    "answerIndex": 0,
+    "answerIndex": 3,
     "explanation": "<p>In the broadcast storm (1 patient followed by all 500 clinicians), just 9,289 push alerts generated roughly <strong>4.64 million rows</strong> in <code>clinician_feed</code> and updated <code>idx_feed_clinician_created</code> 500 times per request.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Precomputing feeds accelerates reads, but celebrity/broadcast write amplification destroys write throughput.</p>"
   },
   {
@@ -300,12 +300,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "When pgAdmin shows <code>2026-12-24 14:11:08.889707-07</code> for a Postgres <strong><code>TIMESTAMPTZ</code></strong> column, what is actually stored on disk?",
     "options": [
-      "A plain text string including the '-07' timezone suffix.",
-      "Unsigned seconds since the 1970-01-01 Unix epoch.",
-      "Two separate columns: local wall time and the IANA region name.",
-      "A signed 8-byte integer of microseconds since 2000-01-01 00:00:00 UTC."
+      "8-byte UTC micros since 2000-01-01",
+      "Unsigned seconds since 1970 UTC epoch",
+      "Local wall time plus IANA zone name",
+      "Plain text string with '-07' suffix"
     ],
-    "answerIndex": 3,
+    "answerIndex": 0,
     "explanation": "<p>Postgres stores <code>TIMESTAMPTZ</code> (internal OID <code>1184</code>) as a signed 64-bit integer counting microseconds from <code>2000-01-01 00:00:00 UTC</code> (negative before 2000, up to 294,276 AD). The <code>-07</code> offset is applied only at display time from your session's <code>TimeZone</code> setting.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Postgres does not save the original timezone label inside <code>TIMESTAMPTZ</code>; store it separately if you ever need it.</p>"
   },
   {
@@ -314,10 +314,10 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 2 • Medium",
     "question": "According to DDIA Figure 2-4, why must you measure <strong>response time on the client side</strong> instead of trusting a timer inside your backend controller?",
     "options": [
-      "Backend servers cannot access the system clock accurately enough for milliseconds.",
-      "A server-side timer misses network latency and queueing delay before the request reaches your code (head-of-line blocking).",
-      "Clients automatically ignore garbage collection pauses when timing requests.",
-      "Postgres refuses to execute SQL queries when a Java timer is active."
+      "Backend servers lack ms-precision clocks",
+      "Server timer skips net and queue waits",
+      "Clients ignore GC pauses when timing",
+      "Postgres halts queries under Java timers"
     ],
     "answerIndex": 1,
     "explanation": "<p>Queueing delay is <strong>not</strong> part of service time. If a request sits in an OS or Tomcat queue behind a slow request, a timer inside your controller only measures the fast service time and completely misses the real wait the user experienced.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Like a coffee shop line, only the customer's watch captures both waiting in line and making the latte.</p>"

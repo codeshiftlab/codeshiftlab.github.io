@@ -147,12 +147,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "Your API suffered a brief spike 10 minutes ago. External user traffic is now back to normal, yet CPU stays pegged at 100% and errors remain near 100% until you restart the fleet. What phenomenon is this?",
     "options": [
-      "Linear scalability kicking in automatically.",
-      "Blameless postmortem recovery.",
-      "Normal median (p50) percentile smoothing.",
-      "A metastable failure sustained by an internal feedback loop such as a retry storm."
+      "Linear scalability kicking in fast",
+      "Blameless postmortem auto-recovery",
+      "Metastable loop (e.g. retry storm)",
+      "Normal median (p50) tail smoothing"
     ],
-    "answerIndex": 3,
+    "answerIndex": 2,
     "explanation": "<p>A metastable failure sustained by an internal feedback loop such as a retry storm.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Metastable failures persist <em>after</em> the trigger vanishes, break the loop with backoff+jitter, circuit breakers, and load shedding!</p>"
   },
   {
@@ -161,12 +161,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "To render one product page, your gateway issues <strong>50 parallel RPC calls</strong> to backend microservices. Each microservice boasts a 99% latency SLO (1% slow). Roughly what % of user page loads hit at least one slow call?",
     "options": [
-      "~39.5% (1 − 0.99⁵⁰) due to tail latency amplification.",
-      "Exactly 1.0% because the calls run in parallel.",
-      "100% always.",
-      "0.02% because parallel calls divide latency."
+      "0.02% as parallel calls split lag",
+      "Exactly 1.0% because calls parallel",
+      "100% of every page load hits slow",
+      "~39.5% due to tail amplification"
     ],
-    "answerIndex": 0,
+    "answerIndex": 3,
     "explanation": "<p>~39.5% (1 − 0.99⁵⁰) due to tail latency amplification.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Parallel fan-out waits for the <em>slowest</em> call, amplifying tail latency dramatically!</p>",
     "svg": "<svg viewBox=\"0 0 540 82\" width=\"540\" height=\"82\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"12\" width=\"94\" height=\"58\" rx=\"5\" fill=\"#003366\"/><text x=\"57\" y=\"44\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"700\" fill=\"#fff\">Gateway</text><line x1=\"104\" y1=\"24\" x2=\"178\" y2=\"24\" stroke=\"#1c5b2a\" stroke-width=\"1.6\"/><rect x=\"182\" y=\"17\" width=\"120\" height=\"14\" rx=\"2\" fill=\"#1c5b2a\"/><text x=\"310\" y=\"28\" font-size=\"8\" fill=\"#1c5b2a\">49 calls fast (~15 ms)</text><line x1=\"104\" y1=\"54\" x2=\"178\" y2=\"54\" stroke=\"#a61b1b\" stroke-width=\"1.6\"/><rect x=\"182\" y=\"47\" width=\"286\" height=\"14\" rx=\"2\" fill=\"#a61b1b\"/><text x=\"476\" y=\"58\" font-size=\"8\" font-weight=\"700\" fill=\"#8b1e1e\">1 tail call!</text></svg>"
   },
@@ -176,12 +176,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "A dashboard reports global API p99 by taking the <strong>arithmetic mean of each pod's p99</strong> across 20 Kubernetes pods. What is wrong with this metric?",
     "options": [
-      "p99 is only valid when averaged across 24-hour buckets.",
-      "Kubernetes pods cannot emit histogram metrics.",
-      "Averaging percentiles is mathematically meaningless, it ignores skewed request counts and distributions. Merge the underlying histograms (e.g., HdrHistogram/DDSketch/t-digest) instead.",
-      "Arithmetic mean always overestimates the exact true p99."
+      "Cannot average p99; merge histograms",
+      "Pods cannot emit histogram metrics",
+      "p99 only averages over 24-hour buckets",
+      "Mean always overestimates true p99"
     ],
-    "answerIndex": 2,
+    "answerIndex": 0,
     "explanation": "<p>Averaging percentiles is mathematically meaningless, it ignores skewed request counts and distributions. Merge the underlying histograms (e.g., HdrHistogram/DDSketch/t-digest) instead.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never average percentiles! Aggregate/sum histogram buckets first, then compute the quantile.</p>"
   },
   {
@@ -190,12 +190,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "When implementing client retries against an overloaded service, why add <strong>random jitter</strong> on top of <strong>exponential backoff</strong>?",
     "options": [
-      "To guarantee strictly ordered FIFO processing.",
-      "To bypass TLS handshake validation.",
-      "To eliminate the need for server-side load shedding.",
-      "To desynchronize retrying clients so they don't wake up in lockstep waves (thundering herd) and keep re-triggering overload."
+      "Guarantee strict FIFO request order",
+      "Break lockstep retry thundering herd",
+      "Eliminate server load shedding needs",
+      "Bypass TLS handshake verification"
     ],
-    "answerIndex": 3,
+    "answerIndex": 1,
     "explanation": "<p>To desynchronize retrying clients so they don't wake up in lockstep waves (thundering herd) and keep re-triggering overload.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Backoff + jitter spreads retry pressure smoothly over time.</p>"
   },
   {
@@ -204,12 +204,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "Your team runs <strong>multi-node rolling upgrades</strong> for OS security patches instead of shutting down a single big server. Which reliability property makes rolling upgrades possible?",
     "options": [
-      "Software-level fault tolerance across redundant nodes/AZs, tolerating one node going down at a time with zero user-facing outage.",
-      "Hardware RAID 0 striping inside a single server.",
-      "Running purely synchronous polling every second.",
-      "Disabling monitoring during deployments."
+      "Synchronous polling every one second",
+      "Hardware RAID 0 inside one chassis",
+      "Redundant nodes allow rolling patch",
+      "Disabling alerts during deployments"
     ],
-    "answerIndex": 0,
+    "answerIndex": 2,
     "explanation": "<p>Software-level fault tolerance across redundant nodes/AZs, tolerating one node going down at a time with zero user-facing outage.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fault tolerance isn't only for crashes, it buys zero-downtime planned maintenance too!</p>"
   },
   {
@@ -218,12 +218,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "An engineer pushes a bad config that causes a 40-minute outage. Management says: 'Next time, add a rule telling engineers to double-check configs.' Why does DDIA call this approach weak?",
     "options": [
-      "Because engineers should never be allowed to write code reviews.",
-      "Because config mistakes are symptoms of sociotechnical design, better ROI comes from validation tests, gradual rollouts, instant rollbacks, safe defaults, and blameless reviews.",
-      "Because hardware failures always account for 99% of outages.",
-      "Because configuration changes almost never cause production outages."
+      "Engineers should skip code reviews",
+      "Configs rarely break production apps",
+      "Hardware drives 99% of all outages",
+      "Use tests, rollouts, safe defaults"
     ],
-    "answerIndex": 1,
+    "answerIndex": 3,
     "explanation": "<p>Because config mistakes are symptoms of sociotechnical design, better ROI comes from validation tests, gradual rollouts, instant rollbacks, safe defaults, and blameless reviews.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Studies show operator config changes are a leading outage cause, fix the guardrails, don't just preach 'be careful.'</p>"
   },
   {
@@ -232,10 +232,10 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "A study claims 'fast websites hurt conversion' because pages loading in under 50 ms had fewer sales than 200 ms pages. What methodological flaw explains this paradox?",
     "options": [
-      "Confounding variable: ultra-fast pages were often empty/404 error pages with no useful content, the study failed to control for page content.",
-      "HTTP/3 slows down checkout forms selectively.",
-      "Users physically dislike pages that load too quickly.",
-      "Arithmetic mean flipped the sign of the correlation."
+      "Fast pages were empty/404 errors",
+      "HTTP/3 slows checkout forms only",
+      "Users dislike sub-50 ms page loads",
+      "Mean flipped correlation direction"
     ],
     "answerIndex": 0,
     "explanation": "<p>Confounding variable: ultra-fast pages were often empty/404 error pages with no useful content, the study failed to control for page content.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always scrutinize latency-vs-revenue studies for hidden confounders (like 404/error pages)!</p>"
@@ -246,10 +246,10 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "During a flash sale, your checkout service crosses its queueing knee. Adding <strong>server-side load shedding</strong> alongside <strong>backpressure</strong> helps, how do they differ?",
     "options": [
-      "Both increase queue depth indefinitely until RAM fills.",
-      "Load shedding proactively rejects excess requests to keep remaining work fast; backpressure sends explicit signals asking callers to slow down.",
-      "Load shedding deletes user accounts; backpressure doubles retry rates.",
-      "Backpressure works only on magnetic hard drives."
+      "Both grow queue depth until OOM",
+      "Shed rejects; backpressure slows",
+      "Shed wipes rows; backpressure retries",
+      "Backpressure fits spinning HDDs only"
     ],
     "answerIndex": 1,
     "explanation": "<p>Load shedding proactively rejects excess requests to keep remaining work fast; backpressure sends explicit signals asking callers to slow down.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Controlled partial rejection beats letting queues explode into 100% timeouts!</p>"
@@ -260,12 +260,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "Why does Amazon famously optimize internal services for <strong>p99.9</strong> rather than <strong>p99.99</strong>?",
     "options": [
-      "Because SLA contracts forbid mentioning p99.99.",
-      "Because only 1 in 10 users cares about p99.99.",
-      "Because p99.99 is mathematically impossible to measure.",
-      "Slow p99.9 requests often belong to high-value customers with large histories, whereas chasing p99.99 runs into uncontrollable random delays and diminishing ROI."
+      "SLAs legally forbid tracking p99.99",
+      "Only 1 in 10 users feels p99.99 lag",
+      "p99.9 helps VIPs; p99.99 low ROI",
+      "p99.99 cannot be computed reliably"
     ],
-    "answerIndex": 3,
+    "answerIndex": 2,
     "explanation": "<p>Slow p99.9 requests often belong to high-value customers with large histories, whereas chasing p99.99 runs into uncontrollable random delays and diminishing ROI.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Tail optimization has steep diminishing returns, invest where business value justifies the cost.</p>"
   },
   {
@@ -274,12 +274,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "A database migration tool executes a <strong>one-way destructive schema rewrite</strong> with no rollback path to the old database. Which maintainability pillar is most severely hurt?",
     "options": [
-      "Fan-out ratio.",
-      "Network jitter.",
-      "Evolvability, high irreversibility drastically raises change stakes and slows future adaptation.",
-      "Hardware RAID redundancy."
+      "Fan-out ratio",
+      "RAID mirroring",
+      "Network jitter",
+      "Evolvability"
     ],
-    "answerIndex": 2,
+    "answerIndex": 3,
     "explanation": "<p>Evolvability, high irreversibility drastically raises change stakes and slows future adaptation.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Designing reversible migrations is one of the highest-leverage architecture habits.</p>"
   },
   {
@@ -288,12 +288,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "A mixed <strong>95% read / 5% write</strong> k6 test reports healthy writes (4.36 ms), yet total throughput collapsed to <strong>42.6 req/s</strong>. What testing practice catches this immediately?",
     "options": [
-      "Lower the number of virtual users until the average looks green.",
-      "Tag metrics separately by operation (for example, <code>op:read</code> and <code>op:write</code>) with independent latency thresholds.",
-      "Replace k6 with a single curl command against the health endpoint.",
-      "Compute a single global mean across all HTTP status codes and endpoints."
+      "Tag op:read and op:write apart",
+      "Lower VUs until mean looks green",
+      "Replace k6 with one health curl",
+      "Use one global mean across routes"
     ],
-    "answerIndex": 1,
+    "answerIndex": 0,
     "explanation": "<p>Blended averages mask broken hot paths. In our naive hybrid run, tagging <code>op:read</code> vs <code>op:write</code> exposed that reads had exploded to <strong>245.84 ms</strong> while writes were only 4.36 ms.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never average reads and writes together in load tests; separate SLIs by operation type.</p>"
   },
   {
@@ -302,12 +302,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "You record a 20-second <strong>Java Flight Recorder (JFR)</strong> capture during a slow endpoint test and see thousands of long <strong><code>jdk.SocketRead</code></strong> events on port <code>5432</code> with tiny GC pauses. What should you investigate first?",
     "options": [
-      "Database queries, execution plans, indexes, and fan-out work inside Postgres.",
-      "Switching immediately from G1GC to ZGC and doubling the JVM heap.",
-      "Disabling JIT compilation to make startup faster.",
-      "Converting all Java records into plain classes."
+      "Switch G1GC to ZGC and double heap",
+      "Postgres queries, plans, fan-out",
+      "Disable JIT compiler for speed",
+      "Rewrite Java records as plain POJOs"
     ],
-    "answerIndex": 0,
+    "answerIndex": 1,
     "explanation": "<p>Long <code>jdk.SocketRead</code> waits on port <code>5432</code> mean JVM threads are sitting idle waiting for Postgres to respond. Tiny GC pauses prove memory freezes are not the bottleneck.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Profile before tuning: fix the dominant wait time (SQL/I/O) instead of guessing at JVM flags.</p>"
   },
   {
@@ -316,10 +316,10 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 2 • Hard",
     "question": "During a <code>k6</code> test against Spring Boot, the client sees <strong>120 ms</strong> response times, yet your JFR profile shows only <strong>12 ms</strong> total across <code>jdk.ExecutionSample</code> and <code>jdk.SocketRead</code> with zero GC pauses. What is the most likely culprit?",
     "options": [
-      "Your JVM needs ZGC enabled immediately.",
-      "Java string concatenation is allocating too many objects.",
-      "Queueing delay or network latency outside your controller (such as OS/Tomcat accept-queue waits before threads start work), or threads parked in HikariCP (check <code>jdk.ThreadPark</code>).",
-      "The client's k6 stopwatch is running 10x too fast."
+      "Enable ZGC garbage collector today",
+      "Fix Java string concatenation churn",
+      "Queue wait outside or HikariCP park",
+      "k6 stopwatch runs 10x too fast"
     ],
     "answerIndex": 2,
     "explanation": "<p>A large gap between <strong>client-side</strong> time (<code>120 ms</code>) and <strong>in-JVM service time</strong> (<code>12 ms</code>) is the classic signature of <strong>queueing delay</strong> outside the active work path: OS/Tomcat accept queues, network congestion, or DB connection pool starvation (visible as <code>jdk.ThreadPark</code>).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Compare client latency against server/JFR time to expose invisible queueing delays.</p>"
