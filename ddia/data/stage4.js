@@ -358,7 +358,7 @@ window.QUIZ_STAGES[4] = [
     "question": "Two separate CQRS projections (a live SQL view and an audit search index) consume account events across partitions with no shared ordering guarantee per account. What subtle bug can emerge?",
     "options": [
       "Both views silently drop identical compensating events during consumer restarts.",
-      "Projections apply events in different orders and permanently disagree on balances.",
+      "Projections apply events out of order and disagree permanently.",
       "The append-only log overwrites older debit records with newer credit payloads.",
       "Read replicas reject SQL joins whenever JSONB payloads contain mixed schemas."
     ],
@@ -388,7 +388,7 @@ window.QUIZ_STAGES[4] = [
       "Run a targeted DELETE on event E2 inside the primary log and restart projections.",
       "Patch E2's payload in place from 100 to 0 while keeping the original timestamp.",
       "Add a manual row adjustment directly inside the SQL view without logging an event.",
-      "Append compensating event <code>E3: Refunded 100</code> so every view computes net 100."
+      "Append <code>E3: Refunded 100</code> so every view computes net 100."
     ],
     "answerIndex": 3,
     "explanation": "<p>History in an event log is immutable. Appending a compensating reversal event corrects current derived balances across every projection while preserving a truthful audit trail of what actually occurred.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Never erase yesterday's mistake from an event log; append today's correction instead.</p>",
@@ -430,7 +430,7 @@ window.QUIZ_STAGES[4] = [
     "options": [
       "Keep all three inside MongoDB using nested arrays to avoid cross-system joins.",
       "Model all three in an RDF triple store so one SPARQL endpoint serves every team.",
-      "Match each model: SQL/ledger, recursive SQL or graph, and DataFrames/sparse arrays.",
+      "Match model: SQL/ledger, graph/CTE, and DataFrames/arrays.",
       "Store everything as One Big Table in a columnar warehouse serving live OLTP too."
     ],
     "answerIndex": 2,

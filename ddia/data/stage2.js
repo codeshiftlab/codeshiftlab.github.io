@@ -343,7 +343,7 @@ window.QUIZ_STAGES[2] = [
     "question": "You want PostgreSQL to handle both strict billing columns and flexible per-tenant custom attributes. Which modern pattern fits best?",
     "options": [
       "Store every billing and tenant field together inside one untyped JSONB column.",
-      "Keep typed SQL columns for billing plus an indexed <code>JSONB</code> attribute column.",
+      "Typed SQL columns for billing plus indexed <code>JSONB</code> column.",
       "Run a separate MongoDB cluster solely to hold optional string attributes.",
       "Create one dedicated database schema table per tenant whenever a key is added."
     ],
@@ -358,7 +358,7 @@ window.QUIZ_STAGES[2] = [
     "options": [
       "Columnar engines cannot filter or group directly on UTC timestamp columns.",
       "Star schemas require every fact column to use integer surrogate keys only.",
-      "It centralizes fiscal quarters, weekends, and holidays so reports stay consistent.",
+      "Centralizes fiscal quarters, weekends, and holidays cleanly.",
       "It allows fact tables to skip storing event timestamps to save disk space."
     ],
     "answerIndex": 2,
@@ -414,7 +414,7 @@ window.QUIZ_STAGES[2] = [
     "options": [
       "OBT reduces disk footprint by splitting dimensions into normalized sub-tables.",
       "OBT forces BI analysts to write recursive CTE joins for basic rollups.",
-      "OBT cuts query-time JOINs for fast scans but costs more storage and backfill work.",
+      "OBT cuts JOINs for fast scans; higher storage and backfill cost.",
       "OBT requires switching from SQL warehouses to a property graph database."
     ],
     "answerIndex": 2,
@@ -430,7 +430,7 @@ window.QUIZ_STAGES[2] = [
       "A single composite index on <code>(label, properties)</code> across vertices.",
       "A GIN index on <code>edges.properties</code> paired with a PK on vertices.",
       "A single B-tree index on <code>edges(tail_id)</code> for all edge directions.",
-      "Separate indexes on both <code>edges(tail_id)</code> and <code>edges(head_id)</code>."
+      "Indexes on both <code>edges(tail_id)</code> and <code>edges(head_id)</code>."
     ],
     "answerIndex": 3,
     "explanation": "<p>Finding outgoing edges filters on <code>tail_id</code>; walking backward (for example finding every clinic inside Canada) filters on <code>head_id</code>. Without both indexes, recursive steps degenerate into repeated full-table scans.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> In a SQL edge table, always index both ends of the arrow.</p>"
@@ -441,7 +441,7 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 3 • Medium",
     "question": "How do you cleanly model a 3-way relationship (<em>Dr. Patel prescribed Drug X for Condition Y</em>) in a binary property graph like Neo4j?",
     "options": [
-      "Promote it into a <code>:Prescription</code> vertex linked to all three entities.",
+      "Promote it to a <code>:Prescription</code> vertex linked to all three.",
       "Create one hyperedge directly attaching three vertices on a single binary arrow.",
       "Pack Condition Y inside Drug X's node label so only two vertices remain.",
       "Duplicate Drug X once per patient-condition pair to keep edges 1-to-1."

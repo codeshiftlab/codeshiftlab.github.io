@@ -361,7 +361,7 @@ window.QUIZ_STAGES[3] = [
       "Migrate to Neo4j since every foreign key relationship is technically a graph edge.",
       "Switch to an RDF triple store to unify invoice line items and customer addresses.",
       "Flatten all 12 tables into One Big Table inside the OLTP billing database.",
-      "Stay on Postgres; indexed JOINs excel at fixed shallow hops with less ops overhead."
+      "Stay on Postgres; indexed JOINs fit shallow fixed hops cleanly."
     ],
     "answerIndex": 3,
     "explanation": "<p>Every relational schema has foreign-key edges, but that does not justify running a separate graph engine. Dedicated graph DBs earn their operational cost when variable-depth multi-hop traversals and path queries dominate.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Fixed 1-2 hop queries belong in SQL; reach for graph DBs when hop count is variable or deep.</p>"
@@ -379,7 +379,7 @@ window.QUIZ_STAGES[3] = [
     ],
     "answerIndex": 0,
     "explanation": "<p><code>*0..</code> means zero or more repetitions of the <code>WITHIN</code> edge. Including 0 hops prevents missing records that are attached directly to the target node rather than a child city/province.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always check whether a recursive path query needs <code>*0..</code> (self-inclusive) or <code>*1..</code> (strict ancestor).</p>",
-    "svg": "<svg viewBox=\"0 0 560 88\" width=\"560\" height=\"88\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"12\" width=\"540\" height=\"28\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"22\" y=\"30\" font-size=\"9\" font-weight=\"700\" fill=\"#003366\">MATCH (c)-[:WORKS_AT]-&gt;()-[:WITHIN*0..]-&gt;(:Location {name:'Canada'})</text><rect x=\"10\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"95\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">0 hops: Clinic in Canada</text><rect x=\"195\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"280\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">1 hop: BC &rarr; Canada</text><rect x=\"380\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"465\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">2+ hops: Victoria &rarr; BC &rarr; CA</text></svg>"
+    "svg": "<svg viewBox=\"0 0 560 88\" width=\"560\" height=\"88\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"10\" y=\"12\" width=\"540\" height=\"28\" rx=\"4\" fill=\"#eef3f8\" stroke=\"#003366\"/><text x=\"22\" y=\"30\" font-size=\"9\" font-weight=\"700\" fill=\"#003366\">MATCH (c)-[:WORKS_AT]-&gt;()-[:WITHIN*0..]-&gt;(:Location {name:'Canada'})</text><rect x=\"10\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"95\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">0 hops: Clinic in Canada</text><rect x=\"195\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"280\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">1 hop: BC &#8594; Canada</text><rect x=\"380\" y=\"48\" width=\"170\" height=\"28\" rx=\"4\" fill=\"#eaf4ec\" stroke=\"#1c5b2a\"/><text x=\"465\" y=\"66\" text-anchor=\"middle\" font-size=\"8\" font-weight=\"700\" fill=\"#1c5b2a\">2+ hops: Victoria &#8594; BC &#8594; CA</text></svg>"
   },
   {
     "id": "ddia_c3_h5",
@@ -388,7 +388,7 @@ window.QUIZ_STAGES[3] = [
     "question": "How does a <strong>Datalog</strong> query differ conceptually from SQL or Cypher when solving recursive reachability problems?",
     "options": [
       "Datalog forbids self-referential definitions to prevent accidental infinite loops.",
-      "Datalog builds small recursive rules (<code>head :- body</code>) deriving virtual tables.",
+      "Datalog uses small recursive rules (<code>head :- body</code>).",
       "Datalog requires imperative cursor loops to walk graph edges one hop at a time.",
       "Datalog stores data strictly as nested JSON trees instead of relational facts."
     ],

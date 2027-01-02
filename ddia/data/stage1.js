@@ -332,7 +332,7 @@ window.QUIZ_STAGES[1] = [
       "A sparse multidimensional array stored inside an array database.",
       "An RDF triple store with a separate named graph per credential.",
       "An event-sourced ledger separating each field into its own topic.",
-      "A self-contained JSON document tree for simple single-read locality."
+      "Self-contained JSON document tree for single-read locality."
     ],
     "answerIndex": 3,
     "explanation": "<p>One-to-few trees fetched as a whole unit map cleanly to a document (or a Postgres <code>JSONB</code> column). Everything arrives in one read without extra joins.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Nest small, bounded one-to-few children; normalize shared or unbounded entities.</p>"
@@ -344,7 +344,7 @@ window.QUIZ_STAGES[1] = [
     "question": "What does 'object-relational impedance mismatch' refer to?",
     "options": [
       "The throughput difference between SSD sequential writes and RAM random reads.",
-      "Friction converting nested in-memory objects into flat SQL rows and foreign keys.",
+      "Friction mapping nested objects to flat SQL rows and foreign keys.",
       "Lock contention when two ORM transactions update the same primary key row.",
       "Incompatibility between REST JSON payloads and SQL prepared statements."
     ],
@@ -357,7 +357,7 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 3 • Easy",
     "question": "Why is storing a human-meaningless ID (like <code>region_id = 42</code>) generally better than copying <code>'Greater Vancouver'</code> into 50,000 profile rows?",
     "options": [
-      "Renames touch one row, duplicate names stay distinct, and localization is easy.",
+      "Renames touch one row; duplicates stay distinct; easy i18n.",
       "Text strings take up too much space to be indexed inside B-tree pages.",
       "Foreign-key IDs let document databases skip all secondary indexes on reads.",
       "Numeric keys eliminate the need to join tables when displaying region names."
@@ -414,7 +414,7 @@ window.QUIZ_STAGES[1] = [
     "question": "Your endpoint fetches 20 recent alerts and then loops in Java, lazily calling <code>alert.getPatient().getName()</code>. What performance bug appears below?",
     "options": [
       "A cascading foreign-key deadlock caused by concurrent inserts on alerts.",
-      "An N+1 query storm: 1 list query plus 20 lazy patient lookups instead of 1 JOIN.",
+      "N+1 query storm: 1 list query plus 20 lazy lookups, not 1 JOIN.",
       "Leftmost-prefix index miss forcing 20 sequential table scans on patients.",
       "Write amplification caused by denormalized patient names in every alert row."
     ],
