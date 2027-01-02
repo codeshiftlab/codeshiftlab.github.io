@@ -2576,7 +2576,7 @@ print("GIL enabled:", sys._is_gil_enabled() if hasattr(sys, "_is_gil_enabled") e
 
       <h4>How to Verify It</h4>
       <pre><code># Run unit tests in comprehensive-python:
-cd /Users/karthik/dev/comprehensive-python
+cd comprehensive-python
 PYTHONPATH=src python3 -m unittest discover tests -v
 # Or with pytest installed:
 pytest -v --tb=short</code></pre>
@@ -3048,7 +3048,7 @@ print("passed:", passed)'  # ['chr1\t10\tA\tC\t95.0']</code></pre>
       <div class="callout-watchout"><strong>Common Trap (Rewriting I/O-Bound Code in Rust):</strong> If your service spends 95% of wall time waiting on PostgreSQL or HTTPS APIs, moving parsing to Rust barely moves the needle. Profile first with <code>cProfile</code>!</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>cd /Users/karthik/dev/py-rust-lab
+      <pre><code>cd py-rust-lab
 .venv/bin/python -c 'import clinbridge; print(dir(clinbridge))'</code></pre>
     `,
     tip: "Keep your Python public API unchanged and swap in a Rust core behind the same function signature so callers get 10-25x speedups with zero code changes.",
@@ -3129,7 +3129,7 @@ print("passed:", passed)'  # ['chr1\t10\tA\tC\t95.0']</code></pre>
       <div class="callout-watchout"><strong>Common Trap (Benchmarking Debug Builds!):</strong> Running plain <code>maturin develop</code> compiles unoptimized Rust with bounds checks and zero inlining. Always pass <code>--release</code> before measuring anything!</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>cd /Users/karthik/dev/py-rust-lab
+      <pre><code>cd py-rust-lab
 .venv/bin/maturin develop --release
 .venv/bin/python -c 'import orjson, clinbridge; print(orjson.loads(b"{\"ok\":true}"), clinbridge.noop_int(7))'</code></pre>
     `,
@@ -3190,7 +3190,7 @@ print("passed:", passed)'  # ['chr1\t10\tA\tC\t95.0']</code></pre>
       <div class="callout-watchout"><strong>Safety Invariant (<code>from_utf8_unchecked</code> on <code>b'\n'</code>):</strong> Splitting valid UTF-8 bytes strictly on ASCII newline <code>b'\n'</code> (<code>0x0A</code>) always preserves UTF-8 validity because <code>0x0A</code> never appears inside a multi-byte UTF-8 sequence.</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>cd /Users/karthik/dev/py-rust-lab
+      <pre><code>cd py-rust-lab
 .venv/bin/python -c 'import time, clinbridge
 t0=time.perf_counter(); [clinbridge.noop_int(i) for i in range(500_000)]
 print(f"PyO3 noop: {(time.perf_counter()-t0)*1e9/500_000:.1f} ns/call")'</code></pre>
@@ -3260,7 +3260,7 @@ fn summarize_fhir_blob_parallel(py: Python&lt;'_&gt;, blob: &amp;str) -&gt; (usi
       <div class="callout-watchout"><strong>Common Trap (Using <code>allow_threads</code> Examples in PyO3 0.30):</strong> Tutorials written before PyO3 0.26 call <code>py.allow_threads(|| ...)</code>. In PyO3 0.26+/0.30+, prefer <code>py.detach(|| ...)</code>, which aligns cleanly with both classic GIL and free-threaded Python GC barriers!</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>cd /Users/karthik/dev/py-rust-lab
+      <pre><code>cd py-rust-lab
 grep -n "detach" src/lib.rs</code></pre>
     `,
     tip: "With #[serde(borrow)] inside FhirObservation<'a>, serde_json parses resourceType, status, and interpretation codes as zero-copy &'a str slices with zero String heap allocations per row!",
@@ -3359,7 +3359,7 @@ grep -n "detach" src/lib.rs</code></pre>
       <div class="callout-watchout"><strong>Key Engineering Insight (<code>orjson</code> Alone Was 2.3x With Zero Rust Code!):</strong> Simply swapping <code>json.loads</code> for Rust-powered <code>orjson.loads</code> cut FHIR R4 time from <code>441.3 ms</code> to <code>194.1 ms</code> in one line! Custom PyO3 + Rayon earned the next <strong>10.9x</strong> jump down to <code>17.9 ms</code>.</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>cd /Users/karthik/dev/py-rust-lab
+      <pre><code>cd py-rust-lab
 .venv/bin/python benchmark.py</code></pre>
     `,
     tip: "Always verify exact output parity across Python and Rust implementations (in our run, HL7 matched (400000, 160000, 27964840.0) and FHIR matched (190000, 80000, 2179760.0) across every single variant).",
@@ -3449,7 +3449,7 @@ grep -n "detach" src/lib.rs</code></pre>
 
       <h4>How to Verify It</h4>
       <pre><code># Bootstrap a cross-platform GitHub Actions wheel matrix:
-cd /Users/karthik/dev/py-rust-lab
+cd py-rust-lab
 .venv/bin/maturin generate-ci github --help</code></pre>
     `,
     tip: "Next step on CodeShift Lab: head over to the Rust track to master ownership, lifetimes (&'a str zero-copy structs), traits, and Send/Sync behind our clinbridge crate.",

@@ -6,12 +6,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "A 6-person startup building a B2B SaaS app wants to split its clean Java monolith into 18 microservices, each with its own database and Kubernetes pipeline. What is the <strong>strongest DDIA-aligned pushback</strong>?",
     "options": [
-      "PostgreSQL cannot run behind more than one microservice.",
-      "HTTP cannot carry JSON between services.",
-      "Microservices are forbidden on cloud infrastructure.",
-      "Microservices primarily solve organizational scaling across independent teams; for 6 engineers they add local-testing, deployment, API-evolution, and consistency overhead with minimal benefit."
+      "Postgres cannot handle JSON or text search",
+      "Redis replaces the need for durable backups",
+      "Dual writes risk drift when one store lags",
+      "Elastic indexes enforce ACID foreign keys"
     ],
-    "answerIndex": 3,
+    "answerIndex": 2,
     "explanation": "<p>Microservices are a technical solution to a <em>people coordination problem</em>. A small team pays huge complexity costs (network failures, distributed tracing, contract versioning, no shared transactions) without needing team isolation yet.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Match service boundaries to real team boundaries, don't cosplay Netflix at 6 engineers.</p>"
   },
   {
@@ -20,10 +20,10 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "Your checkout service calls a payment microservice over HTTP and hits a <strong>5-second timeout</strong>. What can your service safely conclude?",
     "options": [
-      "TCP guarantees you always know whether the remote code committed.",
-      "The payment definitely succeeded and you should mark the order Paid.",
-      "The payment definitely failed and was never charged.",
-      "The outcome is ambiguous, the request may have dropped before arriving, failed mid-way, or succeeded while the response dropped, so blind retries risk double-charging."
+      "HTAP eliminates the need for network TLS",
+      "Columnar scans never compete with writes",
+      "HTAP forces every query onto nightly batch",
+      "Mixed loads share CPU and I/O contention"
     ],
     "answerIndex": 3,
     "explanation": "<p>Network timeouts reveal <em>no</em> truth about whether the remote side executed the mutation. Safe retries require idempotency keys or explicit reconciliation (explored deeply in Chapters 8–9).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Timeout = 'unknown state', NOT 'failed'! Never blindly retry non-idempotent writes.</p>",
@@ -35,10 +35,10 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "Team A builds a Reporting service that reads <strong>directly from Team B's private PostgreSQL tables</strong> instead of calling Team B's API or consuming events. Six months later Team B renames a column and breaks production. Which core principle was violated?",
     "options": [
-      "Database-per-service encapsulation, sharing a DB turns its internal schema into a brittle, implicit public API and couples performance.",
-      "Data minimization (Datensparsamkeit).",
-      "Separation of storage and compute.",
-      "High-performance computing checkpointing."
+      "Timeout leaves commit state ambiguous",
+      "Client retries use identical TCP sockets",
+      "SQL UNIQUE constraints block HTTP POSTs",
+      "Retrying automatically refunds duplicates"
     ],
     "answerIndex": 0,
     "explanation": "<p>When two teams share a database directly, schema refactoring becomes a cross-team outage risk and Reporting's heavy queries can starve Team B's OLTP traffic.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Integrate across services via explicit versioned APIs (OpenAPI/gRPC) or event streams, not shared tables.</p>"
@@ -49,12 +49,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "A legacy database migrated to a cloud VM using <strong>network-attached virtual block storage (e.g., EBS)</strong> experiences sharp p99 tail-latency spikes during minor datacenter network blips. Why?",
     "options": [
-      "Because object storage deletes EBS blocks every 24 hours.",
-      "Because virtual disks cannot read files larger than 1 MB.",
-      "Because every 4 KiB block I/O call is secretly a remote network request exposed to network jitter and emulation overhead.",
-      "Because local RAM disables TCP congestion control."
+      "Cloud providers ban custom TLS certificates",
+      "Local laws restrict where user data resides",
+      "Single regions always cut latency globally",
+      "Residency rules replace database backups"
     ],
-    "answerIndex": 2,
+    "answerIndex": 1,
     "explanation": "<p>Traditional engines assume local disks respond without network hops. Emulating a block device over the network amplifies tail latency, one major reason cloud-native databases write batched logs/blocks directly to specialized storage layers.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Lift-and-shift onto virtual block disks inherits network failure modes on every page I/O.</p>"
   },
   {
@@ -63,12 +63,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "A team processes a 200 GB analytical dataset using a <strong>128-core distributed cluster</strong> over the network, yet a colleague's single-threaded DuckDB script on one laptop finishes 3× faster. What architectural lesson does this demonstrate?",
     "options": [
-      "DuckDB secretly uses GPUs on every laptop.",
-      "Coordination, serialization, and network-transfer overhead can easily outweigh extra CPU cores, benchmark a single-node engine first (COST).",
-      "Distributed systems are always buggy and cannot sort numbers.",
-      "Single-threaded programs never experience bugs."
+      "Spark beats DuckDB on 50 MB CSV files",
+      "Laptops support faster multi-AZ failover",
+      "One-node engines skip shuffle overhead",
+      "DuckDB requires a 10-node ZooKeeper ring"
     ],
-    "answerIndex": 1,
+    "answerIndex": 2,
     "explanation": "<p>Modern single-node hardware + vectorized engines (DuckDB, SQLite, KùzuDB) have enormous throughput. Distributing prematurely adds shuffling and coordination costs that can lose to one fast box.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always ask: <em>Does this actually exceed one big modern machine?</em></p>"
   },
   {
@@ -77,12 +77,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "Your fraud-detection team claims an <strong>HTAP database</strong> means you can finally delete your company's enterprise data warehouse. Is that true?",
     "options": [
-      "No, while HTAP helps single-app workloads needing live writes + scans, large orgs still have dozens of separate OLTP DBs and external SaaS APIs that must be joined in one warehouse.",
-      "Yes, because HTAP uses RDMA inside AWS S3.",
-      "No, HTAP cannot execute any SELECT queries.",
-      "Yes, HTAP merges every SaaS API and microservice automatically."
+      "Cloud vendors patch all app library bugs",
+      "SaaS APIs remove identity access controls",
+      "Managed DBs block SQL injection natively",
+      "Shared model still leaves app code to you"
     ],
-    "answerIndex": 0,
+    "answerIndex": 3,
     "explanation": "<p>HTAP excels when a single operational app (like real-time fraud scoring) needs hybrid access, but it doesn't solve cross-service/cross-SaaS data silos across an enterprise.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> HTAP complements warehouses; it rarely replaces them across multi-service organizations.</p>"
   },
   {
@@ -91,12 +91,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "A European user submits a valid <strong>GDPR right-to-be-forgotten</strong> deletion request. Deleting their row from PostgreSQL took 2 ms, yet why is the engineering team still NOT done?",
     "options": [
-      "Because HTTP DELETE automatically expires after 1 second.",
-      "Because GDPR bans using PostgreSQL.",
-      "Because TLS certificates embed every user's profile.",
-      "Because the user's data may also live inside immutable append-only event logs, backups, data lakes, warehouses, search indexes, and trained ML models."
+      "Distributed hops need tracing like OTel",
+      "Microservices simplify local stack traces",
+      "Single processes require Jaeger spans",
+      "Tracing replaces database ACID isolation"
     ],
-    "answerIndex": 3,
+    "answerIndex": 0,
     "explanation": "<p>Deletion ripples through every derived store and immutable log. Systems built on append-only durability (and ML models trained on raw history) face hard legal/technical tension with erasure requests.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Map your full derived-data graph <em>before</em> GDPR erasure requests arrive!</p>"
   },
   {
@@ -105,10 +105,10 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "Why does a <strong>cloud datacenter</strong> use IP/Ethernet Clos networks with VMs/TLS, whereas a <strong>scientific HPC supercomputer</strong> relies on RDMA/shared memory with torus topologies?",
     "options": [
-      "Supercomputers never need electricity or cooling.",
-      "Cloud serves mutually untrusting multitenant online services needing isolation and continuous availability, while HPC assumes high trust and co-located tightly coupled batch simulations.",
-      "Cloud networks cannot transmit more than 1 Mbps.",
-      "HPC forbids checkpointing computation to disk."
+      "Immutable logs never store personal fields",
+      "Per-user key deletion shreds old backups",
+      "Rewriting TB backups hourly is standard",
+      "GDPR exempts all append-only event logs"
     ],
     "answerIndex": 1,
     "explanation": "<p>Different failure and trust assumptions dictate completely different architectures: HPC optimizes tightly coupled low-latency math with checkpoint/restart; cloud optimizes multi-tenant security and nonstop availability.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> HPC optimizes <em>time-to-job-completion</em>; cloud optimizes <em>always-on isolation</em>.</p>"
@@ -119,12 +119,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "Your team wants to analyze raw customer support transcripts with Python NLP models and run computer vision on uploaded photos, while BI analysts want SQL revenue tables. Which architecture fits best?",
     "options": [
-      "Store everything only inside a single normalized OLTP checkout table.",
-      "Run ClickHouse exclusively for JPEG image storage.",
-      "Land raw unstructured/structured data in an object-storage data lake (for Python/Spark/ML) and curate structured SQL models into a data warehouse (for BI).",
-      "Disable ETL and let Python scripts query production checkout rows during peak traffic."
+      "HPC tunes fast links; cloud isolates",
+      "HPC prioritizes isolated tenants over speed",
+      "Cloud forbids running matrix math on GPUs",
+      "HPC disables checkpointing on long runs"
     ],
-    "answerIndex": 2,
+    "answerIndex": 0,
     "explanation": "<p>Data lakes excel at raw multimodal files and custom Python/Spark feature engineering; warehouses excel at curated SQL analytics, often fed downstream from the lake.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Raw multimodal lake upstream + curated SQL warehouse downstream covers both audiences cleanly.</p>"
   },
   {
@@ -133,12 +133,12 @@ window.QUIZ_STAGES[3] = [
     "grade": "Ch. 1 • Hard",
     "question": "A company logs every user's <strong>exact GPS coordinates and IP history indefinitely</strong> 'just in case product analytics needs it someday.' Which risk assessment reflects DDIA 2nd Edition Chapter 1?",
     "options": [
-      "Logging GPS avoids the need for SOC 2 Type 2 audits.",
-      "IP addresses never reveal approximate geographic location.",
-      "Beyond disk bills, indefinite sensitive storage carries breach liability, GDPR purpose-limitation violations, and real user-safety risks from compelled government disclosure.",
-      "Extra storage is practically free on S3, so retaining raw location history indefinitely has zero downside."
+      "Disk pricing is the sole retention cost",
+      "Breach, fine, and subpoena risks scale up",
+      "Backups automatically redact IP addresses",
+      "Logs expire legally after seven business days"
     ],
-    "answerIndex": 2,
+    "answerIndex": 1,
     "explanation": "<p>Storage cost isn't just $/GB, it includes legal/regulatory exposure, breach fallout, and compelling-process risks where location/IP logs can expose sensitive user activities.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Price data retention with <em>risk + liability</em>, not just S3 $/GB-month.</p>"
   },
   {

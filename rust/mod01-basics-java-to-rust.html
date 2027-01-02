@@ -65,7 +65,7 @@
           <tr><td><code>class UserId { long id; }</code></td><td><code>struct UserId(u64);</code></td><td>Zero-cost newtype (8 B, no heap header)</td></tr>
           <tr><td><code>Optional&lt;Ref&gt;</code></td><td><code>Option&lt;&amp;T&gt;</code></td><td>Null-pointer niche: still 8 bytes!</td></tr>
         </table>
-        <pre><code>cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+        <pre><code>cd comprehensive-rust
 cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci
 cargo test --manifest-path exercises/Cargo.toml -p day1_collatz
 cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays
@@ -74,7 +74,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
       `
     };
   </script>
-  <script src="data/study_guide.js?v=3"></script>
+  <script src="data/study_guide.js?v=4"></script>
   <script src="data/stage1.js?v=3"></script>
   <script src="data/stage2.js?v=3"></script>
   <script src="data/stage3.js?v=3"></script>

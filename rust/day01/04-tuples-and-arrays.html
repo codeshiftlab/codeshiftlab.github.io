@@ -48,6 +48,7 @@
         <a class="toc-item" href="#sec-2"><span class="toc-sec">&sect;2</span><span>Tuples, Unit Type () &amp; Turbofish</span></a>
         <a class="toc-item" href="#sec-3"><span class="toc-sec">&sect;3</span><span>Iterating Over Arrays</span></a>
         <a class="toc-item" href="#sec-4"><span class="toc-sec">&sect;4</span><span>Pattern Destructuring (.. &amp; @ ..)</span></a>
+        <a class="toc-item" href="#sec-5"><span class="toc-sec">&sect;5</span><span>Key Takeaways &amp; Best Practices</span></a>
         <a class="toc-item" href="#lab"><span class="toc-sec amber">Lab</span><span>Matrix Transpose (day1_nested_arrays)</span></a>
         <a class="toc-item" href="#exercises"><span class="toc-sec amber">Ex.</span><span>8 Graded Exercises</span></a>
       </div>
@@ -59,7 +60,7 @@
         <h2>1. Arrays (<code>[T; N]</code>) &amp; Stack Memory Layout</h2>
         <span class="sec-num">&sect;1</span>
       </div>
-      <div class="plain-anchor"><strong>In plain English:</strong> Unlike Java where <code>byte[]</code> is a reference pointing to a heap object with a header and length field, a Rust array <code>[i8; 5]</code> sits <strong>flat right inside the stack frame (5 bytes total, zero indirection!)</strong>. Its length <code>N</code> is part of its compile-time type.</div>
+      <div class="plain-anchor"><strong>In plain English:</strong> Unlike Java where <code>byte[]</code> is a reference pointing to a heap object with a header and length field, a Rust array <code>[i8; 5]</code> sits <strong>flat right inside the stack frame (5 bytes total, zero indirection!)</strong>. Its length <code>N</code> is part of its compile-time type.<br><br><em>Deep Dive:</em> This "stack inline" storage is why fixed arrays have zero heap allocation overhead and predictable memory layout - a key Rust advantage for systems programming.</div>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 680 186" width="100%" role="img" aria-label="Memory layout comparison: Java byte array with stack reference pointing to heap object header plus length plus elements versus Rust [i8; 5] stored inline on the stack in 5 bytes">
@@ -130,6 +131,7 @@ first = 0, last = 0</div>
         <li><strong>Length is part of the type:</strong> <code>[u8; 3]</code> and <code>[u8; 4]</code> are completely distinct types and cannot be swapped.</li>
         <li><strong>Fixed size (no push/pop):</strong> Use <code>Vec&lt;T&gt;</code> whenever the collection needs to grow or shrink dynamically.</li>
         <li><strong>Indexing requires <code>usize</code>:</strong> Constant out-of-bounds indices like <code>a[10]</code> fail at <strong>compile time</strong>; dynamic out-of-bounds indices safely <strong>panic</strong> at runtime (no C buffer-overflow UB). In release builds, LLVM eliminates bounds checks inside loops whenever safety is provable.</li>
+        <li><strong>Zero-cost abstractions:</strong> Arrays provide direct memory access with no wrapper overhead - perfect for performance-critical code.</li>
       </ul>
     </article>
 
@@ -175,7 +177,7 @@ Unit value: ()</div>
         </div>
       </div>
 
-      <p>The 0-element tuple <code>()</code> is a <strong>Zero-Sized Type (ZST)</strong> taking exactly <strong>0 bytes</strong> in memory and having only one possible value (<code>()</code>). Notice <code>::&lt;()&gt;</code>: the <strong>turbofish</strong> syntax specifies a generic type argument explicitly when Rust cannot infer it from function parameters.</p>
+      <p>The 0-element tuple <code>()</code> is a <strong>Zero-Sized Type (ZST)</strong> taking exactly <strong>0 bytes</strong> in memory and having only one possible value (<code>()</code>). Notice <code>::&lt;()&gt;</code>: the <strong>turbofish</strong> syntax specifies a generic type argument explicitly when Rust cannot infer it from function parameters.<br><br><strong>When to use tuples:</strong> Use them for temporary grouping, returning multiple values, or when you need compile-time guarantees about value count. For named fields, consider a <code>struct</code> instead.</p>
     </article>
 
     <!-- Section 3 -->
@@ -210,7 +212,7 @@ primes[3] = 7
 primes[4] = 11</div>
       </div>
 
-      <div class="callout-note"><strong>Why can't you use <code>for x in tuple</code>?</strong> Tuple elements can have different types, whereas a <code>for</code> loop body needs a single uniform type for <code>x</code>.</div>
+      <div class="callout-note"><strong>Why can't you use <code>for x in tuple</code>?</strong> Tuple elements can have different types, whereas a <code>for</code> loop body needs a single uniform type for <code>x</code>. To iterate, convert to an array or use pattern destructuring to extract values individually.</div>
     </article>
 
     <!-- Section 4 -->
@@ -219,7 +221,14 @@ primes[4] = 11</div>
         <h2>4. Pattern Destructuring (<code>_</code>, <code>..</code>, <code>tail @ ..</code>)</h2>
         <span class="sec-num">&sect;4</span>
       </div>
-      <p>Unpack tuples and arrays directly into named variables in a single <code>let</code> statement:</p>
+      <p>Unpack tuples and arrays directly into named variables in a single <code>let</code> statement:<br><br><strong>Common destructuring patterns:</strong>
+      <ul>
+        <li><code>let (x, y) = pair;</code> - Unpack tuple into individual variables</li>
+        <li><code>let (first, _, last) = triple;</code> - Ignore middle elements with <code>_</code></li>
+        <li><code>let (head, ..) = long_tuple;</code> - Ignore remaining elements with <code>..</code></li>
+        <li><code>let [head, tail @ ..] = array;</code> - Bind remaining elements to <code>tail</code></li>
+      </ul>
+</p>
 
       <div class="svg-wrap">
         <svg viewBox="0 0 680 124" width="100%" role="img" aria-label="Array destructuring let [head, second, tail @ ..] = [1, 2, 3, 4, 5] binding head to 1, second to 2, and tail to [3, 4, 5]">
@@ -283,6 +292,36 @@ start=1, end=5</div>
           <button type="button" class="sc-q" data-sc="sc-4"><span><strong>4.</strong> What does <code>..</code> do vs. <code>tail @ ..</code> in destructuring?</span><span>+</span></button>
           <div class="sc-a" id="sc-4">Bare <code>..</code> ignores the remaining items; <code>tail @ ..</code> binds the remaining elements to <code>tail</code>.</div>
         </div>
+      </div>
+    </article>
+
+    <!-- Key Takeaways -->
+    <article class="section-card" id="sec-5">
+      <div class="section-head">
+        <h2>5. Key Takeaways &amp; Best Practices</h2>
+        <span class="sec-num">&sect;5</span>
+      </div>
+      <div class="callout-note">
+        <strong>When to Use What:</strong>
+        <ul>
+          <li><strong>Arrays <code>[T; N]</code>:</strong> Use for small, fixed-size collections on the stack. Ideal for performance-critical code where heap allocation overhead matters.</li>
+          <li><strong>Tuples <code>(T1, T2, ...)</code>:</strong> Use for grouping heterogeneous values temporarily or returning multiple values from functions.</li>
+          <li><strong><code>Vec&lt;T&gt;</code>:</strong> Use when you need dynamic sizing, push/pop operations, or heap allocation.</li>
+          <li><strong><code>struct</code>:</strong> Use when you want named fields and semantic meaning for your data structure.</li>
+          <li><strong><code>Copy</code auto-rule:</strong> Arrays/tuples auto-implement <code>Copy</code> if all elements are <code>Copy</code>. Custom types need explicit <code>#[derive(Copy, Clone)]</code>.</li>
+          <li><strong><code>..</code vs <code>tail @ ..</code>:</strong> Use <code>..</code> to discard remaining elements; use <code>name @ ..</code> to bind them for later use.</li>
+        </ul>
+      </div>
+
+      <div class="callout-note">
+        <strong>Common Pitfalls to Avoid:</strong>
+        <ul>
+          <li><strong>Array length in type:</strong> <code>[u8; 3]</code> and <code>[u8; 4]</code> are completely different types - no automatic conversion</li>
+          <li><strong><code>usize</code indexing:</strong> Rust rejects <code>a[i32]</code> - always use <code>usize</code> for array indexing</li>
+          <li><strong>Debug formatting:</strong> Arrays implement <code>Debug</code> (use <code>{:?}</code>), not <code>Display</code> (use <code>{}</code>)</li>
+          <li><strong>Heap vs stack:</strong> Arrays are stack-allocated; use <code>Vec</code> when you need heap allocation and dynamic sizing</li>
+          <li><strong>Copy semantics:</strong> Passing arrays to functions duplicates the data (if <code>Copy</code>), while passing slices borrows without copying</li>
+        </ul>
       </div>
     </article>
 
@@ -376,7 +415,7 @@ fn main() {
             <span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span>
             <button type="button" class="copy-btn">Copy</button>
           </div>
-          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+          <pre><code data-lang="bash">cd comprehensive-rust
 cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pre>
         </div>
       </div>
@@ -398,7 +437,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pr
           <button type="button" class="ex-opt" data-ex="1" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span>16 bytes (fat pointer)</span></button>
           <button type="button" class="ex-opt" data-ex="1" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>24 bytes (ptr, len, cap)</span></button>
         </div>
-        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Fixed arrays sit flat in the stack frame with no pointer indirection or heap header: <code>5 * 1 byte = 5 bytes</code>.</p></div>
+        <div class="ex-sol" id="sol-1"><p><strong>Correct answer: (B)</strong></p><p>Fixed arrays sit flat in the stack frame with no pointer indirection or heap header: <code>5 * 1 byte = 5 bytes</code>.</p><p><em>Why the others are wrong:</em> (A) That's how Java arrays work (heap allocation with header). (C) That's a slice pointer (pointer + length). (D) That's a <code>Vec</code> pointer (pointer + length + capacity).</p></div>
       </div>
 
       <div class="ex-card">
@@ -410,7 +449,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pr
           <button type="button" class="ex-opt" data-ex="2" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span>No; length is part of the type.</span></button>
           <button type="button" class="ex-opt" data-ex="2" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Compiles, then panics at runtime.</span></button>
         </div>
-        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p><code>[u8; 3]</code> and <code>[u8; 4]</code> are distinct compile-time types. Pass a slice <code>&amp;[u8]</code> (Topic 1.5) when a function should accept any length.</p></div>
+        <div class="ex-sol" id="sol-2"><p><strong>Correct answer: (C)</strong></p><p><code>[u8; 3]</code> and <code>[u8; 4]</code> are distinct compile-time types. Pass a slice <code>&amp;[u8]</code> (Topic 1.5) when a function should accept any length.</p><p><em>Why the others are wrong:</em> (A, B) Rust does no automatic coercion between array types of different sizes. (D) It fails at compile time, not runtime.</p></div>
       </div>
 
       <div class="ex-card">
@@ -422,7 +461,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pr
           <button type="button" class="ex-opt" data-ex="3" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span>Both return <code>0</code> safely.</span></button>
           <button type="button" class="ex-opt" data-ex="3" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span>Constant panics; dynamic fails compile.</span></button>
         </div>
-        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Rust catches constant out-of-bounds indices at compile time and inserts runtime bounds checks for dynamic indices so out-of-bounds access panics safely.</p></div>
+        <div class="ex-sol" id="sol-3"><p><strong>Correct answer: (A)</strong></p><p>Rust catches constant out-of-bounds indices at compile time and inserts runtime bounds checks for dynamic indices so out-of-bounds access panics safely.</p><p><em>Why the others are wrong:</em> (B) Rust guarantees bounds safety - no undefined behavior. (C) Rust doesn't silently return defaults. (D) It's the opposite: constant fails compile, dynamic panics.</p></div>
       </div>
 
       <div class="ex-card">
@@ -434,7 +473,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pr
           <button type="button" class="ex-opt" data-ex="4" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span><code>{:?}</code> converts the array to a <code>Vec</code>.</span></button>
           <button type="button" class="ex-opt" data-ex="4" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Arrays implement <code>Debug</code>, not <code>Display</code>.</span></button>
         </div>
-        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>{}</code> uses the human-facing <code>Display</code> trait, which arrays and tuples skip. <code>{:?}</code> uses <code>Debug</code> (and <code>{:#?}</code> pretty-prints across lines).</p></div>
+        <div class="ex-sol" id="sol-4"><p><strong>Correct answer: (D)</strong></p><p><code>{}</code> uses the human-facing <code>Display</code> trait, which arrays and tuples skip. <code>{:?}</code> uses <code>Debug</code> (and <code>{:#?}</code> pretty-prints across lines).</p><p><em>Why the others are wrong:</em> (A) <code>{}</code> works on many types, not just strings. (B) Debug mode works fine with <code>{:?}</code>. (C) No conversion happens - <code>{:?}</code> uses the existing <code>Debug</code> implementation.</p></div>
       </div>
 
       <div class="ex-card">
@@ -446,7 +485,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pr
           <button type="button" class="ex-opt" data-ex="5" data-oi="2" data-ans="0"><span class="ex-letter">C</span><span><code>4</code> bytes</span></button>
           <button type="button" class="ex-opt" data-ex="5" data-oi="3" data-ans="0"><span class="ex-letter">D</span><span><code>8</code> bytes</span></button>
         </div>
-        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>The unit type <code>()</code> is a Zero-Sized Type occupying 0 bytes at runtime.</p></div>
+        <div class="ex-sol" id="sol-5"><p><strong>Correct answer: (A)</strong></p><p>The unit type <code>()</code> is a Zero-Sized Type occupying 0 bytes at runtime.</p><p><em>Why the others are wrong:</em> (B) <code>bool</code> is 1 byte. (C) <code>char</code> and <code>i32</code> are 4 bytes. (D) <code>f64</code> is 8 bytes.</p></div>
       </div>
 
       <div class="ex-card">
@@ -458,7 +497,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pr
           <button type="button" class="ex-opt" data-ex="6" data-oi="2" data-ans="2"><span class="ex-letter">C</span><span><code>(index: usize, &amp;item)</code></span></button>
           <button type="button" class="ex-opt" data-ex="6" data-oi="3" data-ans="2"><span class="ex-letter">D</span><span>Only the index as <code>usize</code></span></button>
         </div>
-        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>.iter()</code> borrows each element as <code>&amp;item</code> without copying, and <code>.enumerate()</code> wraps it with its zero-based <code>usize</code> index.</p></div>
+        <div class="ex-sol" id="sol-6"><p><strong>Correct answer: (C)</strong></p><p><code>.iter()</code> borrows each element as <code>&amp;item</code> without copying, and <code>.enumerate()</code> wraps it with its zero-based <code>usize</code> index.</p><p><em>Why the others are wrong:</em> (A) <code>.iter()</code> borrows, doesn't copy. (B) <code>.iter()</code> gives immutable references, not mutable. (D) <code>.enumerate()</code> returns a tuple with both index and item.</p></div>
       </div>
 
       <div class="ex-card">
@@ -470,7 +509,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pr
           <button type="button" class="ex-opt" data-ex="7" data-oi="2" data-ans="1"><span class="ex-letter">C</span><span><code>[10]</code> and <code>[50]</code></span></button>
           <button type="button" class="ex-opt" data-ex="7" data-oi="3" data-ans="1"><span class="ex-letter">D</span><span>Compile error (middle missing)</span></button>
         </div>
-        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Bare <code>..</code> skips any number of middle elements cleanly, binding <code>start = 10</code> and <code>end = 50</code>.</p></div>
+        <div class="ex-sol" id="sol-7"><p><strong>Correct answer: (B)</strong></p><p>Bare <code>..</code> skips any number of middle elements cleanly, binding <code>start = 10</code> and <code>end = 50</code>.</p><p><em>Why the others are wrong:</em> (A) That's what <code>let [start, tail @ ..]</code> would do. (C) <code>start</code> and <code>end</code> are the individual values, not single-element arrays. (D) Rust allows multiple elements with <code>..</code> in the middle.</p></div>
       </div>
 
       <div class="ex-card">
@@ -482,7 +521,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pr
           <button type="button" class="ex-opt" data-ex="8" data-oi="2" data-ans="3"><span class="ex-letter">C</span><span>Arrays skip Rust ownership rules.</span></button>
           <button type="button" class="ex-opt" data-ex="8" data-oi="3" data-ans="3"><span class="ex-letter">D</span><span>Structs must opt in to <code>Copy</code>.</span></button>
         </div>
-        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Arrays and tuples auto-implement <code>Copy</code> if all elements are <code>Copy</code>. Custom structs/enums must explicitly write <code>#[derive(Copy, Clone)]</code>.</p></div>
+        <div class="ex-sol" id="sol-8"><p><strong>Correct answer: (D)</strong></p><p>Arrays and tuples auto-implement <code>Copy</code> if all elements are <code>Copy</code>. Custom structs/enums must explicitly write <code>#[derive(Copy, Clone)]</code>.</p><p><em>Why the others are wrong:</em> (A) Arrays are stack-allocated, not heap with GC. (B) Structs can definitely be stored on the stack. (C) Arrays follow all ownership rules - they just auto-implement <code>Copy</code>.</p></div>
       </div>
     </section>
 

@@ -6,10 +6,10 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "Why do large companies stop letting BI analysts run heavy queries straight against production <strong>OLTP</strong> databases even when SQL handles both query types?",
     "options": [
-      "SQL cannot compute SUM or COUNT in OLTP engines.",
-      "Analytical scans hurt end-user latency, data spans siloed OLTP databases, schemas differ from BI needs, and networks restrict PII access.",
-      "BI tools cannot connect over TCP/IP.",
-      "OLTP databases refuse to store more than 10 GB of rows."
+      "OLTP SQL engines cannot run SUM or COUNT",
+      "Heavy scans hurt latency and mix PII silos",
+      "BI tools cannot connect over TCP/IP sockets",
+      "OLTP stores cap tables strictly at 10 GB"
     ],
     "answerIndex": 1,
     "explanation": "<p>The split is driven by performance isolation, combining siloed services into one queryable place, storage/schema optimization, and security boundaries.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Four reasons to separate OLTP &amp; OLAP: <em>silos, schemas, performance, security.</em></p>"
@@ -20,12 +20,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "Why is a <strong>cloud-hosted database</strong> often <em>more cost-effective</em> for interactive analytics than for a steady 24/7 OLTP workload?",
     "options": [
-      "Cloud providers charge nothing for analytical storage.",
-      "OLTP workloads cannot run inside virtual machines.",
-      "Self-hosted servers cannot run SQL aggregations.",
-      "Interactive OLAP is bursty, massive parallel compute runs briefly then sits idle, so elasticity avoids paying for peak idle capacity."
+      "Deletes both the DB row and cache entry",
+      "Moves OLTP data into a columnar Parquet file",
+      "Stores two competing sources of truth",
+      "Forces Redis to become an ACID database"
     ],
-    "answerIndex": 3,
+    "answerIndex": 2,
     "explanation": "<p>Steady, predictable loads let you run owned/reserved hardware near high utilization cheaply; variable/spiky loads reward elastic cloud scaling.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Predictable flat load → self-host can win on price. Spiky bursty load → cloud elasticity shines.</p>"
   },
   {
@@ -34,10 +34,10 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "Which statement accurately captures a <strong>major operational downside</strong> of adopting a managed proprietary cloud service over self-hosting?",
     "options": [
-      "Managed services always require manual RAID disk replacement by the customer.",
-      "Cloud providers prevent horizontal scaling.",
-      "You cannot use HTTPS encryption with cloud APIs.",
-      "You lose low-level OS/internal visibility during outages or perf bugs and face vendor lock-in when APIs are non-standard."
+      "OLTP rows use wider disk columns than OLAP",
+      "OLAP only reads one primary key per query",
+      "B-trees cannot store integer timestamp keys",
+      "OLTP fetches few rows; OLAP scans columns"
     ],
     "answerIndex": 3,
     "explanation": "<p>Outsourcing ops trades control for convenience: black-box debugging, forced deprecations, outages outside your control, and switching costs when APIs diverge.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Open/standard APIs (e.g., S3-compatible, Postgres-compatible) reduce, but never eliminate, vendor lock-in.</p>"
@@ -48,12 +48,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "Why do cloud-native databases typically treat <strong>local VM SSDs</strong> as ephemeral caches rather than primary durable storage?",
     "options": [
-      "Local SSDs cannot store binary data.",
-      "Operating systems automatically wipe local SSDs every hour.",
-      "Because if a VM crashes or is resized onto different physical hardware, its attached local disk becomes inaccessible.",
-      "Local SSDs are slower than network object storage."
+      "Compute and storage scale independently",
+      "Cloud storage deletes untouched files weekly",
+      "Separating tiers removes all network latency",
+      "Shared disks prevent any query concurrency"
     ],
-    "answerIndex": 2,
+    "answerIndex": 0,
     "explanation": "<p>In the cloud, compute instances come and go. Durability lives in a separate storage layer (such as S3 or a dedicated log store), decoupling compute scaling from data survival.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Disaggregated cloud-native design assumes any compute VM can vanish at any moment.</p>"
   },
   {
@@ -62,10 +62,10 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "Which risk is introduced when a cloud-native database is <strong>multitenant</strong> (multiple customers sharing hardware)?",
     "options": [
-      "Object storage stops supporting Parquet files.",
-      "One tenant's workload burst or vulnerability can impact another tenant's performance (noisy neighbor) or data isolation if poorly engineered.",
-      "Customers can no longer use SQL queries.",
-      "Backups are automatically disabled."
+      "Distributed clusters use cheaper network hops",
+      "Coordination taxes can beat one fast thread",
+      "Single-threaded apps never run out of RAM",
+      "Network sockets beat L1 CPU cache latency"
     ],
     "answerIndex": 1,
     "explanation": "<p>Multitenancy boosts hardware efficiency and lowers cost, but requires careful quotas, fair scheduling, encryption, and tenant isolation boundaries.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Always evaluate noisy-neighbor protection and security isolation in multitenant SaaS DBs.</p>"
@@ -76,12 +76,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "How does the <strong>real-time / product analytics</strong> category (ClickHouse, Pinot, Druid) differ from traditional batch OLAP warehouses?",
     "options": [
-      "It ingests events in real time and serves low-latency analytical queries directly to end-user-facing product features.",
-      "It stores only single-user mobile preferences.",
-      "It cannot run in the cloud.",
-      "It forbids aggregations like COUNT or AVG."
+      "It always finishes in under one millisecond",
+      "TCP automatically reverses uncommitted writes",
+      "Server might have committed before dropping",
+      "Databases ignore retries on new connections"
     ],
-    "answerIndex": 0,
+    "answerIndex": 2,
     "explanation": "<p>Traditional warehouses prioritize batch throughput for internal BI; product-analytics engines optimize ingestion freshness and sub-second interactive latency for external users.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Customer-facing live analytics charts → Pinot / Druid / ClickHouse.</p>"
   },
   {
@@ -90,12 +90,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "Which legal/business reason forces an otherwise small global app to run a <strong>geographically distributed</strong> architecture?",
     "options": [
-      "HTTP/2 only works inside Europe.",
-      "Data residency laws mandating that personal, medical, or financial records stay stored and processed inside specific jurisdictions.",
-      "Passkeys require at least 10 continents.",
-      "Single-node CPUs cannot parse UTF-8."
+      "Self-hosted servers never suffer disk failure",
+      "Self-hosting blocks using open-source SQL",
+      "Cloud removes all app-level security duties",
+      "Cloud cuts ops toil; raises variable cost"
     ],
-    "answerIndex": 1,
+    "answerIndex": 3,
     "explanation": "<p>Even when traffic easily fits on one server, data residency regulations require pinning user data geographically to compliant regions.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Not all distribution is about scale, latency, HA, residency, and even carbon-aware scheduling count!</p>"
   },
   {
@@ -104,12 +104,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "How does <strong>capacity planning</strong> change when a team shifts from self-hosted servers to metered cloud services?",
     "options": [
-      "It disappears completely because cloud resources are infinite and free.",
-      "Engineers never need to monitor CPU or query latency again.",
-      "It shifts into financial planning / cost optimization and tracking service quotas and concurrency limits.",
-      "You only need to buy physical RAM once a year."
+      "Extra deploys add RPC and ops overhead",
+      "Microservices eliminate all network calls",
+      "Monoliths cannot connect to Postgres stores",
+      "Microservices forbid relational SQL schemas"
     ],
-    "answerIndex": 2,
+    "answerIndex": 0,
     "explanation": "<p>Metered billing replaces buying disks ahead of time with continuous FinOps cost discipline, and hidden cloud quotas can still outage your system if ignored.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Cloud removes disk-rack chores, NOT operations or quota planning!</p>"
   },
   {
@@ -118,12 +118,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "What is the primary limitation of calling a <strong>serverless (FaaS)</strong> function for long-running, latency-sensitive data workloads?",
     "options": [
-      "Execution time limits, restricted runtime environments, and cold-start latency on first invocation.",
-      "Functions are permanently locked to one single physical CPU forever.",
-      "Serverless platforms prohibit metered billing.",
-      "Functions cannot make outbound HTTPS calls."
+      "FaaS handles long GPU jobs with zero cold lag",
+      "FaaS fits bursty jobs; hits cold-start limits",
+      "FaaS requires dedicated bare-metal rack wires",
+      "FaaS eliminates all per-invocation API billing"
     ],
-    "answerIndex": 0,
+    "answerIndex": 1,
     "explanation": "<p>FaaS trades direct server control for autoscaling and pay-per-execution billing, introducing cold starts, max runtime caps, and ephemeral execution hosts.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Great for bursty event glue; watch out for cold starts and timeout caps.</p>"
   },
   {
@@ -132,12 +132,12 @@ window.QUIZ_STAGES[2] = [
     "grade": "Ch. 1 • Medium",
     "question": "Which statement best describes the relationship between <strong>a database tool</strong> and <strong>system-of-record vs. derived-data</strong> roles?",
     "options": [
-      "Kafka can never store authoritative events.",
-      "Derived data systems are never redundant.",
-      "The classification depends on how your application uses the store, not on the database product itself.",
-      "PostgreSQL can only ever be a system of record; it can never hold derived data."
+      "Primary deletes miss logs and indexes",
+      "Disk space automatically erases old backups",
+      "GDPR allows keeping unmasked PII forever",
+      "Search indexes cannot delete indexed entries"
     ],
-    "answerIndex": 2,
+    "answerIndex": 0,
     "explanation": "<p>A single technology (e.g., Postgres, Redis, or a log) can act as source of truth in one design and as a rebuildable derived view in another. Clarity comes from documenting data flow ownership.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Document which arrow flows from where, ambiguity about source of truth breeds bugs.</p>"
   },
   {

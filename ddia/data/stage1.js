@@ -6,12 +6,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "What distinguishes a <strong>data-intensive</strong> application from a <strong>compute-intensive</strong> application?",
     "options": [
-      "It runs only on supercomputers with RDMA interconnects.",
-      "The primary bottleneck is storing, moving, mutating, and keeping data consistent under load and failure rather than raw CPU math.",
-      "It never exposes an HTTP API to external clients.",
-      "It avoids using databases, caches, or indexes altogether."
+      "Bottleneck is storing, moving, and syncing data",
+      "Runs exclusively on RDMA supercomputer clusters",
+      "Never exposes HTTP APIs to external end users",
+      "Avoids databases, caches, and search indexes"
     ],
-    "answerIndex": 1,
+    "answerIndex": 0,
     "explanation": "<p>Data-intensive apps focus on volume, complexity, change rate, concurrency, and reliability of data across databases, caches, indexes, streams, and batch pipelines.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Most web/SaaS backends are data-intensive; weather simulations and fluid dynamics are compute-intensive.</p>"
   },
   {
@@ -20,12 +20,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "Which read pattern most clearly characterizes an <strong>OLTP (operational)</strong> database workload?",
     "options": [
-      "Full-table scans computing monthly sums across billions of rows.",
-      "Nightly batch training of deep neural networks on raw images.",
-      "Ad-hoc exploratory SQL written interactively by business executives.",
-      "Many small, low-latency point lookups fetching individual records by key."
+      "Full-table scans summing billions of old rows",
+      "Many small low-latency point lookups by key",
+      "Ad-hoc exploratory SQL run by BI executives",
+      "Nightly batch training of large neural models"
     ],
-    "answerIndex": 3,
+    "answerIndex": 1,
     "explanation": "<p>OLTP systems serve interactive applications with high volumes of small, key-based reads and single-record mutations, representing the latest current state.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Point queries + current state = OLTP. Huge scans + historical aggregates = OLAP.</p>"
   },
   {
@@ -34,12 +34,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "In DDIA 2nd Edition terminology, what defines a <strong>system of record</strong> (source of truth)?",
     "options": [
-      "Any database that supports columnar compression.",
-      "The authoritative store where new data is written first, winning by definition in any discrepancy.",
-      "Any Redis instance deployed in front of PostgreSQL.",
-      "A read-only BI dashboard updated once every morning."
+      "Any database using columnar disk compression",
+      "Any Redis cache sitting in front of Postgres",
+      "Authoritative store written first for facts",
+      "A read-only BI dashboard updated each morning"
     ],
-    "answerIndex": 1,
+    "answerIndex": 2,
     "explanation": "<p>A system of record holds the canonical version of each fact (typically normalized). All other copies, caches, search indexes, warehouses, are derived data systems.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Ask: <em>If this store disappears, can I rebuild it?</em> No = system of record.</p>"
   },
   {
@@ -48,10 +48,10 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "Which of the following is an example of <strong>derived data</strong>?",
     "options": [
-      "The primary orders table receiving customer checkouts.",
-      "The authoritative user-credentials table written at signup.",
-      "An immutable legal audit table with no upstream copy.",
-      "An Elasticsearch index populated from PostgreSQL to accelerate keyword search."
+      "Primary orders table storing customer checkouts",
+      "Authoritative user credentials row at signup",
+      "Immutable legal audit table with no upstream",
+      "Search index built from Postgres rows"
     ],
     "answerIndex": 3,
     "explanation": "<p>Derived data is computed or transformed from a system of record to optimize specific read patterns. If the search index is wiped, you can rebuild it from PostgreSQL.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Caches, secondary indexes, materialized views, warehouses, and ML models are all derived data.</p>"
@@ -62,10 +62,10 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "What is the key difference between <strong>ETL</strong> and <strong>ELT</strong>?",
     "options": [
-      "ETL transforms data before loading into the warehouse; ELT loads raw data first and transforms it inside the analytical platform.",
-      "ETL is for OLTP databases; ELT is only for mobile caches.",
-      "ETL works only with SaaS APIs; ELT works only with spreadsheets.",
-      "ELT disables all SQL queries permanently."
+      "ELT loads raw first, transforms in DB",
+      "ETL runs on OLTP; ELT runs on mobile caches",
+      "ETL reads SaaS APIs; ELT reads spreadsheets",
+      "ELT disables all SQL queries permanently"
     ],
     "answerIndex": 0,
     "explanation": "<p>Swapping Transform and Load preserves raw source records inside the warehouse/lake so downstream consumers can re-transform them as requirements evolve.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> ELT pairs naturally with the sushi principle: keep raw data intact.</p>"
@@ -76,12 +76,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "How does a <strong>data lake</strong> primarily differ from a traditional <strong>data warehouse</strong>?",
     "options": [
-      "A data lake supports only single-row key-value lookups.",
-      "A data lake prevents any machine learning workloads.",
-      "A data lake stores raw files (Parquet, Avro, images, text, logs) without enforcing one relational schema upfront.",
-      "A data lake must run on an organization's own physical servers."
+      "Supports only single-row key-value lookups",
+      "Stores raw files without upfront schema",
+      "Blocks all machine learning training jobs",
+      "Must run on self-owned bare-metal servers"
     ],
-    "answerIndex": 2,
+    "answerIndex": 1,
     "explanation": "<p>Data warehouses enforce structured relational schemas ideal for SQL/BI. Data lakes hold diverse raw files cheaply on object storage, great for Python/Spark, NLP, vision, and feature engineering.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Warehouse = structured SQL/BI. Lake = flexible raw files &amp; ML/data science.</p>"
   },
   {
@@ -90,12 +90,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "What does <strong>reverse ETL</strong> refer to?",
     "options": [
-      "Feeding analytical outputs (such as ML scores or recommendations) back into operational systems.",
-      "Deleting old backups from Amazon S3.",
-      "Turning off distributed tracing in production.",
-      "Converting an OLTP service into a spreadsheet."
+      "Disabling distributed tracing in production",
+      "Deleting expired backup archives from S3",
+      "Syncing analytics back to live OLTP apps",
+      "Turning an OLTP service into a spreadsheet"
     ],
-    "answerIndex": 0,
+    "answerIndex": 2,
     "explanation": "<p>Analytical systems aren't always dead ends, reverse ETL delivers computed insights, risk scores, or trained ML model predictions back to live user-facing backends.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> ETL: OLTP → Analytics. Reverse ETL: Analytics → OLTP.</p>"
   },
   {
@@ -104,12 +104,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "Which pair correctly matches a <strong>cloud-native OLTP</strong> and a <strong>cloud-native OLAP</strong> database?",
     "options": [
-      "Amazon Aurora (or Spanner) and Snowflake (or BigQuery)",
-      "Excel and CSV files",
-      "MySQL on a bare-metal rack and Teradata",
-      "SQLite and DuckDB"
+      "Local SQLite and DuckDB files",
+      "Microsoft Excel and raw CSV",
+      "Bare-metal MySQL and Teradata",
+      "Amazon Aurora and Snowflake"
     ],
-    "answerIndex": 0,
+    "answerIndex": 3,
     "explanation": "<p>Aurora, Azure SQL Hyperscale, and Spanner re-architect OLTP for cloud-native storage/fault tolerance; Snowflake and BigQuery re-architect OLAP on disaggregated object storage.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Cloud-native means designed <em>from the ground up</em> for cloud services, not merely running a legacy binary inside a VM.</p>"
   },
   {
@@ -118,12 +118,12 @@ window.QUIZ_STAGES[1] = [
     "grade": "Ch. 1 • Easy",
     "question": "What does <strong>data minimization</strong> (<em>Datensparsamkeit</em>) advise engineers to do?",
     "options": [
-      "Compress JSON payloads using Base64 before saving them to disk.",
-      "Store every event log forever in case an analyst someday asks a question.",
-      "Collect and retain personal data only for a specific explicit purpose, deleting it once no longer needed.",
-      "Replicate user PII to every microservice database for faster joins."
+      "Collect only needed PII and delete on expiry",
+      "Keep every event log forever for future queries",
+      "Base64-encode JSON payloads before disk write",
+      "Copy user PII into every microservice DB"
     ],
-    "answerIndex": 2,
+    "answerIndex": 0,
     "explanation": "<p>Speculative hoarding creates breach liability, fines, and user-safety risks. Data minimization aligns engineering choices with GDPR and lower long-term risk.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Uncollected data can never be leaked, subpoenaed, or breached.</p>"
   },
   {
@@ -134,8 +134,8 @@ window.QUIZ_STAGES[1] = [
     "options": [
       "Manual QA tester",
       "Data engineer",
-      "Hardware silicon fabricator",
-      "Frontend UI designer"
+      "Silicon designer",
+      "UI graphic artist"
     ],
     "answerIndex": 1,
     "explanation": "<p>Data engineers maintain data infrastructure and pipelines integrating OLTP and OLAP; analytics engineers focus on modeling and transforming datasets for BI/ML consumers.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Data engineer = plumbing/infra. Analytics engineer = clean business models &amp; metrics.</p>"

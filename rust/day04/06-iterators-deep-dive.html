@@ -416,7 +416,7 @@ signed:   [-15, 8, -4, 11]</div>
         <p style="font-size:0.94rem;"><strong>Why empty <code>values</code> never loops forever:</strong> <code>a</code> (<code>values.iter()</code>) returns <code>None</code> immediately on the first call to <code>zip::next()</code>, short-circuiting before <code>b</code> can spin (and <code>Cycle</code> itself also returns <code>None</code> on an empty slice).</p>
         <div class="code-block" style="margin-bottom:0;">
           <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Verified Cargo tests &middot; day4_iterator_chaining (4 unit + 1 doc test)</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="bash">cargo test --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day4_iterator_chaining</code></pre>
+          <pre><code data-lang="bash">cargo test --manifest-path comprehensive-rust/exercises/Cargo.toml -p day4_iterator_chaining</code></pre>
           <div class="code-output">running 4 tests
 test tests::test_empty_and_single_element ... ok
 test tests::test_larger_and_wrapping_offsets ... ok

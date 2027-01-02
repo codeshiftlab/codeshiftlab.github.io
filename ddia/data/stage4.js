@@ -6,12 +6,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "You design a cloud-native database directly on <strong>Amazon S3</strong>. Why can't you simply write every 200-byte user profile update as its own separate S3 object put?",
     "options": [
-      "S3 objects automatically expire after 60 seconds.",
-      "S3 runs exclusively inside client web browsers.",
-      "Object storage optimizes for large immutable blobs (hundreds of KB to GBs) with higher per-request latency/cost, tiny random updates need an intermediate log/metadata tier that batches records into larger blocks.",
-      "S3 forbids storing JSON text."
+      "Split every table across ten cloud regions",
+      "Dual-write checkouts to three separate DBs",
+      "Replace SQL with custom bare-metal C code",
+      "Start on one Postgres; scale BI later"
     ],
-    "answerIndex": 2,
+    "answerIndex": 3,
     "explanation": "<p>S3 delivers massive durability and throughput for large objects, not microsecond 200-byte overwrites. Cloud-native OLTP engines (Aurora, Hyperscale, Spanner-style) manage small mutations in a log/cache tier and flush larger blocks/files to object storage.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Object storage is a superb <em>bulk durable substrate</em>, NOT a drop-in row-level page file.</p>"
   },
   {
@@ -20,10 +20,10 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "An executive pushes to adopt <strong>distributed two-phase commit (2PC) transactions</strong> across 12 independent microservices so cross-service updates stay atomic. What key trade-off is being overlooked?",
     "options": [
-      "Distributed transactions tightly re-couple services, rely on databases supporting them (many don't), hurt availability/latency across teams, and undermine the autonomy microservices were adopted to achieve.",
-      "2PC makes services completely independent and removes network failures.",
-      "2PC requires storing data in CSV spreadsheets.",
-      "Distributed transactions automatically fix vendor lock-in."
+      "Route BI scans to replica or lakehouse",
+      "Drop OLTP indexes to speed up BI joins",
+      "Run full-table scans on primary checkout DB",
+      "Merge Kafka and Postgres into one browser"
     ],
     "answerIndex": 0,
     "explanation": "<p>When each service owns its own database, cross-service consistency shifts to application-level patterns (events, idempotency, compensation), because distributed transactions defeat service decoupling and broad heterogeneity.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Distributed transactions across microservices re-create a distributed monolith.</p>"
@@ -34,10 +34,10 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "When deciding whether to <strong>move data to compute</strong> vs. <strong>move compute to data</strong> for a 5 TB nightly aggregation, which trade-off wins when the output is a 5 KB summary report?",
     "options": [
-      "Stream all 5 TB over the internet to an analyst's laptop first.",
-      "Push the aggregation computation close to where the 5 TB already resides (moving compute to data), shipping only the tiny 5 KB result over the network.",
-      "Split the job across 500 cold-starting FaaS functions copying the entire dataset twice.",
-      "Always pull raw files into an OLTP checkout database."
+      "Stream all 5 TB straight to a laptop first",
+      "Push compute beside the 5 TB; return 5 KB",
+      "Copy 5 TB twice into 500 cold FaaS tasks",
+      "Pull raw Parquet files into checkout OLTP"
     ],
     "answerIndex": 1,
     "explanation": "<p>Even fast datacenter networks dwarf in-node memory/disk bandwidth when shipping terabytes. Filtering and aggregating near storage minimizes network transfer and tail latency.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Network bandwidth between decoupled tiers is a real tax, filter/aggregate early.</p>"
@@ -48,12 +48,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "A cloud-native vendor offers an interactive <strong>serverless SQL warehouse</strong> with zero instances to manage. A major outage hits the vendor's control plane in your region, and your finance dashboard slows to a crawl. Why is debugging harder than on self-hosted Postgres?",
     "options": [
-      "Because SQL queries cannot fail in serverless systems.",
-      "Because you lack OS-level metrics, internal logs, query-engine internals, and version rollback control, you depend heavily on the vendor's black-box status updates and support.",
-      "Because cloud services legally forbid reading error messages.",
-      "Because serverless systems run on client GPUs only."
+      "SQL queries cannot fail in serverless mode",
+      "Cloud terms ban reading client error codes",
+      "Opaque internals limit root-cause access",
+      "Serverless warehouses run on user GPUs"
     ],
-    "answerIndex": 1,
+    "answerIndex": 2,
     "explanation": "<p>Abstraction hides operational pain, until something goes wrong inside the abstraction. Self-hosting gives full kernel/profiler/log visibility; SaaS forces reliance on vendor telemetry and SLAs.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Every layer of managed abstraction trades <em>ops effort</em> for <em>diagnostic control</em>.</p>"
   },
   {
@@ -62,12 +62,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "Your company runs a critical multi-year analytics pipeline on a proprietary cloud SaaS API with <strong>no open standard equivalent</strong>. The vendor doubles pricing and deprecates a core endpoint. Which strategic risk materialized?",
     "options": [
-      "Vendor lock-in driven by high switching/migration costs and lack of API portability (often mitigated, not eliminated, by standard formats/APIs).",
-      "Data minimization risk.",
-      "Supercomputing checkpoint corruption.",
-      "Excessive single-node DuckDB throughput."
+      "Excessive single-node DuckDB speed",
+      "Data minimization compliance overhead",
+      "HPC interconnect checkpoint corruption",
+      "High switching cost and vendor lock-in"
     ],
-    "answerIndex": 0,
+    "answerIndex": 3,
     "explanation": "<p>Unlike self-hosted open-source software (where you can keep running an older version), SaaS vendors can force upgrades, price hikes, or shutdowns, making API standardization and open table/file formats strategic insurance.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> With SaaS, 'just stay on the old version' usually isn't an option.</p>"
   },
   {
@@ -76,12 +76,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "A team migrates a latency-sensitive <strong>high-frequency trading</strong> matching engine onto multitenant public cloud serverless functions. Why is that almost certainly a poor architectural fit?",
     "options": [
-      "Serverless functions cannot add two integers.",
-      "Public cloud providers ban financial mathematics.",
-      "High-frequency trading requires storing orders in a data lake first.",
-      "Trading engines need deterministic ultra-low latency, direct hardware/network control, and zero cold-start/noisy-neighbor jitter, favored by dedicated bare-metal in-house infrastructure."
+      "Cold starts, jitter hurt determinism",
+      "Public clouds ban financial arithmetic",
+      "Trading requires raw data lakes first",
+      "FaaS runtimes cannot add two integers"
     ],
-    "answerIndex": 3,
+    "answerIndex": 0,
     "explanation": "<p>Extreme latency predictability and full hardware control are classic cases where specialized in-house systems outperform multitenant cloud abstractions.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Multitenancy + FaaS = cost/elasticity wins, NOT sub-microsecond determinism.</p>"
   },
   {
@@ -90,12 +90,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "Your ML team wants to use <strong>sustainability-aware batch scheduling</strong> to cut carbon emissions by shifting non-urgent training jobs to regions and hours with surplus renewable grid power. Which property enables this?",
     "options": [
-      "Distributing flexible, delay-tolerant workloads across cloud regions with elastic compute, one of the modern reasons to distribute systems beyond pure scale.",
-      "Disabling TLS encryption to save CPU cycles.",
-      "Running on a single air-gapped desktop forever.",
-      "Putting synchronous checkout APIs on rotating continents every 5 minutes."
+      "Disabling TLS encryption saves grid power",
+      "Flexible jobs shift to green regions",
+      "Air-gapped desktops cut cloud utilization",
+      "Moving live checkouts every five minutes"
     ],
-    "answerIndex": 0,
+    "answerIndex": 1,
     "explanation": "<p>DDIA 2nd Edition highlights <strong>sustainability</strong> alongside HA, scale, latency, elasticity, specialized hardware, and residency as a legitimate reason to distribute flexible batch workloads.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Delay-tolerant batch compute can chase cheap/green power; live user APIs chase proximity/latency.</p>"
   },
   {
@@ -104,12 +104,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "Why does introducing <strong>OpenAPI or gRPC</strong> become critical when a monolith is broken into independently deployed microservices?",
     "options": [
-      "Because HTTP cannot carry numbers without gRPC.",
-      "Because gRPC eliminates all network timeouts.",
-      "Because OpenAPI replaces database encryption automatically.",
-      "Because evolving API fields independently risks late-discovered client/server breaking changes in staging or production without explicit, enforceable interface contracts."
+      "Explicit contracts stop silent API breaks",
+      "gRPC removes every TCP network timeout",
+      "OpenAPI replaces database disk encryption",
+      "HTTP cannot transmit numeric JSON values"
     ],
-    "answerIndex": 3,
+    "answerIndex": 0,
     "explanation": "<p>Independent deployments mean old clients talk to new servers (and vice versa). Explicit API schemas catch breaking evolutions earlier (explored thoroughly in Ch. 5: Encoding &amp; Evolution).</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Schema contracts turn silent runtime field breaks into compile/CI-time checks.</p>"
   },
   {
@@ -118,12 +118,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "An engineering leader claims, 'Moving to the cloud means we only need <em>half</em> the observability tooling because the cloud provider manages the servers.' What is the flaw?",
     "options": [
-      "Observability only applies to physical hard drives.",
-      "OpenTelemetry works exclusively on bare-metal Linux.",
-      "Customer apps remain distributed across multiple services, APIs, and quotas, so you still own end-to-end distributed tracing (OpenTelemetry), dependency failures, security patches of your libraries, and performance regressions.",
-      "Cloud providers refuse to emit HTTP status codes."
+      "Observability applies only to hard drives",
+      "Multi-service apps still need tracing",
+      "OpenTelemetry runs solely on bare metal",
+      "Cloud providers hide HTTP status codes"
     ],
-    "answerIndex": 2,
+    "answerIndex": 1,
     "explanation": "<p>Outsourcing machine management shifts ops upward, you still own service interactions, application library security, load monitoring, quotas, and diagnosing cross-service tail latency.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> Managed infra hides server health, NOT bugs in how your services call each other!</p>"
   },
   {
@@ -132,12 +132,12 @@ window.QUIZ_STAGES[4] = [
     "grade": "Ch. 1 • Very Hard",
     "question": "During a security audit for a payment SaaS startup, an enterprise buyer asks for proof of sustained operational security controls <em>over time</em>, not just a point-in-time checklist. Which standard matches this expectation, alongside payment card rules?",
     "options": [
-      "HTAP compliance.",
-      "Clos topology certification.",
-      "OpenAPI v1.",
-      "SOC 2 Type 2 (sustained control audit) alongside PCI compliance for card processing."
+      "HTAP compliance badge",
+      "Clos topology license",
+      "SOC 2 Type 2 plus PCI",
+      "OpenAPI v1 draft spec"
     ],
-    "answerIndex": 3,
+    "answerIndex": 2,
     "explanation": "<p>DDIA 2nd Edition notes two dominant industry audit frameworks alongside GDPR/CCPA: <strong>PCI</strong> for credit-card processing and third-party <strong>SOC 2 Type 2</strong> audits for enterprise SaaS vendor trust.</p><p class='exp-tip'><strong>Architect's Takeaway:</strong> GDPR/CCPA = privacy law. PCI = card data. SOC 2 Type 2 = sustained SaaS control audit.</p>"
   },
   {

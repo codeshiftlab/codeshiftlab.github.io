@@ -301,7 +301,7 @@ fn main() {
         <p style="font-size:0.89rem;"><strong>Why <code>Ord</code>, not <code>PartialOrd</code>?</strong> <code>f32</code> and <code>f64</code> implement <code>PartialOrd</code> only because IEEE-754 <code>NaN</code> has no total order (<code>NaN &lt;= NaN</code> is <code>false</code>). For floats, use <code>f64::min</code> or handle <code>a.partial_cmp(&amp;b)</code> explicitly!</p>
         <div class="code-block" style="margin-bottom:0;">
           <div class="code-head"><span class="code-label"><span class="lang-pill">bash</span> Run the companion Cargo tests</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code data-lang="bash">cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+          <pre><code data-lang="bash">cd comprehensive-rust
 cargo test --manifest-path exercises/Cargo.toml -p day2_generic_min</code></pre>
         </div>
       </div>

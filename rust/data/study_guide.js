@@ -137,7 +137,7 @@ fn main() {
     println!("300 as u8 = {} | 7 / 2 = {}", 300i32 as u8, 7 / 2);
 }
 EOF
-cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cd comprehensive-rust
 cargo test --manifest-path exercises/Cargo.toml -p day1_fibonacci</code></pre>
     `,
     tip: "Rust deliberately omits ++ / -- (use += 1 / -= 1) and rejects truthy ints inside if conditions (strict bool only!).",
@@ -212,7 +212,7 @@ println!("{spaces} | {val} is {word}");</code></pre>
       <div class="callout-watchout"><strong>Common Trap (Mismatched Branch Types):</strong> <code>if ok { 10 } else { "hi" }</code> fails to compile: every arm of <code>if</code> or <code>match</code> must evaluate to the exact same concrete type!</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+      <pre><code>cd comprehensive-rust
 cargo test --manifest-path exercises/Cargo.toml -p day1_collatz</code></pre>
     `,
     tip: "Loop labels ('outer: for ...) and lifetime names ('a) both start with a single quote, but they live in totally separate namespaces.",
@@ -275,7 +275,7 @@ println!("unit bytes = {}", std::mem::size_of::&lt;()&gt;());  // 0 bytes!</code
       <div class="callout-watchout"><strong>Common Trap (<code>Copy</code> Auto-Rule Difference):</strong> Assigning a <code>Copy</code> value duplicates its raw bits so the original variable stays usable (explored deeply in Module 03). Arrays and tuples auto-implement <code>Copy</code> when all elements are <code>Copy</code>, but custom <code>struct</code>s and <code>enum</code>s do <strong>not</strong> unless you write <code>#[derive(Copy, Clone)]</code>!</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+      <pre><code>cd comprehensive-rust
 cargo test --manifest-path exercises/Cargo.toml -p day1_nested_arrays</code></pre>
     `,
     tip: "Constant out-of-bounds indices like a[10] fail at compile time; dynamic indices are bounds-checked and panic safely instead of corrupting memory.",
@@ -345,7 +345,7 @@ fn main() {
     println!("bytes={} chars={} safe_get={:?}", crab.len(), crab.chars().count(), crab.get(0..1));
 }
 EOF
-cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+cd comprehensive-rust
 cargo test --manifest-path exercises/Cargo.toml -p day1_geometry</code></pre>
     `,
     tip: "Take &str (not &String) in read-only parameters: Rust automatically converts &String into &str (deref coercion), accepting literals, slices, and owned Strings with zero allocation.",
@@ -436,7 +436,7 @@ static SERVER_NAME: &amp;str = "AuthService-v1";      // fixed address for full 
       <div class="callout-watchout"><strong>Common Trap (Partial Move With <code>..base</code>):</strong> Struct update syntax copies <code>Copy</code> fields, but <strong>moves</strong> (transfers ownership of) any non-<code>Copy</code> field like <code>String</code> you didn't overwrite, making that field on <code>base</code> unusable afterward!</div>
 
       <h4>How to Verify It</h4>
-      <pre><code>cd /Users/karthik/dev/rust_workspace/comprehensive-rust
+      <pre><code>cd comprehensive-rust
 cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
     `,
     tip: "Add #[derive(Debug, PartialEq, Eq)] on structs and enums right away so {:?} printing and assert_eq! tests work out of the box.",
@@ -571,7 +571,7 @@ cargo test --manifest-path exercises/Cargo.toml -p day1_elevator</code></pre>
 
       <h4>How to Verify It</h4>
       <pre><code>rustc --explain E0502
-RUST_BACKTRACE=1 cargo run --manifest-path /Users/karthik/dev/rust_workspace/comprehensive-rust/exercises/Cargo.toml -p day1_collatz 2&gt;/dev/null || true</code></pre>
+RUST_BACKTRACE=1 cargo run --manifest-path comprehensive-rust/exercises/Cargo.toml -p day1_collatz 2&gt;/dev/null || true</code></pre>
     `,
     tip: "When converting a Java getter like getHobbies(), returning &[String] (lifetime elided from &self) is cleaner and more flexible than &Vec<String>; returning a local String's &str fails to compile!",
     selfCheck: [
